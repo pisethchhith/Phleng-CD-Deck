@@ -12,6 +12,13 @@ function objectAfter(text, mark) { // reads the one JSON object that starts righ
   return null;
 }
 
+function find(o, key) { // the first value under this name, however deep
+  if (!o || typeof o !== 'object') return null;
+  if (o[key]) return o[key];
+  for (const v of Object.values(o)) { const f = find(v, key); if (f) return f; }
+  return null;
+}
+
 module.exports = async (req, res) => {
   const id = String(req.query.id || '');
   if (!/^[\w-]{11}$/.test(id)) return res.status(400).json({error: 'Not a video id'});
@@ -20,7 +27,12 @@ module.exports = async (req, res) => {
     const page = await (await fetch(`https://www.youtube.com/watch?v=${id}&hl=en`, {headers: {'User-Agent': 'Mozilla/5.0', 'Accept-Language': 'en'}, signal: AbortSignal.timeout(7000)})).text();
     const v = objectAfter(page, /ytInitialPlayerResponse\s*=\s*(?=\{)/)?.videoDetails;
     if (v) Object.assign(info, {title: v.title || '', author: v.author || '', length: +v.lengthSeconds || 0, description: v.shortDescription || ''});
-    info.date = (page.match(/"publishDate":"([^"]+)"/)?.[1] || '').slice(0, 10);
+    if (!info.description) { // servers often get the page without the player's details; the description box below the video has them too
+      const box = find(objectAfter(page, /ytInitialData\s*=\s*(?=\{)/), 'videoSecondaryInfoRenderer') || {}, top = find(objectAfter(page, /ytInitialData\s*=\s*(?=\{)/), 'videoPrimaryInfoRenderer') || {};
+      info.description = box.attributedDescription?.content || ''; info.title ||= (top.title?.runs || []).map(r => r.text).join(''); info.author ||= box.owner?.videoOwnerRenderer?.title?.runs?.[0]?.text || '';
+      const day = new Date((top.dateText?.simpleText || '').replace(/^\D+(?=[A-Z][a-z]{2} \d)/, '') + ' UTC'); if (!isNaN(day)) info.date = day.toISOString().slice(0, 10);
+    }
+    info.date ||= (page.match(/"publishDate":"([^"]+)"/)?.[1] || '').slice(0, 10);
   } catch { /* the shorter answer below still works */ }
   if (!info.title) { // YouTube sometimes turns servers away from the full page
     try { const o = await (await fetch(`https://www.youtube.com/oembed?format=json&url=https://www.youtube.com/watch?v=${id}`, {signal: AbortSignal.timeout(2500)})).json(); info.title = o.title || ''; info.author = o.author_name || ''; } catch { /* the player fills in the rest */ }
