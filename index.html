@@ -101,6 +101,7 @@ dialog h2{font:20px/1.4 var(--vfd);margin:0 0 16px;padding:8px 14px}
 #studypics{display:flex;gap:12px;justify-content:center}#studypics figure{margin:0;font:14px var(--vfd)}#studypics img{display:block;height:72px;margin:0 auto 4px}#studypics .round img{border-radius:50%}#studymsg{margin:0;font:18px/1.4 var(--vfd)}#studybar{width:min(420px,80vw);height:12px;accent-color:var(--mid)}
 .studying #monitor,.studying.closed #monitor{position:fixed;z-index:21;top:16px;left:50%;right:auto;transform:translateX(-50%);width:min(960px,calc(100vw - 32px),calc((100vh - 290px)*16/9));max-width:none;height:auto;min-height:0;margin:0;pointer-events:none}
 [hidden]{display:none!important}
+#monitor[hidden],.closed #monitor[hidden]{display:block!important;position:fixed;left:0;right:auto;top:0;width:220px;min-height:0;margin:0;opacity:0;pointer-events:none;z-index:-1}
 @media(max-width:860px){html,body{height:auto}#app,#app.closed{display:block;height:auto}#stage{height:78vh;height:78svh;min-height:440px}.closed #stage{height:100vh;height:100svh}aside{overflow:visible;border:0}#rooms button{padding:0 9px;font-size:13px}.closed #monitor{top:68px}}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.186.1/examples/jsm/"}}</script>

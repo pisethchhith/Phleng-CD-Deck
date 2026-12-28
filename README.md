@@ -18,7 +18,7 @@ The same folder works as a website on [Vercel](https://vercel.com). Import this 
 
 - **Insert CD**: choose audio files, a folder, or a YouTube link. The blank CD in the box does the same.
 - **By hand**: click a CD in the box, click its case to open it, click the disc, then press the tray.
-- **YouTube**: press **Share** when the browser asks, so the displays follow the music. **Connect equalizer** also sends its sound through the equalizer and amplifier; keep the small speaker window open.
+- **YouTube**: press **Share** once when the browser asks. That turns on the displays, the equalizer and the disc for the whole visit. Keep the small speaker window open; the sound comes out there. If you say no, YouTube simply plays on its own.
 - **Equalizer in the side panel**: click it once to unlock it, then drag or scroll a band.
 - **Covers and disc**: read live from each YouTube video. If the video shows a turning disc behind the covers, the deck films one turn (about 14 seconds, after you press Share) and rebuilds the whole disc. When there is no back cover, one is designed from the front. You can also use photos of your own front, back and disc.
 
