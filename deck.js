@@ -422,15 +422,20 @@ function findCards(im) {
   const V = new Uint16Array((H + 1) * W), U = new Uint16Array(H * (W + 1)); // running counts of vertical and horizontal edge pixels
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { V[(y + 1) * W + x] = V[y * W + x] + (x > 1 && x < W - 1 && far(at(x - 2, y), at(x + 1, y))); U[y * (W + 1) + x + 1] = U[y * (W + 1) + x] + (y > 1 && y < H - 1 && far(at(x, y - 2), at(x, y + 1))); }
   const v = (x, t, b) => (V[b * W + x] - V[t * W + x]) / (b - t), u = (y, l, r) => (U[y * (W + 1) + r] - U[y * (W + 1) + l]) / (r - l), top = (f, a, b) => { let m = -1, p = a; for (let k = Math.max(2, Math.round(a)); k <= Math.min(b, W - 2); k++) { const q = f(k); if (q > m) { m = q; p = k; } } return [m, p]; };
+  /* two cards side by side: a square front and a wider back, in either order, anywhere in the picture */
   let best = [0];
-  for (let t = 4; t < 74; t++) for (let b = t + 236; b < Math.min(H - 8, t + 300); b++) {
+  for (let t = 3; t < 96; t++) for (let b = t + 236; b < Math.min(H - 1, t + 306); b++) {
     const h = b - t, across = u(t, 20, 240) + u(b, 20, 240) + u(t, 340, 610) + u(b, 340, 610); if (across < 1.1) continue;
-    const [a, x0] = top(x => v(x, t, b), 2, 46), [c, x1] = top(x => v(x, t, b), x0 + h * .95, x0 + h * 1.1), [e, x2] = top(x => v(x, t, b), Math.max(x1 + 1, 290), 350), [f, x3] = top(x => v(x, t, b), x2 + h * 1.08, 638), s = across + a + c + e + f; if (s > best[0]) best = [s, x0, t, x1, b, x2, x3, a, c, e, f, across];
+    for (const swap of [0, 1]) {
+      const wl = swap ? [1.12, 1.24] : [.95, 1.1], wr = swap ? [.95, 1.2] : [1.08, 1.26], [a, x0] = top(x => v(x, t, b), 2, 46), [c, x1] = top(x => v(x, t, b), x0 + h * wl[0], x0 + h * wl[1]), [e, x2] = top(x => v(x, t, b), Math.max(x1 + 1, 282), swap ? 372 : 350), [f, x3] = top(x => v(x, t, b), x2 + h * wr[0], Math.min(638, x2 + h * wr[1]));
+      const s = across + a + c + e + f - swap * .1; if (s > best[0]) best = [s, x0, t, x1, b, x2, x3, swap];
+    }
   }
   const k = im.width / W, n = 1.5, cut = (l, t, r, b) => [(l + n) * k, (t + n) * k, (r - l - 2 * n) * k, (b - t - 2 * n) * k];
-  if (best[0] >= 7) { const [, x0, t, x1, b, x2, x3] = best; return {front: cut(x0, t, x1, b), back: cut(x2, t, x3, b)}; } // real pairs score about 8 of 8, ordinary pictures under 6
   const card = (ts, bs, ls, rs) => { let m = [0]; for (let t = ts[0]; t <= ts[1]; t++) for (let b = bs[0]; b <= bs[1]; b++) { const [a, l] = top(x => v(x, t, b), ...ls), [c, r] = top(x => v(x, t, b), ...rs), s = a + c + u(t, l + 2, r - 2) + u(b, l + 2, r - 2); if (s > m[0]) m = [s, l, t, r, b]; } return m; };
-  const big = card([10, 32], [326, 350], [2, 14], [304, 340]), small = card([178, 200], [326, 350], [460, 484], [622, 638]); return big[0] + small[0] >= 7 ? {front: cut(...big.slice(1)), back: cut(...small.slice(1))} : null; // one large front, with a small back in the corner
+  const big = card([10, 32], [326, 350], [2, 14], [304, 340]), small = card([178, 200], [326, 350], [460, 484], [622, 638]); if (big[0] + small[0] >= Math.max(7, best[0])) return {front: cut(...big.slice(1)), back: cut(...small.slice(1))}; // one large front, with a small back in the corner
+  const [score, x0, t, x1, b, x2, x3, swap] = best; if (score >= 6.2) { const l = cut(x0, t, x1, b), r = cut(x2, t, x3, b); return swap ? {front: r, back: l} : {front: l, back: r}; } // real pairs score 6.4 to 8, ordinary pictures under 6
+  const flat = card([14, 60], [208, 266], [366, 404], [606, 634]), r = (flat[3] - flat[1]) / (flat[4] - flat[2]); return flat[0] >= 3.3 && r > 1.08 && r < 1.26 ? {front: [62 * k, 88 * k, 265 * k, 262 * k], back: cut(...flat.slice(1))} : null; // a photo of the case lying down, with the flat back above it
 }
 const ytPic = async id => { for (const n of ['maxresdefault', 'hqdefault']) { try { const i = await img(`https://i.ytimg.com/vi/${id}/${n}.jpg`); if (i.width > 200) return i; } catch { /* try the smaller one */ } } throw 0; };
 const pairs2 = d => /mak\s*sophal/i.test(String(d.channel || d.artist || '').normalize('NFKC')); // the channel whose pictures hold front and back; elsewhere the second card may be the disc
@@ -443,32 +448,78 @@ async function print(d, front) {
   try { const i = d.discPic ? await img(d.discPic) : d.id === 'rhm257' && !d.cover && window.COVERS?.disc ? await img(COVERS.disc) : null; if (i) { g.drawImage(i, -5, -5, 650, 650); return g; } } catch { /* use the cover */ }
   if (!front) return null; g.drawImage(front, 0, 0, 640, 640); g.fillStyle = '#cfd4d6'; g.beginPath(); g.arc(320, 320, 112, 0, 7); g.fill(); g.lineWidth = 4; for (const [r, c] of [[110, '#8d979b'], [92, '#f3f5f5'], [70, '#9aa4a8']]) { g.strokeStyle = c; g.beginPath(); g.arc(320, 320, r, 0, 7); g.stroke(); } return g;
 }
-/* No back cover to be found: design one from the front, with its own colours, its picture and its corner emblem */
 function palette(c) {
   const g = canvas(60, 60, true); g.drawImage(c, 0, 0, 60, 60); const p = g.getImageData(0, 0, 60, 60).data, n = {}; for (let i = 0; i < p.length; i += 4) { const k = [p[i] >> 5, p[i + 1] >> 5, p[i + 2] >> 5].join(), e = n[k] ??= [0, 0, 0, 0]; e[0]++; for (let m = 0; m < 3; m++) e[m + 1] += p[i + m]; }
   const l = Object.values(n).map(([k, ...v]) => { const q = v.map(x => x / k), hi = Math.max(...q), lo = Math.min(...q); return {q, w: k * (.35 + 1.6 * (hi - lo) / (hi + 30)), sat: (hi - lo) / (hi + 1), lum: q[0] * .3 + q[1] * .59 + q[2] * .11}; }).sort((a, b) => b.w - a.w), out = [];
   for (const x of l) if (out.every(y => Math.hypot(...x.q.map((v, i) => v - y.q[i])) > 75)) { out.push(x); if (out.length === 4) break; } while (out.length < 4) out.push(out[out.length - 1]); return out;
 }
-const rgb = (q, a = 1) => `rgba(${q.map(v => v | 0).join()},${a})`, blend = (q, r, t) => q.map((v, i) => v + (r[i] - v) * t);
-function designBack(g, d, front) {
-  const P = palette(front), base = P[0], dark = base.lum < 128, ink = dark ? [255, 250, 240] : [24, 18, 16], pop = P.slice(1).sort((a, b) => b.sat - a.sat)[0], ground = dark ? (base.lum < 26 ? blend(pop.q, [10, 8, 12], .74) : blend(base.q, [0, 0, 0], .3)) : blend(base.q, [255, 255, 255], .5), two = d.tracks.length > 12, shout = Math.abs(pop.lum - (dark ? base.lum * .7 : 192)) > 60 ? pop.q : ink, T = d.tracks, n = T.length;
-  g.fillStyle = rgb(ground); g.fillRect(0, 0, 880, 764);
-  g.save(); g.beginPath(); g.moveTo(560, 0); g.lineTo(880, 0); g.lineTo(880, 764); g.lineTo(470, 764); g.clip(); g.drawImage(front, two ? 420 : 330, -6, 786, 776); const fade = g.createLinearGradient(500, 0, 880, 0); fade.addColorStop(0, rgb(ground, .96)); fade.addColorStop(.55, rgb(ground, two ? .86 : .55)); fade.addColorStop(1, rgb(ground, two ? .6 : .15)); g.fillStyle = fade; g.fillRect(440, 0, 440, 764); g.restore();
-  for (let i = 0; i < 26; i++) { g.fillStyle = rgb(P[1 + i % 3].q); g.fillRect(42 + i * 31, 700, 31, 12); } // a strip in the front's colours
-  g.fillStyle = rgb(pop.q); g.fillRect(0, 0, 22, 764); g.save(); g.beginPath(); g.roundRect(746, 36, 98, 98, 8); g.clip(); g.drawImage(front, 746, 36, 98, 98); g.restore(); g.lineWidth = 4; g.strokeStyle = rgb(ink); g.beginPath(); g.roundRect(746, 36, 98, 98, 8); g.stroke();
-  g.textAlign = 'left'; g.textBaseline = 'alphabetic'; g.fillStyle = rgb(shout); fit(g, d.title, 50, 92, 670, 50, 700); g.fillStyle = rgb(ink); fit(g, d.artist || '', 50, 146, 670, 28, 500);
-  const cols = two ? 2 : 1, rows = Math.ceil(n / cols), h = Math.min(50, 470 / rows), z = Math.min(27, h * .56), w = cols === 2 ? 380 : 700; T.forEach((t, i) => { const x = 50 + Math.floor(i / rows) * 405, y = 208 + (i % rows) * h; font(g, z, 700); g.fillStyle = rgb(shout); g.fillText(String(i + 1), x, y); g.fillStyle = rgb(ink); const by = t.artist && t.artist !== d.artist ? `   ${t.artist}` : ''; fit(g, t.title + by, x + 48, y, w - 48, z, 500); });
-  g.fillStyle = rgb(ink, .85); fit(g, [d.composer && `Composer: ${d.composer}`, d.date && fmtDate(d.date)].filter(Boolean).join('   ') || d.label || '', 42, 744, 796, 19, 500);
+const rgb = (q, a = 1) => `rgba(${q.map(v => v | 0).join()},${a})`, blend = (q, r, t) => q.map((v, i) => v + (r[i] - v) * t), lumOf = q => q[0] * .3 + q[1] * .59 + q[2] * .11, BLK = [12, 10, 14], WHT = [255, 255, 255];
+const deep = (q, to) => { let c = q; for (let i = 0; i < 12 && lumOf(c) > to; i++) c = blend(c, BLK, .14); return c; }, pale = (q, to) => { let c = q; for (let i = 0; i < 14 && lumOf(c) < to; i++) c = blend(c, WHT, .2); return c; };
+const KHM = /[\u1780-\u17ff]/, volOf = d => ([d.label, d.title].join(' ').match(/(?:\bvol(?:ume)?\b\.?|វ៉ុល(?:លេខ)?)\s*(\d{1,4})/i) || [])[1] || '';
+const moul = (g, z) => { g.font = `${z}px "Moul","Archivo Narrow",${KH}`; };
+function headline(g, t, x, y, max, z, fill, edge, rim) { // the outlined lettering of the printed covers
+  moul(g, z); const m = g.measureText(t).width; if (m > max) moul(g, z = Math.max(z * .5, z * max / m)); while (t.length > 2 && g.measureText(t).width > max) t = t.slice(0, -2).trim() + '…'; g.lineJoin = 'round';
+  if (rim) { g.lineWidth = z * .34; g.strokeStyle = rim; g.strokeText(t, x, y); } g.lineWidth = z * .19; g.strokeStyle = edge; g.strokeText(t, x, y); g.fillStyle = fill; g.fillText(t, x, y); return z;
+}
+const songs = d => d.tracks.map((t, i) => { const next = d.tracks[i + 1], n = t.d || (d.kind === 'yt' && t.s != null ? (next ? next.s : d.len || 0) - t.s : 0); return {t: t.title, a: t.artist || '', d: n > 0 ? mmss(n) : ''}; });
+const known = d => { const L = d.len || d.tracks.reduce((a, t) => a + (t.d || 0), 0); return [['Composer', 'និពន្ធ', d.composer], ['Arranger', 'សម្រួលតន្ត្រី', d.arranger], ['Label', 'ផលិតកម្ម', d.label], ['Genre', 'ប្រភេទ', d.genre], ['Channel', 'ឆានែល', d.channel], [d.kind === 'yt' ? 'Uploaded' : 'Date', 'កាលបរិច្ឆេទ', d.date && fmtDate(d.date)], ['Length', 'រយៈពេល', L ? mmss(L) : ''], ['Quality', 'គុណភាព', d.kind === 'yt' ? '' : d.q || d.tracks[0]?.q]].filter(f => f[2]); };
+/* the credits in ruled columns along the foot, as on the printed backs: only what is known about the CD */
+function credits(g, d, x, y, w, h, head, ink, line, kh) {
+  const f = known(d).slice(0, 4), cw = w / Math.max(1, f.length); g.textAlign = 'left'; g.textBaseline = 'alphabetic';
+  f.forEach(([en, km, v], i) => { const a = x + i * cw; if (i) { g.fillStyle = line; g.fillRect(a - 12, y, 2, h); } g.fillStyle = head; font(g, 17, 700); g.fillText(kh ? km : en, a, y + 18); g.fillStyle = ink; font(g, 17, 500); wrap(g, String(v), a, y + 43, cw - 26, 23, Math.max(1, Math.floor((h - 26) / 23))); });
+}
+/* where the people are on the front: the window with the most skin tones, so the back can use another cut of the same photo */
+function faces(front, ww, wh) {
+  const N = 64, g = canvas(N, N, true); g.drawImage(front, 0, 0, N, N); const p = g.getImageData(0, 0, N, N).data, S = new Float32Array((N + 1) * (N + 1));
+  for (let y = 0; y < N; y++) for (let x = 0, r = 0; x < N; x++) { const o = (y * N + x) * 4, [R, G, B] = [p[o], p[o + 1], p[o + 2]]; r += R > 95 && G > 45 && B > 25 && R > G && G > B * .92 && R - G > 14 && R - B > 24 && R - B < 135 ? 1 : 0; S[(y + 1) * (N + 1) + x + 1] = S[y * (N + 1) + x + 1] + r; }
+  const w = Math.round(ww * N), h = Math.round(wh * N); let best = [-1, 0, 0]; for (let y = 0; y <= N - h; y++) for (let x = 0; x <= N - w; x++) { const q = S[(y + h) * (N + 1) + x + w] - S[y * (N + 1) + x + w] - S[(y + h) * (N + 1) + x] + S[y * (N + 1) + x], v = q / (w * h) - Math.abs(x + w / 2 - N / 2) / N * .04; if (v > best[0]) best = [v, x / N, y / N]; } return best;
+}
+/* No back cover to be found: lay one out the way Cambodian albums of the 1990s and 2000s were printed, in the front's own colours.
+   With a photo on the front: the song list beside another cut of that photo. Otherwise, or with many songs: the ruled song table. */
+function designBack(g, d, front, plain) {
+  const P = palette(front), hot = [...P].sort((a, b) => b.sat * (1.2 - Math.abs(b.lum - 130) / 200) - a.sat * (1.2 - Math.abs(a.lum - 130) / 200)), T = songs(d), n = T.length, kh = KHM.test(d.title + T.map(t => t.t).join('')), vol = volOf(d), who = T.some(t => t.a && t.a !== d.artist) || new Set(T.map(t => t.a)).size > 1, time = T.some(t => t.d), face = faces(front, .5, .8);
+  const hex = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)), pop = plain ? hex(inks(d)[1]) : hot[0].q, alt = plain ? hex(inks(d)[0]) : hot.find(h => Math.hypot(...h.q.map((v, i) => v - pop[i])) > 110)?.q || blend(pop, [30, 60, 110], .6); g.save(); g.textBaseline = 'alphabetic';
+  if (!plain && face[0] > .2 && n <= 13) {
+    const night = P[0].lum < 118, ground = night ? deep(P[0].sat > .25 ? P[0].q : blend(P[0].q, pop, .35), 34) : pale(P[0].q, 214), ink = night ? [255, 250, 240] : [28, 22, 24], mark = night ? pale(pop, 150) : deep(pop, 96), foot = 634;
+    g.fillStyle = rgb(ground); g.fillRect(0, 0, 880, foot); const w = 500, ph = canvas(w, foot, true); ph.drawImage(front, face[1] * front.width, face[2] * front.height, front.width * .5 * w / 500, front.height * .8 * .805, 0, 0, w, foot);
+    const im = ph.getImageData(0, 0, w, foot), q = im.data, lo = night ? blend(ground, BLK, .45) : deep(pop, 58), hi = night ? pale(pop, 205) : blend(ground, WHT, .5); for (let i = 0; i < q.length; i += 4) { const l = clamp((q[i] * .3 + q[i + 1] * .59 + q[i + 2] * .11 - 18) / 220, 0, 1); for (let c = 0; c < 3; c++) q[i + c] = q[i + c] * .3 + (lo[c] + (hi[c] - lo[c]) * l) * .7; const x = (i >> 2) % w; q[i + 3] = 255 * clamp((x - 8) / 230, 0, 1); } ph.putImageData(im, 0, 0); g.drawImage(ph.canvas, 380, 0);
+    g.fillStyle = rgb(mark); g.fillRect(0, 0, 14, foot); g.textAlign = 'left'; headline(g, d.title, 46, 86, vol ? 610 : 780, 46, night ? '#ffe45c' : '#fff', rgb(night ? deep(pop, 60) : deep(pop, 88))); if (vol) { g.textAlign = 'right'; g.font = '700 italic 40px Georgia,"Times New Roman",serif'; g.lineWidth = 8; g.strokeStyle = rgb(ground); g.strokeText('Vol. ' + vol, 848, 84); g.fillStyle = rgb(mark); g.fillText('Vol. ' + vol, 848, 84); g.textAlign = 'left'; }
+    g.fillStyle = rgb(ink, .8); if (d.artist) fit(g, d.artist, 48, 134, 420, 22, 600); const y0 = 186, h = Math.min(50, (foot - y0 - 14) / n), z = Math.min(25, h * .6), tw = who ? 300 : 390;
+    T.forEach((t, i) => { const y = y0 + i * h; font(g, z, 700); g.fillStyle = rgb(mark); g.fillText(String(i + 1).padStart(2, '0'), 48, y); g.fillStyle = rgb(ink); g.shadowColor = rgb(ground); g.shadowBlur = 9; fit(g, t.t, 92, y, tw, z, 600); if (who) { g.fillStyle = rgb(ink, .78); fit(g, t.a, 92 + tw + 16, y, 150, z * .78, 500); } g.shadowBlur = 0; });
+    g.fillStyle = '#fbfaf6'; g.fillRect(0, foot, 880, 130); g.fillStyle = rgb(mark); g.fillRect(0, foot, 880, 5); credits(g, d, 26, foot + 18, 836, 76, rgb(deep(pop, 90)), '#1d1a1c', '#b9b5ae', kh); g.fillStyle = '#4a464a'; g.fillRect(0, 738, 880, 26); font(g, 15, 600); g.fillStyle = '#f3f0ea'; g.textAlign = 'center'; g.fillText(`COMPACT DISC   •   ${n} ${kh ? 'បទ' : n === 1 ? 'SONG' : 'SONGS'}`, 440, 757); g.restore(); return {ground: night ? ground : deep(pop, 84), end: mark};
+  }
+  const top = pale(pop, 128), panel = pale(alt, 228), band = deep(plain || lumOf(alt) < lumOf(pop) ? alt : blend(alt, [0, 70, 70], .3), 62), red = '#c5122a', two = n > 14, bt = 560;
+  g.fillStyle = rgb(top); g.fillRect(0, 0, 880, 764); g.drawImage(front, 26, 18, 86, 86); g.lineWidth = 3; g.strokeStyle = '#fff'; g.strokeRect(26, 18, 86, 86);
+  g.textAlign = 'center'; headline(g, d.title, vol ? 415 : 495, 80, vol ? 520 : 690, 44, '#ffe45c', red, '#fff'); if (vol) { g.textAlign = 'right'; g.fillStyle = red; g.font = '700 italic 24px Georgia,"Times New Roman",serif'; const a = g.measureText('Volume ').width; g.font = '700 italic 42px Georgia,"Times New Roman",serif'; const b = g.measureText(vol).width; g.fillText(vol, 852, 80); g.font = '700 italic 24px Georgia,"Times New Roman",serif'; g.fillText('Volume ', 852 - b, 80); }
+  g.fillStyle = rgb(panel); g.fillRect(26, 120, 828, bt - 120); g.textAlign = 'left'; const ink = '#1a1626', mid = rgb(deep(pop, 100)), dark = rgb(deep(alt, 80)), y0 = two ? 160 : n < 8 ? 204 : 194, rows = two ? Math.ceil(n / 2) : n, h = Math.min(two ? 44 : 54, (bt - y0 - 4) / rows), z = Math.min(27, h * .6);
+  if (!two) { font(g, 18, 700); g.fillStyle = red; g.fillText(kh ? 'ចំណងជើងបទ' : 'Song', 96, 154); if (who) g.fillText(kh ? 'ច្រៀងដោយ' : 'Singer', 540, 154); if (time) { g.textAlign = 'right'; g.fillText(kh ? 'រយៈពេល' : 'Time', 828, 154); g.textAlign = 'left'; } g.fillStyle = red; g.fillRect(44, 163, 792, 2); }
+  T.forEach((t, i) => { const c = two ? Math.floor(i / rows) : 0, x = 44 + c * 408, y = y0 + (i % rows) * h; font(g, z, 700); g.fillStyle = red; g.fillText(`${i + 1}.`, x, y); g.fillStyle = ink; fit(g, t.t, x + 52, y, two ? 290 : who ? 424 : 640, z, 600); if (who && !two) { g.fillStyle = mid; fit(g, t.a, 540, y, time ? 205 : 285, z * .92, 600); } if (time) { g.textAlign = 'right'; font(g, z * .88, 600); g.fillStyle = dark; g.fillText(t.d, two ? x + 386 : 828, y); g.textAlign = 'left'; } });
+  g.fillStyle = rgb(band); g.fillRect(0, bt + 12, 880, 764); g.textAlign = 'center'; g.fillStyle = '#ffe45c'; moul(g, 21); g.fillText([d.artist, `${n} ${kh ? 'បទ' : n === 1 ? 'song' : 'songs'}`].filter(Boolean).join('  •  ').slice(0, 60), 440, bt + 50); credits(g, d, 44, bt + 72, 806, 84, '#ffe45c', '#fff', 'rgba(255,255,255,.35)', kh);
+  g.fillStyle = '#f7f3e6'; g.fillRect(0, 738, 880, 26); font(g, 15, 700); g.fillStyle = rgb(band); g.textAlign = 'center'; g.fillText('COMPACT DISC   •   DIGITAL AUDIO', 440, 757); g.restore(); return {ground: band, end: top};
+}
+/* No picture at all: a front in the same print style, its colours picked by the title */
+const INKS = [['#14803a', '#f2e2a0'], ['#5b2a86', '#f0c400'], ['#1c3f8f', '#8fd3e8'], ['#a11d33', '#f3cf9c'], ['#0d6b72', '#f4b9c9'], ['#c4500f', '#f7e3a0']];
+const inks = d => { let q = 7; for (const c of d.title) q = (q * 31 + c.codePointAt(0)) >>> 0; return INKS[q % INKS.length]; };
+function designFront(g, d) {
+  const [a, b] = inks(d), cx = 380, cy = 330; g.save(); g.fillStyle = a; g.fillRect(0, 0, 760, 750);
+  for (let i = 0; i < 24; i++) { const t = i / 12 * Math.PI; g.fillStyle = 'rgba(255,255,255,.09)'; g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + Math.cos(t) * 700, cy + Math.sin(t) * 700); g.lineTo(cx + Math.cos(t + .131) * 700, cy + Math.sin(t + .131) * 700); g.fill(); } g.fillStyle = b; g.beginPath(); g.moveTo(0, 610); g.quadraticCurveTo(380, 520, 760, 610); g.lineTo(760, 750); g.lineTo(0, 750); g.fill();
+  g.textAlign = 'center'; g.textBaseline = 'alphabetic'; const lines = []; let l = '', z = 84; moul(g, z); for (const w of d.title.split(/(?<=\s)/)) { if (l && g.measureText(l + w).width > 640) { lines.push(l.trim()); l = ''; } l += w; } lines.push(l.trim()); if (lines.length > 3) lines.splice(3); lines.forEach((t, i) => headline(g, t, 380, 320 + (i - (lines.length - 1) / 2) * 128, 660, z, '#ffe45c', '#c5122a', '#fff'));
+  if (d.artist) { g.fillStyle = a; moul(g, 34); const m = g.measureText(d.artist).width; if (m > 640) moul(g, 34 * 640 / m); g.fillText(d.artist, 380, 660); }
+  const n = volOf(d) || String(d.tracks.length); g.translate(650, 112); g.fillStyle = '#ffd91a'; g.strokeStyle = '#c5122a'; g.lineWidth = 5; g.beginPath(); for (let i = 0; i < 36; i++) { const r = i % 2 ? 62 : 78, t = i / 18 * Math.PI; g.lineTo(Math.cos(t) * r, Math.sin(t) * r); } g.closePath(); g.fill(); g.stroke(); g.fillStyle = '#c5122a'; g.font = '700 50px "Archivo Narrow",sans-serif'; g.fillText(n, 0, volOf(d) ? 18 : 8); if (!volOf(d)) { font(g, 19, 700); g.fillText(KHM.test(d.title) ? 'បទ' : n === '1' ? 'song' : 'songs', 0, 34); } g.restore();
+  font(g, 26, 700); g.fillStyle = a; g.textAlign = 'center'; g.fillText('AUDIO CD', 380, 712); g.strokeStyle = '#fff'; g.lineWidth = 5; g.strokeRect(12, 12, 736, 726);
+}
+/* The side strip: the title from the top, and the volume or the artist in its own block at the other end */
+function designSpine(s, d, c) {
+  const vol = volOf(d), ink = q => lumOf(q) > 140 ? '#1c1418' : '#fff'; s.fillStyle = rgb(c.ground); s.fillRect(0, 0, 64, 768); s.fillStyle = rgb(c.end); s.fillRect(0, 548, 64, 220); s.fillStyle = 'rgba(255,255,255,.75)'; s.fillRect(0, 545, 64, 3);
+  s.save(); s.translate(32, 24); s.rotate(Math.PI / 2); s.textBaseline = 'middle'; moul(s, 30); const m = s.measureText(d.title).width; if (m > 496) moul(s, Math.max(17, 30 * 496 / m)); s.fillStyle = lumOf(c.ground) > 140 ? '#1c1418' : '#ffe45c'; fitLine(s, d.title, 0, 2, 498); s.fillStyle = ink(c.end); s.textAlign = 'center'; if (vol) { s.font = '700 34px "Archivo Narrow",sans-serif'; s.fillText('CD  VOL. ' + vol, 634, 3); } else fit(s, d.artist || 'AUDIO CD', 634, 2, 196, 25, 700); s.restore();
 }
 async function art(d, again) {
   if (d.art && !again) return d.art; let fi, bi; const own = d.id === 'rhm257' && !!window.COVERS?.front && !d.cover;
   try { fi = own ? await img(COVERS.front) : d.cover ? await img(d.cover) : d.yt && WEB ? await ytPic(d.yt) : null; if (fi && !own && !d.cover && d.yt && pairs2(d)) { const c = cards(fi); if (c) { Object.assign(d, c); fi = await img(d.cover); save(d); } } } catch { /* plain insert */ } try { bi = d.backPic ? await img(d.backPic) : own ? await img(COVERS.back) : null; } catch { /* list instead */ }
   const f = canvas(760, 750), b = canvas(880, 764), s = canvas(64, 768); f.fillStyle = b.fillStyle = '#fbfaf7'; f.fillRect(0, 0, 760, 750); b.fillRect(0, 0, 880, 764);
-  if (fi) { if (fi.width / fi.height > 1.2) { const k = 750 / (fi.height * .75); f.drawImage(fi, (760 - fi.width * k) / 2, -fi.height * .125 * k, fi.width * k, fi.height * k); } else cover(f, fi, 760, 750); } else { f.fillStyle = '#191512'; font(f, 66); const y = wrap(f, d.title, 56, 130, 650, 86); f.fillStyle = '#c2331a'; font(f, 38, 500); wrap(f, d.artist || '', 56, y + 10, 650, 50, 2); }
-  if (bi) b.drawImage(bi, 0, 0, 880, 764); else if (fi) designBack(b, d, f.canvas); else { b.fillStyle = '#191512'; fit(b, d.title, 50, 78, 780, 46, 700); const n = d.tracks.length, h = Math.min(52, 610 / n); d.tracks.forEach((t, i) => fit(b, `${i + 1}   ${t.title}`, 50, 150 + i * h, 780, h * .58)); }
-  let c = [40, 36, 34]; if (fi) { const m = canvas(1, 1); m.drawImage(f.canvas, 0, 0, 1, 1); c = [...m.getImageData(0, 0, 1, 1).data].slice(0, 3).map(v => v * .55 | 0); } if (own) c = [226, 160, 62]; const light = c[0] * .3 + c[1] * .59 + c[2] * .11 > 120;
-  s.fillStyle = `rgb(${c})`; s.fillRect(0, 0, 64, 768); s.translate(32, 24); s.rotate(Math.PI / 2); s.textBaseline = 'middle'; s.fillStyle = light ? '#1c1408' : '#fff'; fit(s, d.title, 0, 2, 470, 38, 700); s.textAlign = 'right'; fit(s, d.artist || '', 722, 2, 220, 26, 500);
-  return d.art = {front: f, back: b, spine: s, label: await print(d, fi && f.canvas)};
+  if (fi) { if (fi.width / fi.height > 1.2) { const k = 750 / (fi.height * .75); f.drawImage(fi, (760 - fi.width * k) / 2, -fi.height * .125 * k, fi.width * k, fi.height * k); } else cover(f, fi, 760, 750); } else { await document.fonts.load('40px Moul', d.title).catch(() => {}); designFront(f, d); }
+  await document.fonts.load('40px Moul', d.title + (d.artist || '')).catch(() => {}); const look = designBack(b, d, f.canvas, !fi); if (bi) b.drawImage(bi, 0, 0, 880, 764); designSpine(s, d, look);
+  return d.art = {front: f, back: b, spine: s, label: await print(d, f.canvas)};
 }
 const wear = d => deck.setArt(d.art);
 /* The blank CD: a real empty case with a white card and a plain disc, nothing printed on it. Clicked, it comes out, opens, and becomes the new CD once filled. */
