@@ -61,11 +61,11 @@ function reading(n, all) { // progress, in the window that is open and on the pl
 async function readFiles(all, folder = '') { // a folder becomes one CD: every song in it, subfolders too, is a track
   all = all.filter(f => !f.name.startsWith('.')); const pics = all.filter(isPic), files = all.filter(f => isSong(f) || (!folder && /^video\/(mp4|webm)/.test(f.type))), named = pics.find(f => /^(cover|front|folder|album)/i.test(f.name));
   if (!files.length) throw folder ? `No songs found in “${folder}”. It can hold MP3, FLAC, M4A, WAV or OGG files.` : 'Choose at least one audio file.';
-  let mm = null; try { mm = await import('https://cdn.jsdelivr.net/npm/music-metadata@11.9.0/+esm'); } catch { /* names only */ }
+  let mm = null; try { mm = await import(TAGS); } catch { /* names only */ }
   const got = new Array(files.length), missed = []; let next = 0, done = 0; reading(0, files.length);
   await Promise.all(Array.from({length: Math.min(6, files.length)}, async () => { // six at a time
     while (next < files.length) {
-      const i = next++, f = files[i]; let c = {}, fm = {}; if (playable(f)) try { const m = await mm.parseBlob(f, {duration: false, includeChapters: true}); c = m.common; fm = m.format; } catch { /* no tags */ }
+      const i = next++, f = files[i]; let c = {}, fm = {}; if (playable(f)) try { const m = await mm.parseBlob(f, {duration: false, includeChapters: true, skipCovers: !!named || i > 2}); c = m.common; fm = m.format; } catch { /* no tags */ }
       const d = !playable(f, fm.codec) ? 0 : fm.duration > 0 && fm.codec ? fm.duration : await duration(f); if (d) got[i] = {f, c, fm, d}; else missed.push(f.name); reading(++done, files.length);
     }
   }));
@@ -179,15 +179,18 @@ function route() {
   if (!ac) return; N.out.disconnect(); N.out.connect(live.on ? live.dst : ac.destination); if (live.node) { live.node.disconnect(); if (live.on && st.disc?.kind === 'yt') live.node.connect(N.pre); }
 }
 function liveSound(again, id) { // must be called straight from a click
-  if (!live.can || live.on || live.wait || (live.asked && !again) || navigator.userActivation?.isActive === false) return live.wait; live.asked = true; amp(); yt.wake(id || st.disc?.yt);
+  if (!live.can || live.on || live.wait || (live.asked && !again) || navigator.userActivation?.isActive === false) return live.wait; live.asked = true; amp(); const begin = () => {
+  yt.wake(id || st.disc?.yt);
   const share = navigator.mediaDevices.getDisplayMedia({video: {width: {ideal: 1920}, height: {ideal: 1200}, frameRate: 15, cursor: 'never'}, audio: {suppressLocalAudioPlayback: true, echoCancellation: false, noiseSuppression: false, autoGainControl: false}, preferCurrentTab: true, selfBrowserSurface: 'include', systemAudio: 'exclude'}).catch(() => null);
   const win = window.open('speaker.html', 'phleng-speaker', `popup,width=300,height=230,left=${screen.availWidth - 320},top=${screen.availHeight - 280}`); say('Press Share once. It lets the displays, the equalizer and the disc work with YouTube.', 90000);
-  return live.wait = (async () => {
+  return (async () => {
     const s = await share, a = s?.getAudioTracks()[0], fail = t => { s?.getTracks().forEach(x => x.stop()); win?.close(); say(t, 7000); }; window.focus();
     if (!s) return fail('Playing without live sound. You can turn it on any time.'); if (!a) return fail('That share had no sound, so YouTube plays on its own.'); if (!win) return fail('Allow pop-ups for this page to use live sound. YouTube plays on its own for now.');
     for (let i = 0; i < 50 && !win.ready; i++) await wait(100); if (!win.ready) return fail('The speaker window didn’t open, so YouTube plays on its own.');
     Object.assign(live, {on: true, s, win, node: ac.createMediaStreamSource(new MediaStream([a])), dst: new MediaStreamAudioDestinationNode(ac)}); a.addEventListener('ended', cutYT); route(); tone(); win.play(live.dst.stream); window.focus(); say('Live sound is on', 2500);
-  })().finally(() => { live.wait = null; bar(); panel(); });
+  })(); };
+  const early = async () => { say('Waiting for YouTube…', 5000); for (let i = 0; i < 42 && !yt.ready; i++) await wait(100); if (navigator.userActivation?.isActive === false) return say('Playing without live sound. You can turn it on any time.', 6000); return begin(); }; // clicked before YouTube's player had loaded: a click counts for about five seconds
+  return live.wait = (yt.ready ? begin() : early()).finally(() => { live.wait = null; bar(); panel(); });
 }
 function cutYT() { if (!live.on) return; live.on = false; live.node.disconnect(); live.node = null; live.s.getTracks().forEach(t => t.stop()); live.win?.close(); route(); tone(); bar(); panel(); say('Live sound is off. YouTube plays on its own.', 4000); }
 addEventListener('pagehide', () => live.win?.close()); setInterval(() => { if (live.on && live.win.closed) cutYT(); }, 1000);
@@ -382,8 +385,8 @@ function drawVfd() {
 
 /* equalizer: slider handles and spectrum side by side, as in a software player */
 const EQX = 104, EQW = 63, EQT = 96, EQH = 408; // columns start, column width, top and height of the ±15 dB field
-function drawSpec() {
-  const {g, t} = deck.spec; night(g, 1400, 660); t.needsUpdate = true; if (st.power) {
+function drawSpec(fresh = true) {
+  const {g, t} = deck.spec; if (fresh) { night(g, 1400, 660); t.needsUpdate = true; } if (fresh && st.power) {
     const s = src(), p = st.mode === 'play' || st.mode === 'pause' ? s?.pos() : null, on = fx.eqon && !fx.direct, Y = v => EQT + EQH / 2 - v / RANGE * EQH / 2;
     g.textBaseline = 'alphabetic'; g.textAlign = 'left'; const names = Object.keys(PRESETS), at = names.indexOf(fx.preset), name = at < 0 ? 'Custom' : fx.preset;
     if (performance.now() < st.eqT) { g.fillStyle = VC; g.fillRect(28, 8, 1344, 56); g.fillStyle = '#04161d'; g.textAlign = 'center'; fit(g, st.eqMsg, 700, 51, 1280, 46, 700); } // just changed: a lit banner
@@ -493,7 +496,7 @@ const chips = () => { for (const b of $('chips').children) b.setAttribute('aria-
 let roomId = store.get('room2', 'tiles'); if (!(roomId in ROOMS)) roomId = 'tiles';
 function paintRoom() { deck.setRoom(roomId); for (const b of $('rooms').children) b.setAttribute('aria-pressed', b.dataset.r === roomId); }
 $('rooms').innerHTML = Object.entries(ROOMS).map(([k, r]) => `<button type="button" data-r="${k}">${r.name}</button>`).join(''); for (const b of $('rooms').children) b.onclick = () => { roomId = b.dataset.r; store.set('room2', roomId); paintRoom(); };
-function open(v) { $('app').classList.toggle('closed', !v); bar(); }
+function open(v) { vKey = sKey = ''; $('app').classList.toggle('closed', !v); bar(); }
 function panel() {
   const D = st.disc; $('monitor').hidden = !(D && src() === yt); if (!D) return; $('title').textContent = D.title; $('sub').textContent = D.artist || '';
   $('list').replaceChildren(...D.tracks.map((t, i) => { const len = t.d || (D.tracks[i + 1]?.s ?? D.len) - t.s; return node('li', {}, node('button', {type: 'button', onclick: () => playTrack(i)}, node('i', {textContent: i + 1}), node('span', {}, t.title, ...(t.artist && t.artist !== D.artist ? [node('small', {textContent: t.artist})] : [])), node('i', {textContent: len > 0 ? mmss(len) : ''}))); }));
@@ -545,7 +548,8 @@ $('cropok').onclick = async () => {
 $('del').onclick = async e => { if (e.target.textContent !== 'Remove it for good?') { e.target.textContent = 'Remove it for good?'; return; } const D = st.disc; token++; if (!await run(putBack)) return; D.urls?.forEach(u => URL.revokeObjectURL(u)); discs = discs.filter(d => d !== D); try { await db.del(D.id); } catch { /* memory only */ } if (D.id === 'rhm257') store.set('nofather', true); racks(); };
 
 /* ---------- insert a CD ---------- */
-function openAdd(blank) { blank = blank === true; $('dlg').classList.toggle('side', blank); $('dh').textContent = blank ? 'Fill the blank CD' : 'Insert a CD'; $('shelfbox').hidden = blank; if (!blank) $('shelfbox').hidden = !discs.length; $('err').textContent = ''; $('ytform').hidden = true; $('pick').hidden = false; $('ytoff').hidden = yt.ok || !yt.checked; $('c-yt').disabled = !yt.ok && !!yt.checked; $('dlg').showModal(); }
+const TAGS = 'https://cdn.jsdelivr.net/npm/music-metadata@11.9.0/+esm';
+function openAdd(blank) { import(TAGS).catch(() => {}); blank = blank === true; $('dlg').classList.toggle('side', blank); $('dh').textContent = blank ? 'Fill the blank CD' : 'Insert a CD'; $('shelfbox').hidden = blank; if (!blank) $('shelfbox').hidden = !discs.length; $('err').textContent = ''; $('ytform').hidden = true; $('pick').hidden = false; $('ytoff').hidden = yt.ok || !yt.checked; $('c-yt').disabled = !yt.ok && !!yt.checked; $('dlg').showModal(); }
 $('cancel').onclick = () => $('dlg').close(); $('c-file').onclick = () => $('files').click(); $('c-dir').onclick = () => $('folder').click(); $('c-dir').hidden = !('webkitdirectory' in $('folder')) || /Mobi/.test(navigator.userAgent); $('dlg').addEventListener('close', () => { S.blank = false; tuck(); }); $('c-yt').onclick = () => { $('pick').hidden = true; $('ytform').hidden = false; $('f-url').focus(); }; $('ytback').onclick = () => { $('pick').hidden = false; $('ytform').hidden = true; };
 async function addDisc(d) { navigator.storage?.persist?.().catch(() => {}); discs.push(d); const big = d.kind === 'file', saved = save(d), ok = big || await saved; if (big) saved.then(k => { if (!k) say('This CD plays now, but the browser had no room to remember it.', 9000); }); await racks();
   if (held) { held = false; $('dlg').close(); await run(async () => { await lidTo(0); await art(d); wear(d); S.plain = false; st.disc = d; st.i = 0; bag = null; st.loc = 'case'; if (d.yt) yt.cue(d.yt); panel(); open(true); }); } // the blank in your hands is now this CD
@@ -582,6 +586,13 @@ addEventListener('keydown', e => {
   if (document.querySelector('dialog[open]') || e.ctrlKey || e.metaKey || e.altKey || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || (e.key === ' ' && /^(BUTTON|A|SUMMARY)$/.test(e.target.tagName))) return;
   const f = {' ': () => act('toggle'), ArrowRight: () => act('next'), ArrowLeft: () => act('prev'), ArrowUp: () => knob('vol', 1, true), ArrowDown: () => knob('vol', -1, true), e: () => act('open'), i: () => act('insert'), r: () => act('rep'), s: () => act('stop'), m: () => act('mute'), z: () => act('rand')}[e.key.length === 1 ? e.key.toLowerCase() : e.key]; if (f) { e.preventDefault(); f(); }
 });
+let vKey = '', sKey = '';
+function showDisplays(now) { // a display is redrawn, and sent to the graphics card, only when what it shows has changed
+  const D = st.disc, s = src(), p = st.mode === 'play' || st.mode === 'pause' ? s?.pos() : null, msg = now < st.msgT && st.msg, eqm = now < st.eqT && st.eqMsg;
+  const v = [st.power, st.mode, st.loc, st.i, st.rep, st.rand, st.rem, fx.direct, fx.mute, msg, D?.id, D?.title, D?.tracks.length, p && Math.floor(st.rem ? p.d - p.t : p.t), st.mode === 'pause' && now % 1000 > 550, live.on, s?.name, ...meter.map(b => b.at + '/' + b.cap)].join();
+  const q = [st.power, fx.eq, fx.pre, fx.bal, fx.preset, fx.eqon, fx.direct, eqm, live.on, live.asked, !!live.wait, s?.name, p && N && (s === fileSrc || live.on) ? N2().toFixed(1) : 0, ...cells.map(b => b.at + '/' + b.cap)].join();
+  const a = v !== vKey, b = q !== sKey; if (a) { vKey = v; drawVfd(); } if (a || b) { sKey = q; drawSpec(b); } return a || b;
+}
 let last = 0, tick = 0, spin = 0, seen = '';
 setInterval(() => {
   const p = st.mode === 'play' && !st.busy ? src()?.pos() : null, one = src() === yt || (src() === fileSrc && !fileSrc.many);
@@ -593,15 +604,15 @@ setInterval(() => {
 }, 200);
 function frame(now) {
   requestAnimationFrame(frame); const dt = Math.min(.05, (now - last) / 1000); last = now; const want = !calm && st.loc === 'in' && (st.mode === 'play' || st.mode === 'read') ? 9 : 0; spin += (want - spin) * Math.min(1, dt * 1.6); S.spin = st.loc === 'case' ? 0 : S.spin + spin * dt;
-  if (now - tick >= TICK - 2) { tick = now - tick > 200 ? now : tick + TICK; motion(); drawVfd(); drawSpec(); } deck.render(); // the light displays run at 30 frames a second
+  let changed = false; if (now - tick >= TICK - 2) { tick = now - tick > 200 ? now : tick + TICK; motion(); changed = showDisplays(now); } deck.render(changed); // the light displays run at 30 frames a second
 }
 if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) setInterval(() => fetch('api/ping').catch(() => {}), 60000); // keeps the local helper awake while the deck is open
-bar(); reflect(); requestAnimationFrame(frame);
+let shown; bar(); reflect(); requestAnimationFrame(frame);
 const fonts = Promise.all(['600 20px "Kantumruy Pro"', '500 20px "Kantumruy Pro"', '700 20px "Kantumruy Pro"', '400 20px Moul', '600 20px "Archivo Narrow"', '700 20px "Archivo Narrow"', '400 20px Michroma', '400 20px DotGothic16'].map(f => document.fonts.load(f, 'Aក'))).catch(() => {});
 (async () => {
   try { discs = (await db.all()).sort((a, b) => a.id < b.id ? -1 : 1); } catch { /* start fresh */ }
   if (!store.get('moved', false)) { for (const o of store.get('discs', [])) if (!discs.some(d => d.id === o.id)) { const d = {kind: 'yt', artist: o.sub || '', ...o}; discs.push(d); await save(d); } store.set('moved', true); }
   if (!store.get('nofather', false) && !discs.some(d => d.id === FATHER.id)) discs.unshift(FATHER);
-  await Promise.race([fonts, wait(4000)]); deck.paint(); paintRoom(); await racks(); $('wait').remove(); fonts.then(() => deck.paint());
+  await Promise.race([fonts, wait(2500)]); deck.paint(); paintRoom(); shown(); await deck.prepare(); $('wait').remove(); await racks(); fonts.then(() => { deck.paint(); vKey = sKey = ''; });
 })();
-yt.boot().then(ok => { if (ok) yt.cue(st.disc?.yt || discs.find(d => d.yt)?.yt || FATHER.yt); panel(); }); // the player is made ready ahead of the first CD
+const shownYet = new Promise(r => { shown = r; }); shownYet.then(() => yt.boot()).then(ok => { if (ok) yt.cue(st.disc?.yt || discs.find(d => d.yt)?.yt || FATHER.yt); panel(); }).catch(() => {}); // the player is made ready ahead of the first CD

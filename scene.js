@@ -120,6 +120,7 @@ export function createScene(stage, on) {
   const dom = renderer.domElement; dom.tabIndex = 0; dom.setAttribute('role', 'img');
   dom.setAttribute('aria-label', '3D CD player, equalizer, amplifier and CD storage box. Every control is also available as a button on the page.'); stage.prepend(dom);
 
+  let still = '', settle = 0, awake = 0, ready = false; const wakeUp = (n = 40) => { awake = Math.max(awake, n); };
   const scene = new THREE.Scene(); scene.background = new THREE.Color('#2a180e');
   const cam = new THREE.PerspectiveCamera(25, 1, .1, 80), orbit = new OrbitControls(cam, dom);
   Object.assign(orbit, {enableDamping: true, enablePan: false, minPolarAngle: .7, maxPolarAngle: 1.54, minAzimuthAngle: -1.1, maxAzimuthAngle: 1.1});
@@ -136,7 +137,8 @@ export function createScene(stage, on) {
   const wash = new THREE.DirectionalLight('#ffffff', 0); wash.position.set(0, 3, 9); scene.add(wash);
 
   /* ---------- materials ---------- */
-  const br = tex(brushed()), brR = tex(brushed(), false), M = o => new THREE.MeshPhysicalMaterial(o);
+  const metalG = brushed(), br = tex(metalG), brR = tex(metalG, false), white = (() => { const g = canvas(2, 2); g.fillStyle = '#fff'; g.fillRect(0, 0, 2, 2); return tex(g); })();
+  const M = o => { if (o.iridescence || o.clearcoat >= .8) return new THREE.MeshPhysicalMaterial(o); const {clearcoat, clearcoatRoughness, iridescenceIOR, ...p} = o; return new THREE.MeshStandardMaterial(p); }; // the costly material only where its gloss shows; every extra kind takes the graphics card time to prepare
   const face = M({color: '#3d3936', metalness: .72, roughness: .56, map: br, roughnessMap: brR}), trim = M({color: '#5a5450', metalness: .75, roughness: .36});
   const cap = M({color: '#4a4745', metalness: 1, roughness: .32, map: tex(spun())}), shell = M({color: '#34302d', metalness: .5, roughness: .55}), dark = M({color: '#070707', roughness: .5});
   const foot = M({color: '#d2ad79', metalness: 1, roughness: .24}), silver = M({color: '#c9c5bf', metalness: 1, roughness: .3});
@@ -274,7 +276,7 @@ export function createScene(stage, on) {
   /* ---------- the jewel case in your hands ---------- */
   const CW = 1.42, CH = 1.25;
   const clear = M({color: '#c4d8da', roughness: .06, transparent: true, opacity: .1, clearcoat: .6, depthWrite: false, side: THREE.DoubleSide}), rim = M({color: '#8fa6aa', roughness: .12, transparent: true, opacity: .62, clearcoat: 1});
-  const trayM = M({color: '#8f9c9c', roughness: .3, clearcoat: .7}), strip = M({color: '#dde6e6', roughness: .25, clearcoat: 1}), paper = () => new THREE.MeshStandardMaterial({color: '#fff', roughness: .5});
+  const trayM = M({color: '#8f9c9c', roughness: .3, clearcoat: .7}), strip = M({color: '#dde6e6', roughness: .25, clearcoat: 1}), paper = () => new THREE.MeshStandardMaterial({color: '#fff', roughness: .5, map: white}); // starts with a blank picture, so real ones need no new preparation
   const box = new THREE.Group(); scene.add(box); box.visible = false;
   const frame = (p, z, d) => { for (const s of [-1, 1]) { mesh(rb(CW, .028, d, .008), rim, 0, s * (CH / 2 - .014), z, p); mesh(rb(.028, CH, d, .008), rim, s * (CW / 2 - .014), 0, z, p); } for (const x of [-.36, .05, .46]) for (const s of [-1, 1]) mesh(new THREE.BoxGeometry(.1, .022, d + .004), strip, x, s * (CH / 2 - .012), z, p); };
   frame(box, .025, .05); const backM = paper(), frontM = paper(), spineM = paper();
@@ -288,7 +290,7 @@ export function createScene(stage, on) {
   box.traverse(o => o.isMesh && act(o, 'case', 'Open the case'));
 
   /* ---------- disc ---------- */
-  const disc = new THREE.Group(); scene.add(disc); disc.visible = false; const discM = mirrorDisc(), plainM = M({color: '#d2d2d2', roughness: .5, clearcoat: .3}); let discFace; const labelM = M({roughness: .34, clearcoat: 1, clearcoatRoughness: .08, iridescence: .25, iridescenceIOR: 1.5});
+  const disc = new THREE.Group(); scene.add(disc); disc.visible = false; const discM = mirrorDisc(), plainM = M({color: '#d2d2d2', roughness: .5, clearcoat: .3}); let discFace; const labelM = M({map: white, roughness: .34, clearcoat: 1, clearcoatRoughness: .08, iridescence: .25, iridescenceIOR: 1.5});
   {
     const g = canvas(512, 512), c = g.createConicGradient(0, 256, 256); for (let i = 0; i <= 36; i++) c.addColorStop(i / 36, `hsl(${i * 40 % 360} ${i % 3 ? 45 : 10}% ${i % 2 ? 80 : 66}%)`); g.fillStyle = c; g.fillRect(0, 0, 512, 512);
     const ring = new THREE.RingGeometry(.075, .6, 96); discFace = mesh(ring, discM, 0, 0, .008, disc); mesh(ring, M({map: tex(g), metalness: 1, roughness: .16}), 0, 0, -.002, disc).rotation.y = Math.PI; mesh(new THREE.CylinderGeometry(.6, .6, .01, 96, 1, true).rotateX(Math.PI / 2), rim, 0, 0, .003, disc);
@@ -298,15 +300,18 @@ export function createScene(stage, on) {
   /* ---------- pose: everything the app animates ---------- */
   const S = {tray: 0, lid: 0, flip: 0, fly: 0, pull: 0, spin: 0, power: 1, slot: 0, out: false, eq: BANDS.map(() => 0), led: {}};
   const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), qs = new THREE.Quaternion(), Z = new THREE.Vector3(0, 0, 1), REST = new THREE.Vector3(RX - .02, RTOP + .625, .62);
+  /* the disc's way by hand: straight out of the case, round the front of the lid, across, and down onto the tray */
+  const way = [0, 1, 2, 3, 4, 5].map(() => new THREE.Vector3()), path = new THREE.CatmullRomCurve3(way, false, 'centripetal'), clampTo = t => Math.min(1, Math.max(0, t));
   const ease = t => t < .5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2; let hover = null;
   function pose() {
-    tray.position.z = 1.46 * S.tray; box.visible = disc.visible = S.out; discFace.material = S.plain ? plainM : labelM.map ? labelM : discM; // plain grey for the blank CD, printed when there is a picture, otherwise mirror-bright
+    tray.position.z = 1.46 * S.tray; box.visible = disc.visible = S.out; discFace.material = S.plain ? plainM : S.label ? labelM : discM; // plain grey for the blank CD, printed when there is a picture, otherwise mirror-bright
     if (S.out) {
       const a = slotPos(S.slot), p = S.pull, k = Math.min(1, p / .42), m = ease(Math.max(0, (p - .42) / .58));
-      v1.copy(a).setZ(a.z + 1.62 * ease(k)); box.position.lerpVectors(v1, REST, m); box.position.z += Math.sin(Math.PI * m) * .5;
-      box.rotation.set(-.12 * m * Math.cos(Math.PI * S.flip), Math.PI / 2 * (1 - m) - .1 * m + Math.PI * S.flip, 0, 'YXZ'); lid.rotation.y = -2.1 * S.lid; box.updateMatrixWorld(true); tray.updateWorldMatrix(true, true);
+      v1.copy(a).setZ(a.z + 1.62 * ease(k)); box.position.lerpVectors(v1, REST, m); if (p > .42) { const u = (p - .42) / .58; box.position.y = v1.y + (REST.y - v1.y) * ease(Math.min(1, u * 1.7)); box.position.z = v1.z + (REST.z - v1.z) * ease(Math.max(0, (u - .4) / .6)); } box.position.x += .16 * S.lid; box.position.z += .1 * S.lid; // up first, then back onto the box; an open case stands clear of the player
+      box.rotation.set(-.12 * m * Math.cos(Math.PI * S.flip), Math.PI / 2 * (1 - m) - .1 * m + Math.PI * S.flip, 0, 'YXZ'); lid.rotation.y = -1.68 * S.lid; // the lid stops before it would touch the player
+      box.updateMatrixWorld(true); tray.updateWorldMatrix(true, true);
       boxSock.getWorldPosition(v1); boxSock.getWorldQuaternion(q1); traySock.getWorldPosition(v2); traySock.getWorldQuaternion(q2);
-      const e = ease(S.fly), h = Math.sin(Math.PI * e); disc.position.lerpVectors(v1, v2, e); disc.position.y += h * .7; disc.position.z += h * 1.1; disc.quaternion.slerpQuaternions(q1, q2, e).multiply(qs.setFromAxisAngle(Z, S.spin * S.fly));
+      const e = ease(S.fly); way[0].copy(v1); way[1].set(v1.x + .04, v1.y + .06, v1.z + .9); way[2].set(v1.x - .1, v1.y + .3, 2.75); way[3].set(1.3, 4.7, 2.9); way[4].set(v2.x + .3, v2.y + .55, v2.z + .1); way[5].copy(v2); path.getPoint(e, disc.position); disc.quaternion.slerpQuaternions(q1, q2, ease(clampTo((e - .3) / .55))).multiply(qs.setFromAxisAngle(Z, S.spin * S.fly));
     }
     slots.forEach((s, i) => { s.visible = !(S.out && S.slot === i); s.position.z += (slotPos(i).z + (s.userData.act === 'slot:blank' && S.blank ? .95 : hover === s ? .2 : 0) - s.position.z) * .2; });
     caps.forEach((c, i) => { c.position.y = EY + S.eq[i] / RANGE * ET; });
@@ -331,13 +336,13 @@ export function createScene(stage, on) {
   dom.addEventListener('wheel', e => { const k = pick(e)?.userData.knob; if (k && k === picked) { e.preventDefault(); e.stopImmediatePropagation(); on.knob(k, -Math.sign(e.deltaY), true); } }, {capture: true, passive: false});
 
   function size() {
-    const w = stage.clientWidth, h = stage.clientHeight; if (!w || !h) return; renderer.setSize(w, h, false); cam.aspect = w / h;
+    const w = stage.clientWidth, h = stage.clientHeight; if (!w || !h) return; wakeUp(); renderer.setSize(w, h, false); cam.aspect = w / h;
     const t = Math.tan(cam.fov * Math.PI / 360), dist = Math.max(5.9 / 2 / t, 7.4 / 2 / t / cam.aspect) + 1.8, dir = cam.position.clone().sub(orbit.target); if (!size.done) dir.set(-.2, .27, 1); size.done = true;
     cam.position.copy(orbit.target).addScaledVector(dir.normalize(), dist); orbit.minDistance = dist * .35; orbit.maxDistance = dist * 1.1; const free = innerWidth > 860 || stage.parentElement.classList.contains('closed'); orbit.enableZoom = free; dom.style.touchAction = free ? 'none' : 'pan-y'; cam.updateProjectionMatrix(); // leave swipes to the page when it scrolls
   }
   const stageSize = new ResizeObserver(size); stageSize.observe(stage); size();
 
-  const setMap = (m, t) => { m.map?.dispose(); m.map = t; m.needsUpdate = true; };
+  const setMap = (m, t) => { const old = m.map; if (old && old !== white) old.dispose(); if (!old !== !t) m.needsUpdate = true; m.map = t; };
   /* the Tile house is built, not painted, so light and shadows fall on it */
   let house = null; const wrapT = (t, x, y) => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(x, y); return t; };
   function buildHouse() {
@@ -362,23 +367,27 @@ export function createScene(stage, on) {
     const sun = new THREE.SpotLight('#ffcf8a', 5.2, 0, .5, .25, 0); sun.position.set(-8, 8.5, 9); sun.target.position.set(1.6, 2, -2.6); sun.map = tex(shutterLight()); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); sun.shadow.bias = -.0006; sun.shadow.normalBias = .03; sun.shadow.camera.near = 4; sun.shadow.camera.far = 26; H.add(sun, sun.target);
     return H;
   }
-  let still = '', settle = 0; renderer.shadowMap.autoUpdate = false;
+  /* Drawing only when something changes: `awake` counts the frames still to draw after the last movement */
+  renderer.shadowMap.autoUpdate = false; orbit.addEventListener('change', () => wakeUp(4)); for (const t of ['pointerdown', 'pointermove', 'wheel']) dom.addEventListener(t, () => wakeUp()); for (const t of ['pointerdown', 'pointerup', 'keydown', 'input', 'click']) addEventListener(t, () => wakeUp(), true); // the panel turns the same knobs
   function setRoom(id) {
-    still = '';
+    still = ''; wakeUp();
     const r = ROOMS[id] || ROOMS.tiles; if (r.built) house ??= buildHouse(); if (house) house.visible = !!r.built; bg.visible = !r.built; const rep = (t, x, y) => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(x, y); return t; }, w = r.wall && tex(r.wall()); if (w) setMap(bg.material, w); scene.background.set(r.bg);
     cloth.visible = !!r.top; if (r.top) setMap(cloth.material, rep(tex(r.top()), ...r.rep)); board.material.color.set(r.edge); under.material.color.set(r.under); key.color.set(r.key[0]); key.intensity = r.key[1]; lampL.color.set(r.lamp[0]); lampL.intensity = r.lamp[1]; wash.intensity = r.wash;
   }
   return {
     setRoom, S, K, vfd, spec, paint() { A.paint(); E.paint(); C.paint(); tray.userData.paint(); },
-    setArt(a) { setMap(frontM, tex(a.front)); setMap(backM, tex(a.back)); setMap(spineM, tex(a.spine)); setMap(labelM, a.label ? tex(a.label) : null); },
-    setRack(list) { still = ''; // [{id, tip, front, spine}] in slot order
+    setArt(a) { setMap(frontM, tex(a.front)); setMap(backM, tex(a.back)); setMap(spineM, tex(a.spine)); S.label = !!a.label; setMap(labelM, a.label ? tex(a.label) : white); wakeUp(); },
+    setRack(list) { still = ''; wakeUp(); // [{id, tip, front, spine}] in slot order
       for (const s of slots) { rack.remove(s); hits.splice(hits.indexOf(s), 1); s.material.forEach(m => { if (m.map) { m.map.dispose(); m.dispose(); } }); s.geometry.dispose(); }
-      slots = list.slice(0, PER * 2).map((d, i) => { const a = new THREE.MeshPhysicalMaterial({map: tex(d.front), roughness: .3, clearcoat: 1}), b = new THREE.MeshPhysicalMaterial({map: tex(d.spine), roughness: .3, clearcoat: 1}), c = new THREE.MeshPhysicalMaterial({map: tex(d.back), roughness: .3, clearcoat: 1}), p = slotPos(i), o = mesh(new THREE.BoxGeometry(.104, CH, CW), [a, c, trayM, trayM, b, trayM], p.x, p.y, p.z, rack); return act(o, 'slot:' + d.id, d.tip); });
+      slots = list.slice(0, PER * 2).map((d, i) => { const gloss = g => new THREE.MeshStandardMaterial({map: tex(g), roughness: .3}), a = gloss(d.front), b = gloss(d.spine), c = gloss(d.back), p = slotPos(i), o = mesh(new THREE.BoxGeometry(.104, CH, CW), [a, c, trayM, trayM, b, trayM], p.x, p.y, p.z, rack); return act(o, 'slot:' + d.id, d.tip); });
     },
-    capacity: PER * 2, render() {
-      orbit.update(); pose(); // shadows are redrawn only while something moves
-      const now = [S.tray, S.lid, S.flip, S.fly, S.pull, S.out, S.slot, S.eq, S.blank, hover?.id].join(); if (now !== still) { still = now; settle = 24; } if (settle > 0) { settle--; renderer.shadowMap.needsUpdate = true; }
-      renderer.render(scene, cam);
+    capacity: PER * 2, async prepare() { // gets every material ready in the background, once, with the room's own lights
+      const spare = [labelM, plainM].map(m => { const o = new THREE.Mesh(new THREE.PlaneGeometry(.01, .01), m); o.visible = false; scene.add(o); return o; }); try { await renderer.compileAsync(scene, cam); } catch { /* it is then done on the first frame */ } spare.forEach(o => scene.remove(o)); ready = true; wakeUp(60);
+    },
+    render(changed) {
+      if (!ready) return; orbit.update(); pose(); // shadows are redrawn only while something moves
+      const now = [S.tray, S.lid, S.flip, S.fly, S.pull, S.out, S.slot, S.eq, S.blank, S.power, JSON.stringify(S.led), hover?.id].join(); if (now !== still) { still = now; settle = 24; wakeUp(); } if (settle > 0) { settle--; renderer.shadowMap.needsUpdate = true; }
+      if (awake <= 0 && !changed) return; awake--; renderer.render(scene, cam);
     }
   };
 }
