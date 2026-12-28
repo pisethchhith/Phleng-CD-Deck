@@ -484,7 +484,7 @@ async function blank() {
   dot(452, 'rgba(38,52,58,.55)'); const shine = b.createConicGradient(.5, 500, 472); ['#f6f8f9', '#aab4b8', '#d9dfe2', '#b9d3e6', '#cfc3e2', '#e9d9c6', '#eef1f2', '#9ba6aa', '#dfe4e6', '#c1dccb', '#c9c6e4', '#a9b3b7', '#f6f8f9'].forEach((c, i) => shine.addColorStop(i / 12, c)); dot(442, shine);
   ring(441, '#f8fafb', 4); ring(170, 'rgba(70,84,90,.45)', 3); dot(166, '#cbd5d8'); ring(130, 'rgba(70,84,90,.35)', 2); dot(58, '#6f8087'); ring(58, '#eef3f4', 5); for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; b.strokeStyle = '#dfe7e9'; b.lineWidth = 7; b.beginPath(); b.moveTo(500 + Math.cos(a) * 16, 472 + Math.sin(a) * 16); b.lineTo(500 + Math.cos(a) * 46, 472 + Math.sin(a) * 46); b.stroke(); }
   b.fillStyle = '#8b9ba1'; b.fillRect(0, 0, 1088, 20); b.fillRect(0, 924, 1088, 20); b.fillRect(0, 0, 14, 944); b.fillStyle = '#e6edef'; for (const x of [170, 500, 830]) for (const y of [0, 924]) b.fillRect(x, y, 84, 20);
-  return blankArt = {spine: s, paper: w, back: b};
+  return blankArt = {spine: s, paper: w, front: w, back: b};
 }
 async function takeBlank() {
   if (st.disc) { S.blank = true; return openAdd(true); }
