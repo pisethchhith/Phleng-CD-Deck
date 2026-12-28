@@ -300,18 +300,17 @@ export function createScene(stage, on) {
   /* ---------- pose: everything the app animates ---------- */
   const S = {tray: 0, lid: 0, flip: 0, fly: 0, pull: 0, spin: 0, power: 1, slot: 0, out: false, eq: BANDS.map(() => 0), led: {}};
   const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), qs = new THREE.Quaternion(), Z = new THREE.Vector3(0, 0, 1), REST = new THREE.Vector3(RX - .02, RTOP + .625, .62);
-  /* the disc's way by hand: straight out of the case, round the front of the lid, across, and down onto the tray */
-  const way = [0, 1, 2, 3, 4, 5].map(() => new THREE.Vector3()), path = new THREE.CatmullRomCurve3(way, false, 'centripetal'), clampTo = t => Math.min(1, Math.max(0, t));
+  /* the disc goes over in one sweep, leaving the case a little forward first so that it clears the open lid */
   const ease = t => t < .5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2; let hover = null;
   function pose() {
     tray.position.z = 1.46 * S.tray; box.visible = disc.visible = S.out; discFace.material = S.plain ? plainM : S.label ? labelM : discM; // plain grey for the blank CD, printed when there is a picture, otherwise mirror-bright
     if (S.out) {
       const a = slotPos(S.slot), p = S.pull, k = Math.min(1, p / .42), m = ease(Math.max(0, (p - .42) / .58));
-      v1.copy(a).setZ(a.z + 1.62 * ease(k)); box.position.lerpVectors(v1, REST, m); if (p > .42) { const u = (p - .42) / .58; box.position.y = v1.y + (REST.y - v1.y) * ease(Math.min(1, u * 1.7)); box.position.z = v1.z + (REST.z - v1.z) * ease(Math.max(0, (u - .4) / .6)); } box.position.x += .16 * S.lid; box.position.z += .1 * S.lid; // up first, then back onto the box; an open case stands clear of the player
-      box.rotation.set(-.12 * m * Math.cos(Math.PI * S.flip), Math.PI / 2 * (1 - m) - .1 * m + Math.PI * S.flip, 0, 'YXZ'); lid.rotation.y = -1.68 * S.lid; // the lid stops before it would touch the player
+      v1.copy(a).setZ(a.z + 1.62 * ease(k)); box.position.lerpVectors(v1, REST, m); box.position.y = v1.y + (REST.y - v1.y) * ease(Math.min(1, Math.max(0, (p - .42) / .58) * 1.5)); box.position.z += Math.sin(Math.PI * m); /* rises a little ahead, so it goes over the shelf and not through it */ box.position.x += .16 * S.lid; box.position.z += .1 * S.lid; // an open case stands clear of the player
+      box.rotation.set(-.12 * m * Math.cos(Math.PI * S.flip), Math.PI / 2 * (1 - m) - .1 * m + Math.PI * S.flip, 0, 'YXZ'); lid.rotation.y = -1.8 * S.lid; // the lid stops before it would touch the player
       box.updateMatrixWorld(true); tray.updateWorldMatrix(true, true);
       boxSock.getWorldPosition(v1); boxSock.getWorldQuaternion(q1); traySock.getWorldPosition(v2); traySock.getWorldQuaternion(q2);
-      const e = ease(S.fly); way[0].copy(v1); way[1].set(v1.x + .04, v1.y + .06, v1.z + .9); way[2].set(v1.x - .1, v1.y + .3, 2.75); way[3].set(1.3, 4.7, 2.9); way[4].set(v2.x + .3, v2.y + .55, v2.z + .1); way[5].copy(v2); path.getPoint(e, disc.position); disc.quaternion.slerpQuaternions(q1, q2, ease(clampTo((e - .3) / .55))).multiply(qs.setFromAxisAngle(Z, S.spin * S.fly));
+      const e = ease(S.fly), h = Math.sin(Math.PI * e); disc.position.lerpVectors(v1, v2, e); disc.position.x = v1.x + (v2.x - v1.x) * e ** 1.4; disc.position.y += h * .7; disc.position.z += h * 1.5; disc.quaternion.slerpQuaternions(q1, q2, e).multiply(qs.setFromAxisAngle(Z, S.spin * S.fly));
     }
     slots.forEach((s, i) => { s.visible = !(S.out && S.slot === i); s.position.z += (slotPos(i).z + (s.userData.act === 'slot:blank' && S.blank ? .95 : hover === s ? .2 : 0) - s.position.z) * .2; });
     caps.forEach((c, i) => { c.position.y = EY + S.eq[i] / RANGE * ET; });
