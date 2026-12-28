@@ -100,6 +100,7 @@ dialog h2{font:20px/1.4 var(--vfd);margin:0 0 16px;padding:8px 14px}
 #study{position:fixed;inset:0;z-index:20;display:grid;align-content:end;justify-items:center;gap:10px;padding:16px;background:#000000d9;color:var(--lit);text-align:center}#study.done{background:none;pointer-events:none}#study.done>*{pointer-events:auto}#study .plateau{display:grid;gap:10px;justify-items:center;padding:14px 18px;max-width:100%}
 #studypics{display:flex;gap:12px;justify-content:center}#studypics figure{margin:0;font:14px var(--vfd)}#studypics img{display:block;height:72px;margin:0 auto 4px}#studypics .round img{border-radius:50%}#studymsg{margin:0;font:18px/1.4 var(--vfd)}#studybar{width:min(420px,80vw);height:12px;accent-color:var(--mid)}
 .studying #monitor,.studying.closed #monitor{position:fixed;z-index:21;top:16px;left:50%;right:auto;transform:translateX(-50%);width:min(960px,calc(100vw - 32px),calc((100vh - 290px)*16/9));max-width:none;height:auto;min-height:0;margin:0;pointer-events:none}
+#reading{margin:14px 0 0}#readmsg{margin:0 0 6px;font:17px/1.4 var(--vfd);color:var(--lit)}#readbar{width:100%;height:14px;accent-color:var(--mid)}
 [hidden]{display:none!important}
 #monitor[hidden],.closed #monitor[hidden]{display:block!important;position:fixed;left:0;right:auto;top:0;width:220px;min-height:0;margin:0;opacity:0;pointer-events:none;z-index:-1}
 @media(max-width:860px){html,body{height:auto}#app,#app.closed{display:block;height:auto}#stage{height:78vh;height:78svh;min-height:440px}.closed #stage{height:100vh;height:100svh}aside{overflow:visible;border:0}#rooms button{padding:0 9px;font-size:13px}.closed #monitor{top:68px}}
@@ -161,6 +162,7 @@ dialog h2{font:20px/1.4 var(--vfd);margin:0 0 16px;padding:8px 14px}
     <label>Tracklist<span>Optional. The times in the video description are used if you leave this empty.</span><textarea id="f-tracks" rows="4"></textarea></label>
     <div class="row"><button class="main" id="ytgo" type="submit">Insert this CD</button><button id="ytback" type="button">Back</button></div>
   </form>
+  <div id="reading" hidden><p id="readmsg" role="status"></p><progress id="readbar" aria-label="Reading the songs"></progress></div>
   <p class="err" id="err" role="alert"></p>
   <div id="shelfbox"><p>In the box</p><div id="shelf"></div></div>
   <div class="row" style="margin-top:16px"><button id="cancel" type="button">Close</button></div>

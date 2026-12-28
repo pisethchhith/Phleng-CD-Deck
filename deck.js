@@ -45,24 +45,31 @@ function fmtDate(d) {
 const img = u => new Promise((ok, no) => { const i = new Image(); if (/^http/.test(u)) i.crossOrigin = 'anonymous'; i.onload = () => ok(i); i.onerror = no; i.src = u; });
 const cover = (g, i, w, h) => { const k = Math.max(w / i.width, h / i.height); g.drawImage(i, (w - i.width * k) / 2, (h - i.height * k) / 2, i.width * k, i.height * k); };
 async function shrink(blob) { const u = URL.createObjectURL(blob); try { const g = canvas(700, 700); g.fillStyle = '#fff'; g.fillRect(0, 0, 700, 700); cover(g, await img(u), 700, 700); return g.canvas.toDataURL('image/jpeg', .86); } catch { return null; } finally { URL.revokeObjectURL(u); } }
-const duration = f => new Promise(r => { const a = new Audio(), u = URL.createObjectURL(f), end = v => { URL.revokeObjectURL(u); r(v); }; a.onloadedmetadata = () => end(a.duration); a.onerror = () => end(0); a.src = u; });
+const duration = f => new Promise(r => { const a = new Audio(), u = URL.createObjectURL(f), end = v => { clearTimeout(t); a.removeAttribute('src'); URL.revokeObjectURL(u); r(Number.isFinite(v) ? v : 0); }, t = setTimeout(() => end(0), 6000); a.preload = 'metadata'; a.onloadedmetadata = () => end(a.duration); a.onerror = () => end(0); a.src = u; }); // some broken files never answer, so it gives up
+const KINDS = {mp3: 'audio/mpeg', flac: 'audio/flac', m4a: 'audio/mp4', aac: 'audio/aac', wav: 'audio/wav', ogg: 'audio/ogg', oga: 'audio/ogg', opus: 'audio/ogg; codecs="opus"', aif: 'audio/aiff', aiff: 'audio/aiff', wma: 'audio/x-ms-wma'}, player = new Audio();
+const playable = (f, codec) => { const k = KINDS[f.name.split('.').pop().toLowerCase()]; return !(k && !player.canPlayType(k)) && !(/alac/i.test(codec || '') && !player.canPlayType('audio/mp4; codecs="alac"')); };
 const most = l => { const n = {}; let b = ''; for (const x of l) if (x) { n[x] = (n[x] || 0) + 1; if (!b || n[x] > n[b]) b = x; } return b; };
 const list = v => Array.isArray(v) ? v.filter(Boolean).join(', ') : v || '';
 function quality(f) {
   const c = {'MPEG 1 Layer 3': 'MP3', 'MPEG 2 Layer 3': 'MP3', 'MPEG-4/AAC': 'AAC'}[f.codec] || f.codec || f.container || ''; const p = [c];
   if (f.lossless && f.bitsPerSample) p.push(`${f.bitsPerSample}-bit`); if (f.sampleRate) p.push(`${+(f.sampleRate / 1000).toFixed(1)} kHz`); if (!f.lossless && f.bitrate) p.push(`${Math.round(f.bitrate / 1000)} kbps`); return p.filter(Boolean).join(' / ');
 }
-const isPic = f => /^image\/(jpeg|png|webp)/.test(f.type) || /\.(jpe?g|png|webp)$/i.test(f.name), isSong = f => (/^audio\//.test(f.type) && !/mpegurl|scpls/.test(f.type)) || /\.(mp3|flac|m4a|aac|wav|ogg|oga|opus|aiff?)$/i.test(f.name), where = f => f.webkitRelativePath || f.at || f.name;
+const isPic = f => /^image\/(jpeg|png|webp)/.test(f.type) || /\.(jpe?g|png|webp)$/i.test(f.name), isSong = f => (/^audio\//.test(f.type) && !/mpegurl|scpls|midi?$/.test(f.type)) || /\.(mp3|flac|m4a|aac|wav|ogg|oga|opus|aiff?|wma)$/i.test(f.name), where = f => f.webkitRelativePath || f.at || f.name;
+function reading(n, all) { // progress, in the window that is open and on the player
+  const b = $('reading'); b.hidden = !all || n >= all; if (!all) return; $('readbar').max = all; $('readbar').value = n; const t = n < all ? `Reading song ${n + 1} of ${all}` : 'Making the CD'; $('readmsg').textContent = t; if (!$('dlg').open) say(t, 20000); else { st.msg = t; st.msgT = performance.now() + 20000; }
+}
 async function readFiles(all, folder = '') { // a folder becomes one CD: every song in it, subfolders too, is a track
   all = all.filter(f => !f.name.startsWith('.')); const pics = all.filter(isPic), files = all.filter(f => isSong(f) || (!folder && /^video\/(mp4|webm)/.test(f.type))), named = pics.find(f => /^(cover|front|folder|album)/i.test(f.name));
   if (!files.length) throw folder ? `No songs found in “${folder}”. It can hold MP3, FLAC, M4A, WAV or OGG files.` : 'Choose at least one audio file.';
   let mm = null; try { mm = await import('https://cdn.jsdelivr.net/npm/music-metadata@11.9.0/+esm'); } catch { /* names only */ }
-  const rows = [];
-  for (const f of files) {
-    say(`Reading ${rows.length + 1} of ${files.length}: ${f.name}`, 20000); let c = {}, fm = {};
-    try { const m = await mm.parseBlob(f, {duration: false, includeChapters: true}); c = m.common; fm = m.format; } catch { /* no tags */ }
-    const d = await duration(f); if (d) rows.push({f, c, fm, d});
-  }
+  const got = new Array(files.length), missed = []; let next = 0, done = 0; reading(0, files.length);
+  await Promise.all(Array.from({length: Math.min(6, files.length)}, async () => { // six at a time
+    while (next < files.length) {
+      const i = next++, f = files[i]; let c = {}, fm = {}; if (playable(f)) try { const m = await mm.parseBlob(f, {duration: false, includeChapters: true}); c = m.common; fm = m.format; } catch { /* no tags */ }
+      const d = !playable(f, fm.codec) ? 0 : fm.duration > 0 && fm.codec ? fm.duration : await duration(f); if (d) got[i] = {f, c, fm, d}; else missed.push(f.name); reading(++done, files.length);
+    }
+  }));
+  const rows = got.filter(Boolean);
   if (!rows.length) throw 'This browser can’t play those files. MP3, M4A, FLAC, WAV and OGG usually work.';
   const no = r => (r.c.disk?.no || 1) * 1000 + (r.c.track?.no || 0);
   const mixed = new Set(rows.map(r => r.c.album).filter(Boolean)).size > 1, byPath = (a, b) => where(a.f).localeCompare(where(b.f), undefined, {numeric: true});
@@ -75,7 +82,7 @@ async function readFiles(all, folder = '') { // a folder becomes one CD: every s
     const ch = (rows[0].fm.chapters || []).map(x => ({s: x.timeScale ? x.start / x.timeScale : (x.sampleOffset || 0) / (rows[0].fm.sampleRate || 1), title: x.title, artist: ''})), p = parseTracks(text), k = discs.find(d => d.tracks.length > 1 && d.kind === 'yt' && Math.abs(d.len - rows[0].d) < 3);
     const t = ch.length > 1 ? ch : p.length > 1 ? p : k ? k.tracks : null; if (t) tracks = t.map(x => ({...x})); const cr = parseCredits(text); D.composer ||= cr.composer || k?.composer || ''; D.arranger ||= cr.arranger || k?.arranger || ''; if (k && !c0.album) D.artist ||= k.artist;
   }
-  D.tracks = tracks; const art = named || (() => { const p = rows.map(r => r.c.picture?.[0]).find(Boolean); return p && new Blob([p.data], {type: p.format}); })() || pics[0];
+  D.tracks = tracks; Object.defineProperty(D, 'missed', {value: missed}); const art = named || (() => { const p = rows.map(r => r.c.picture?.[0]).find(Boolean); return p && new Blob([p.data], {type: p.format}); })() || pics[0];
   if (art) D.cover = await shrink(art); return D;
 }
 
@@ -540,11 +547,19 @@ $('del').onclick = async e => { if (e.target.textContent !== 'Remove it for good
 /* ---------- insert a CD ---------- */
 function openAdd(blank) { blank = blank === true; $('dlg').classList.toggle('side', blank); $('dh').textContent = blank ? 'Fill the blank CD' : 'Insert a CD'; $('shelfbox').hidden = blank; if (!blank) $('shelfbox').hidden = !discs.length; $('err').textContent = ''; $('ytform').hidden = true; $('pick').hidden = false; $('ytoff').hidden = yt.ok || !yt.checked; $('c-yt').disabled = !yt.ok && !!yt.checked; $('dlg').showModal(); }
 $('cancel').onclick = () => $('dlg').close(); $('c-file').onclick = () => $('files').click(); $('c-dir').onclick = () => $('folder').click(); $('c-dir').hidden = !('webkitdirectory' in $('folder')) || /Mobi/.test(navigator.userAgent); $('dlg').addEventListener('close', () => { S.blank = false; tuck(); }); $('c-yt').onclick = () => { $('pick').hidden = true; $('ytform').hidden = false; $('f-url').focus(); }; $('ytback').onclick = () => { $('pick').hidden = false; $('ytform').hidden = true; };
-async function addDisc(d) { navigator.storage?.persist?.().catch(() => {}); discs.push(d); const ok = await save(d); await racks();
+async function addDisc(d) { navigator.storage?.persist?.().catch(() => {}); discs.push(d); const big = d.kind === 'file', saved = save(d), ok = big || await saved; if (big) saved.then(k => { if (!k) say('This CD plays now, but the browser had no room to remember it.', 9000); }); await racks();
   if (held) { held = false; $('dlg').close(); await run(async () => { await lidTo(0); await art(d); wear(d); S.plain = false; st.disc = d; st.i = 0; bag = null; st.loc = 'case'; if (d.yt) yt.cue(d.yt); panel(); open(true); }); } // the blank in your hands is now this CD
   else { $('dlg').close(); if (!await choose(d)) return; }
   if (!ok) say('This CD plays now, but the browser had no room to remember it.', 7000); else playTrack(0); }
-async function addFiles(l, folder = '') { if (!l.length) return; if (st.busy) return say('One moment, still moving', 1500); amp(); $('err').textContent = ''; $('c-file').disabled = $('c-dir').disabled = true; try { const d = await readFiles([...l], folder); say('', 0); await addDisc(d); } catch (e) { const m = typeof e === 'string' ? e : 'Those files couldn’t be read.'; if ($('dlg').open) $('err').textContent = m; say(m); } finally { $('c-file').disabled = $('c-dir').disabled = false; } }
+let taking = false;
+async function addFiles(l, folder = '') {
+  if (!l.length || taking) return; if (st.busy) return say('One moment, still moving', 1500); amp(); taking = true; $('err').textContent = ''; for (const b of $('pick').querySelectorAll('button')) b.disabled = true;
+  try {
+    const d = await readFiles([...l], folder), n = d.missed.length; st.msgT = 0; $('say').textContent = ''; await addDisc(d);
+    if (n) say(`${n === 1 ? `“${d.missed[0]}” was` : `${n} files were`} left out: this browser can’t play ${n === 1 ? 'it' : 'them'}.`, 9000);
+  } catch (e) { const m = typeof e === 'string' ? e : 'Those files couldn’t be read.'; if ($('dlg').open) $('err').textContent = m; say(m); }
+  finally { taking = false; reading(0, 0); for (const b of $('pick').querySelectorAll('button')) b.disabled = false; $('c-yt').disabled = !yt.ok && !!yt.checked; }
+}
 $('files').onchange = async e => { const l = [...e.target.files]; e.target.value = ''; addFiles(l); };
 $('folder').onchange = e => { const l = [...e.target.files]; e.target.value = ''; if (!l.length) return; addFiles(l, l[0].webkitRelativePath.split('/')[0]); };
 addEventListener('dragover', e => e.preventDefault()); addEventListener('drop', async e => { // files, or a whole folder
