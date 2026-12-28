@@ -27,7 +27,7 @@ The same folder works as a website on [Vercel](https://vercel.com). Import this 
 - `index.html`: the page and its styling
 - `deck.js`: discs, playback, equalizer and amplifier
 - `scene.js`: the 3D hi-fi, CD box, disc and rooms
-- `covers.js`: optional and not included; pictures for the blank CD case and the disc logo. The deck draws its own without it
+- `covers.js`: optional and not included; a picture for the disc logo. The deck draws its own without it
 - `speaker.html`: the small window that plays YouTube's sound after the equalizer
 - `server.py`: local server, YouTube video details
 - `deck.ico`: the app icon

@@ -471,15 +471,24 @@ async function art(d, again) {
   return d.art = {front: f, back: b, spine: s, label: await print(d, fi && f.canvas)};
 }
 const wear = d => deck.setArt(d.art);
-/* The blank CD: the empty white case from the template photo, nothing printed on it. Clicked, it comes out, opens, and becomes the new CD once filled. */
+/* The blank CD: a real empty case with a white card and a plain disc, nothing printed on it. Clicked, it comes out, opens, and becomes the new CD once filled. */
 let blankArt, held = false;
 async function blank() {
-  if (blankArt) return blankArt; const f = canvas(760, 670), s = canvas(64, 768), w = canvas(760, 750); f.fillStyle = '#fff'; f.fillRect(0, 0, 760, 670); try { f.drawImage(await img(BLANKCASE), 0, 0, 760, 670); } catch { /* plain white */ }
-  s.fillStyle = '#c3ced1'; s.fillRect(0, 0, 64, 768); s.fillStyle = '#fbfcfc'; s.fillRect(9, 12, 46, 744); w.fillStyle = '#fff'; w.fillRect(0, 0, 760, 750); return blankArt = {front: f, back: f, spine: s, paper: w};
+  if (blankArt) return blankArt; const s = canvas(64, 768), w = canvas(760, 750); w.fillStyle = '#fff'; w.fillRect(0, 0, 760, 750);
+  const g = s.createLinearGradient(0, 0, 64, 0); for (const [at, c] of [[0, '#8d9ca1'], [.1, '#e3ebed'], [.2, '#aebbc0'], [.27, '#fdfefe'], [.73, '#fdfefe'], [.8, '#aebbc0'], [.9, '#e3ebed'], [1, '#8d9ca1']]) g.addColorStop(at, c); s.fillStyle = g; s.fillRect(0, 0, 64, 768); // the edge: white card behind clear plastic
+  s.fillStyle = '#7f9096'; for (const y of [0, 756]) s.fillRect(0, y, 64, 12); s.fillStyle = '#5f6f75'; for (const y of [36, 708]) s.fillRect(0, y, 14, 24); // the two hinges
+  const b = canvas(1088, 944), band = (x, w, stops) => { const g = b.createLinearGradient(x, 0, x + w, 0); stops.forEach((c, i) => g.addColorStop(i / (stops.length - 1), c)); b.fillStyle = g; b.fillRect(x, 0, w, 944); }; // the back, seen on the shelf: clear plastic all round, the hinge strip, and the silver disc through the tray
+  b.fillStyle = '#93a3a9'; b.fillRect(0, 0, 1088, 944); band(972, 116, ['#46555b', '#d3dee1', '#f3f7f8', '#dbe5e7', '#eef4f5', '#8fa0a6', '#5d6d73']);
+  const tray = b.createLinearGradient(0, 0, 972, 944); ['#b4c2c7', '#8d9da3', '#a5b4b9', '#7f9096'].forEach((c, i) => tray.addColorStop(i / 3, c)); b.fillStyle = tray; b.fillRect(14, 20, 954, 904);
+  const ring = (r, c, l) => { b.strokeStyle = c; b.lineWidth = l; b.beginPath(); b.arc(500, 472, r, 0, Math.PI * 2); b.stroke(); }, dot = (r, c) => { b.fillStyle = c; b.beginPath(); b.arc(500, 472, r, 0, Math.PI * 2); b.fill(); };
+  dot(452, 'rgba(38,52,58,.55)'); const shine = b.createConicGradient(.5, 500, 472); ['#f6f8f9', '#aab4b8', '#d9dfe2', '#b9d3e6', '#cfc3e2', '#e9d9c6', '#eef1f2', '#9ba6aa', '#dfe4e6', '#c1dccb', '#c9c6e4', '#a9b3b7', '#f6f8f9'].forEach((c, i) => shine.addColorStop(i / 12, c)); dot(442, shine);
+  ring(441, '#f8fafb', 4); ring(170, 'rgba(70,84,90,.45)', 3); dot(166, '#cbd5d8'); ring(130, 'rgba(70,84,90,.35)', 2); dot(58, '#6f8087'); ring(58, '#eef3f4', 5); for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; b.strokeStyle = '#dfe7e9'; b.lineWidth = 7; b.beginPath(); b.moveTo(500 + Math.cos(a) * 16, 472 + Math.sin(a) * 16); b.lineTo(500 + Math.cos(a) * 46, 472 + Math.sin(a) * 46); b.stroke(); }
+  b.fillStyle = '#8b9ba1'; b.fillRect(0, 0, 1088, 20); b.fillRect(0, 924, 1088, 20); b.fillRect(0, 0, 14, 944); b.fillStyle = '#e6edef'; for (const x of [170, 500, 830]) for (const y of [0, 924]) b.fillRect(x, y, 84, 20);
+  return blankArt = {spine: s, paper: w, back: b};
 }
 async function takeBlank() {
   if (st.disc) { S.blank = true; return openAdd(true); }
-  await run(async () => { const a = await blank(); deck.setArt({front: a.paper, back: a.paper, spine: a.spine}); S.slot = Math.min(discs.length, deck.capacity - 1); S.pull = S.lid = S.fly = S.flip = S.spin = 0; S.plain = S.out = held = true; await tween('pull', 1, 1100); await lidTo(1); }); if (held) openAdd(true);
+  await run(async () => { const a = await blank(); deck.setArt({front: a.paper, back: a.back, spine: a.spine}); S.slot = Math.min(discs.length, deck.capacity - 1); S.pull = S.lid = S.fly = S.flip = S.spin = 0; S.plain = S.out = held = true; await tween('pull', 1, 1100); await lidTo(1); }); if (held) openAdd(true);
 }
 const tuck = () => { if (!held) return; held = false; return run(async () => { await lidTo(0); await tween('pull', 0, 1000); S.out = S.plain = false; }); };
 async function racks() { const l = discs.slice(0, deck.capacity - 1); const b = await blank(); await Promise.all(l.map(d => art(d))); deck.setRack(l.map(d => ({id: d.id, tip: [d.title, d.artist].filter(Boolean).join(' – '), ...d.art})).concat({id: 'blank', tip: 'Blank CD: add files, a folder or a YouTube link', ...b})); if (st.disc) S.slot = Math.max(0, Math.min(discs.indexOf(st.disc), deck.capacity - 2)); shelf(); }
