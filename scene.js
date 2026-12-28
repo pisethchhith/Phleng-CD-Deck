@@ -276,39 +276,40 @@ export function createScene(stage, on) {
   /* ---------- the jewel case in your hands ---------- */
   const CW = 1.42, CH = 1.25;
   const clear = M({color: '#c4d8da', roughness: .06, transparent: true, opacity: .1, clearcoat: .6, depthWrite: false, side: THREE.DoubleSide}), rim = M({color: '#8fa6aa', roughness: .12, transparent: true, opacity: .62, clearcoat: 1});
-  const trayM = M({color: '#8f9c9c', roughness: .3, clearcoat: .7}), strip = M({color: '#dde6e6', roughness: .25, clearcoat: 1}), paper = () => new THREE.MeshStandardMaterial({color: '#fff', roughness: .5, map: white}); // starts with a blank picture, so real ones need no new preparation
+  const glassM = M({color: '#dfeaec', roughness: .08, transparent: true, opacity: .13, clearcoat: .6, depthWrite: false}), strip = M({color: '#dde6e6', roughness: .25, clearcoat: 1}), paper = () => new THREE.MeshStandardMaterial({color: '#fff', roughness: .5, map: white}); // starts with a blank picture, so real ones need no new preparation
   const box = new THREE.Group(); scene.add(box); box.visible = false;
   const frame = (p, z, d) => { for (const s of [-1, 1]) { mesh(rb(CW, .028, d, .008), rim, 0, s * (CH / 2 - .014), z, p); mesh(rb(.028, CH, d, .008), rim, s * (CW / 2 - .014), 0, z, p); } for (const x of [-.36, .05, .46]) for (const s of [-1, 1]) mesh(new THREE.BoxGeometry(.1, .022, d + .004), strip, x, s * (CH / 2 - .012), z, p); };
-  frame(box, .025, .05); const backM = paper(), frontM = paper(), spineM = paper();
-  mesh(new THREE.PlaneGeometry(1.36, 1.18), backM, 0, 0, -.002, box).rotation.y = Math.PI; mesh(new THREE.PlaneGeometry(.09, 1.2), spineM, -CW / 2 - .002, 0, .05, box).rotation.y = -Math.PI / 2;
-  mesh(new THREE.BoxGeometry(1.24, 1.19, .03), trayM, .075, 0, .025, box); mesh(new THREE.BoxGeometry(.07, 1.19, .03), strip, -.625, 0, .025, box);
+  frame(box, .025, .05); const backM = paper(), frontM = paper(), spineM = paper(), inlayM = paper(), insideM = paper(); // a real case is 142 x 125 mm: tray card 138 x 118, booklet 120 x 119, disc 120
+  mesh(new THREE.PlaneGeometry(1.38, 1.18), backM, 0, 0, -.002, box).rotation.y = Math.PI; mesh(new THREE.PlaneGeometry(.09, 1.2), spineM, -CW / 2 - .002, 0, .05, box).rotation.y = -Math.PI / 2;
+  mesh(new THREE.PlaneGeometry(1.38, 1.18), inlayM, 0, 0, .006, box); // the inside of the tray card, seen through the clear tray and through the hinge strip
+  quiet(mesh(new THREE.PlaneGeometry(1.24, 1.19), glassM, .075, 0, .04, box)); for (const x of [-.688, -.566]) mesh(new THREE.BoxGeometry(.012, 1.19, .036), rim, x, 0, .026, box);
   mesh(new THREE.TorusGeometry(.612, .009, 8, 96), rim, .055, 0, .042, box); mesh(new THREE.CylinderGeometry(.07, .07, .04, 32).rotateX(Math.PI / 2), rim, .055, 0, .055, box);
   for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; mesh(new THREE.BoxGeometry(.012, .055, .012), strip, .055 + Math.cos(a) * .035, Math.sin(a) * .035, .078, box).rotation.z = a - Math.PI / 2; }
   const boxSock = new THREE.Object3D(); boxSock.position.set(.055, 0, .054); box.add(boxSock);
   const lid = new THREE.Group(), inn = new THREE.Group(); lid.position.set(-CW / 2, 0, .055); inn.position.x = CW / 2; box.add(lid); lid.add(inn); frame(inn, .025, .05);
-  mesh(new THREE.PlaneGeometry(1.205, 1.19), frontM, .035, 0, .042, inn); mesh(new THREE.PlaneGeometry(1.205, 1.19), M({color: '#ece7df', roughness: .6}), .035, 0, .04, inn).rotation.y = Math.PI; quiet(mesh(new THREE.PlaneGeometry(CW - .02, CH - .02), clear, 0, 0, .051, inn));
+  mesh(new THREE.PlaneGeometry(1.205, 1.19), frontM, .035, 0, .042, inn); mesh(new THREE.PlaneGeometry(1.205, 1.19), insideM, .035, 0, .04, inn).rotation.y = Math.PI; quiet(mesh(new THREE.PlaneGeometry(CW - .02, CH - .02), clear, 0, 0, .051, inn));
   box.traverse(o => o.isMesh && act(o, 'case', 'Open the case'));
 
   /* ---------- disc ---------- */
-  const disc = new THREE.Group(); scene.add(disc); disc.visible = false; const discM = mirrorDisc(), plainM = M({color: '#d2d2d2', roughness: .5, clearcoat: .3}); let discFace; const labelM = M({map: white, roughness: .34, clearcoat: 1, clearcoatRoughness: .08, iridescence: .25, iridescenceIOR: 1.5});
+  const disc = new THREE.Group(); scene.add(disc); disc.visible = false; const discM = mirrorDisc(), plainM = M({color: '#d2d2d2', roughness: .5, clearcoat: .3}); let discFace; const hubM = M({color: '#cfdadd', roughness: .1, transparent: true, opacity: .5, side: THREE.DoubleSide}); const labelM = M({map: white, roughness: .34, clearcoat: 1, clearcoatRoughness: .08, iridescence: .25, iridescenceIOR: 1.5});
   {
-    const g = canvas(512, 512), c = g.createConicGradient(0, 256, 256); for (let i = 0; i <= 36; i++) c.addColorStop(i / 36, `hsl(${i * 40 % 360} ${i % 3 ? 45 : 10}% ${i % 2 ? 80 : 66}%)`); g.fillStyle = c; g.fillRect(0, 0, 512, 512);
-    const ring = new THREE.RingGeometry(.075, .6, 96); discFace = mesh(ring, discM, 0, 0, .008, disc); mesh(ring, M({map: tex(g), metalness: 1, roughness: .16}), 0, 0, -.002, disc).rotation.y = Math.PI; mesh(new THREE.CylinderGeometry(.6, .6, .01, 96, 1, true).rotateX(Math.PI / 2), rim, 0, 0, .003, disc);
+    const g = canvas(512, 512), c = g.createConicGradient(.5, 256, 256); ['#d5dadd', '#eef1f2', '#b7d6ef', '#bfe8c9', '#f0e6a8', '#f3bcae', '#d9c3e6', '#dfe4e6', '#c3cacd', '#d5dadd'].flatMap((q, i) => [[i / 18, q], [.5 + i / 18, q]]).sort((p, q) => p[0] - q[0]).forEach(([t, q]) => c.addColorStop(Math.min(1, t), q)); g.fillStyle = c; g.fillRect(0, 0, 512, 512);
+    const ring = new THREE.RingGeometry(.112, .592, 96); mesh(new THREE.RingGeometry(.075, .6, 96), hubM, 0, 0, .003, disc); discFace = mesh(ring, discM, 0, 0, .008, disc); mesh(ring, M({map: tex(g), metalness: 1, roughness: .16}), 0, 0, -.002, disc).rotation.y = Math.PI; mesh(new THREE.CylinderGeometry(.6, .6, .01, 96, 1, true).rotateX(Math.PI / 2), rim, 0, 0, .003, disc);
     disc.traverse(o => o.isMesh && act(o, 'disc', 'Take the disc'));
   }
 
   /* ---------- the CDs on the shelf: the same case, closed. Its many small parts are joined into one shape per material and shared by every CD ---------- */
   const shelfParts = (() => {
     const by = new Map(), inv = new THREE.Matrix4(); box.updateMatrixWorld(true); inv.copy(box.matrixWorld).invert();
-    box.traverse(o => { if (!o.isMesh || [frontM, backM, spineM].includes(o.material)) return; const g = (o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone()).applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld)); by.has(o.material) ? by.get(o.material).push(g) : by.set(o.material, [g]); });
+    box.traverse(o => { if (!o.isMesh || [frontM, backM, spineM, inlayM, insideM].includes(o.material)) return; const g = (o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone()).applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld)); by.has(o.material) ? by.get(o.material).push(g) : by.set(o.material, [g]); });
     const parts = [...by].map(([m, l]) => { const g = new THREE.BufferGeometry(); for (const [k, n] of [['position', 3], ['normal', 3], ['uv', 2]]) { const a = new Float32Array(l.reduce((t, x) => t + x.attributes[k].array.length, 0)); let at = 0; for (const x of l) { a.set(x.attributes[k].array, at); at += x.attributes[k].array.length; } g.setAttribute(k, new THREE.BufferAttribute(a, n)); } l.forEach(x => x.dispose()); return [g, m]; });
     return parts.concat([[new THREE.RingGeometry(.075, .6, 64).translate(.055, 0, .062), plainM]]);
   })();
-  const frontG = new THREE.PlaneGeometry(1.205, 1.19).translate(.035, 0, .097), backG = new THREE.PlaneGeometry(1.36, 1.18).rotateY(Math.PI).translate(0, 0, -.002), spineG = new THREE.PlaneGeometry(.09, 1.2).rotateY(-Math.PI / 2).translate(-CW / 2 - .002, 0, .05), touchG = new THREE.BoxGeometry(.11, CH, CW).translate(.052, 0, 0), touchM = new THREE.MeshBasicMaterial({colorWrite: false, depthWrite: false});
+  const frontG = new THREE.PlaneGeometry(1.205, 1.19).translate(.035, 0, .097), inlayG = new THREE.PlaneGeometry(1.38, 1.18).translate(0, 0, .006), backG = new THREE.PlaneGeometry(1.38, 1.18).rotateY(Math.PI).translate(0, 0, -.002), spineG = new THREE.PlaneGeometry(.09, 1.2).rotateY(-Math.PI / 2).translate(-CW / 2 - .002, 0, .05), touchG = new THREE.BoxGeometry(.11, CH, CW).translate(.052, 0, 0), touchM = new THREE.MeshBasicMaterial({colorWrite: false, depthWrite: false});
   function shelfCase(d, p) { // a see-through block takes the clicks, the case is what you see
     const o = quiet(mesh(touchG, touchM, p.x, p.y, p.z, rack)), c = new THREE.Group(); c.rotation.y = Math.PI / 2; o.add(c);
-    for (const [g, m] of shelfParts) { const q = mesh(g, m, 0, 0, 0, c); if (m === clear) quiet(q); }
-    o.userData.papers = [[frontG, d.front], [backG, d.back], [spineG, d.spine]].map(([g, pic]) => { const m = new THREE.MeshStandardMaterial({map: tex(pic), roughness: .5}); mesh(g, m, 0, 0, 0, c); return m; });
+    for (const [g, m] of shelfParts) { const q = mesh(g, m, 0, 0, 0, c); if (m === clear || m === glassM) quiet(q); }
+    o.userData.papers = [[frontG, d.front], [backG, d.back], [spineG, d.spine], [inlayG, d.inlay]].map(([g, pic]) => { const m = new THREE.MeshStandardMaterial({map: tex(pic), roughness: .5}); mesh(g, m, 0, 0, 0, c); return m; });
     return act(o, 'slot:' + d.id, d.tip);
   }
 
@@ -390,7 +391,7 @@ export function createScene(stage, on) {
   }
   return {
     setRoom, S, K, vfd, spec, paint() { A.paint(); E.paint(); C.paint(); tray.userData.paint(); },
-    setArt(a) { setMap(frontM, tex(a.front)); setMap(backM, tex(a.back)); setMap(spineM, tex(a.spine)); S.label = !!a.label; setMap(labelM, a.label ? tex(a.label) : white); wakeUp(); },
+    setArt(a) { setMap(frontM, tex(a.front)); setMap(backM, tex(a.back)); setMap(spineM, tex(a.spine)); setMap(inlayM, tex(a.inlay)); setMap(insideM, tex(a.inside)); S.label = !!a.label; setMap(labelM, a.label ? tex(a.label) : white); wakeUp(); },
     setRack(list) { still = ''; wakeUp(); // [{id, tip, front, spine}] in slot order
       for (const s of slots) { rack.remove(s); hits.splice(hits.indexOf(s), 1); s.userData.papers.forEach(m => { m.map.dispose(); m.dispose(); }); }
       slots = list.slice(0, PER * 2).map((d, i) => shelfCase(d, slotPos(i)));

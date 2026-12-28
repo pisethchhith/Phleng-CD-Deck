@@ -450,7 +450,7 @@ async function realCovers(d) {
 async function print(d, front) {
   const g = canvas(640, 640); g.imageSmoothingQuality = 'high';
   try { const i = d.discPic ? await img(d.discPic) : d.id === 'rhm257' && !d.cover && window.COVERS?.disc ? await img(COVERS.disc) : null; if (i) { g.drawImage(i, -5, -5, 650, 650); return g; } } catch { /* use the cover */ }
-  if (!front) return null; g.drawImage(front, 0, 0, 640, 640); g.fillStyle = '#cfd4d6'; g.beginPath(); g.arc(320, 320, 112, 0, 7); g.fill(); g.lineWidth = 4; for (const [r, c] of [[110, '#8d979b'], [92, '#f3f5f5'], [70, '#9aa4a8']]) { g.strokeStyle = c; g.beginPath(); g.arc(320, 320, r, 0, 7); g.stroke(); } return g;
+  if (!front) return null; designDisc(g, d, front); return g;
 }
 function palette(c) {
   const g = canvas(60, 60, true); g.drawImage(c, 0, 0, 60, 60); const p = g.getImageData(0, 0, 60, 60).data, n = {}; for (let i = 0; i < p.length; i += 4) { const k = [p[i] >> 5, p[i + 1] >> 5, p[i + 2] >> 5].join(), e = n[k] ??= [0, 0, 0, 0]; e[0]++; for (let m = 0; m < 3; m++) e[m + 1] += p[i + m]; }
@@ -491,15 +491,42 @@ function designFront(g, d) {
 /* The side strip: the title from the top, and the volume or the artist in its own block at the other end */
 function designSpine(s, d, c) {
   const vol = volOf(d), ink = q => lumOf(q) > 140 ? '#1c1418' : '#fff'; s.fillStyle = rgb(c.ground); s.fillRect(0, 0, 64, 768); s.fillStyle = rgb(c.end); s.fillRect(0, 548, 64, 220); s.fillStyle = 'rgba(255,255,255,.75)'; s.fillRect(0, 545, 64, 3);
-  s.save(); s.translate(32, 24); s.rotate(Math.PI / 2); s.textBaseline = 'middle'; moul(s, 30); const m = s.measureText(d.title).width; if (m > 496) moul(s, Math.max(17, 30 * 496 / m)); s.fillStyle = lumOf(c.ground) > 140 ? '#1c1418' : '#ffe45c'; fitLine(s, d.title, 0, 2, 498); s.fillStyle = ink(c.end); s.textAlign = 'center'; if (vol) { s.font = '700 34px "Archivo Narrow",sans-serif'; s.fillText('CD  VOL. ' + vol, 634, 3); } else fit(s, d.artist || 'AUDIO CD', 634, 2, 196, 25, 700); s.restore();
+  s.save(); s.translate(32, 24); s.rotate(Math.PI / 2); s.textBaseline = 'middle'; moul(s, 30); const m = s.measureText(nameOf(d)).width; if (m > 496) moul(s, Math.max(17, 30 * 496 / m)); s.fillStyle = lumOf(c.ground) > 140 ? '#1c1418' : '#ffe45c'; fitLine(s, nameOf(d), 0, 2, 498); s.fillStyle = ink(c.end); s.textAlign = 'center'; if (vol) { s.font = '700 34px "Archivo Narrow",sans-serif'; s.fillText('CD  VOL. ' + vol, 634, 3); } else fit(s, singers(d) || 'AUDIO CD', 634, 2, 196, 25, 700); s.restore();
+}
+/* What a printer would put on the CD: the album's name without the rest of a video title, and its singers rather than the channel */
+const nameOf = d => { const t = d.title.trim(); if (!/\b(?:CD|VOL)\b/i.test(t)) return t; const p = t.match(/\(([^()]{2,60})\)\s*$/)?.[1], q = t.split(/\s*[|•·]\s*/).filter(x => !/\b(?:CD|VOL)\b/i.test(x)); return (p || (q.length && t.split(/\s*[|•·]\s*/).length > 1 ? q[q.length - 1] : '') || t).trim(); };
+const singers = d => { if (d.artist && d.artist !== d.channel) return d.artist; const n = {}; for (const t of d.tracks) if (t.artist !== d.channel) for (const a of String(t.artist || '').split(/\s*[+&,]\s*/)) if (a) n[a] = (n[a] || 0) + 1; const k = Object.keys(n); return k.filter(a => !k.some(b => b !== a && b.endsWith(a))).sort((a, b) => n[b] - n[a]).slice(0, 3).join(', '); };
+/* The parts inside the case, after two real Rasmey Hang Meas CDs. They all share the album's own colour. */
+const tones = c => { const P = palette(c), live = P.slice(1).filter(x => x.lum > 45 && x.lum < 225).sort((a, b) => b.sat - a.sat)[0], raw = P[0].lum > 236 || P[0].lum < 22 || (P[0].sat < .3 && live?.sat > .42) ? live || P[0] : P[0], base = raw.q[0] > 175 && raw.q[1] > 160 && raw.q[2] < 125 ? blend(raw.q, [246, 190, 16], .6) : raw.sat > .55 ? deep(raw.q, 190) : raw.q, light = lumOf(base) > 128, pop = [...P].sort((a, b) => Math.hypot(...b.q.map((v, i) => v - base[i])) * (b.sat + .2) - Math.hypot(...a.q.map((v, i) => v - base[i])) * (a.sat + .2))[0].q; return {base, light, pop, ghost: blend(base, light ? BLK : WHT, .17), ink: light ? deep(base, 58) : pale(base, 214)}; };
+/* the inside of the tray card, 138 x 118 mm: the title up the hinge strip, and the album's name running on behind the disc */
+function designInlay(d, c) {
+  const g = canvas(1104, 944), name = nameOf(d), T = tones(c), sheen = g.createLinearGradient(0, 0, 0, 944); sheen.addColorStop(0, rgb(blend(T.base, WHT, .3))); sheen.addColorStop(.62, rgb(T.base)); sheen.addColorStop(1, rgb(blend(T.base, WHT, .12))); g.fillStyle = sheen; g.fillRect(0, 0, 1104, 944);
+  g.textAlign = 'center'; g.textBaseline = 'middle'; moul(g, 150); const m = g.measureText(name).width; moul(g, clamp(150 * 960 / m, 60, 210)); g.fillStyle = rgb(T.ghost); g.fillText(name, 600, 480); g.fillRect(104, 640, 1000, 5); g.fillRect(104, 654, 1000, 14);
+  g.fillStyle = rgb(blend(T.base, WHT, .22)); g.fillRect(0, 0, 100, 944); g.save(); g.translate(52, 472); g.rotate(-Math.PI / 2); moul(g, 40); const w = g.measureText(name).width; if (w > 860) moul(g, Math.max(20, 40 * 860 / w)); g.fillStyle = rgb(T.ink); fitLine(g, name, 0, 3, 890); g.restore(); return g;
+}
+/* the back of the booklet, seen inside the open lid */
+function designInside(d, c) {
+  const g = canvas(760, 750), name = nameOf(d), who = singers(d), T = tones(c); g.fillStyle = rgb(T.base); g.fillRect(0, 0, 760, 750); g.fillStyle = rgb(blend(T.base, WHT, .16)); for (let i = 0; i < 18; i++) { const a = i / 9 * Math.PI; g.beginPath(); g.moveTo(380, 330); g.lineTo(380 + Math.cos(a) * 700, 330 + Math.sin(a) * 700); g.lineTo(380 + Math.cos(a + .17) * 700, 330 + Math.sin(a + .17) * 700); g.fill(); }
+  g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.fillStyle = rgb(T.ink); moul(g, 62); const m = g.measureText(name).width; if (m > 620) moul(g, Math.max(28, 62 * 620 / m)); fitLine(g, name, 380, 350, 640); if (who) { g.globalAlpha = .85; fit(g, who, 380, 412, 600, 27, 600); g.globalAlpha = 1; }
+  g.strokeStyle = rgb(T.ink, .55); g.lineWidth = 3; g.strokeRect(22, 22, 716, 706); const v = volOf(d); font(g, 22, 700); g.fillText(v ? 'CD  ' + v : 'AUDIO CD', 380, 696); return g;
+}
+/* the disc: its own print in the album's colour, from the rim to a small ring round the hub (120 mm across, so 320 here is 60 mm) */
+function designDisc(g, d, c) {
+  const name = nameOf(d), who = singers(d), T = tones(c), sky = g.createLinearGradient(0, 0, 0, 640); sky.addColorStop(0, rgb(blend(T.base, WHT, .62))); sky.addColorStop(.3, rgb(T.base)); sky.addColorStop(.545, rgb(T.base)); g.fillStyle = sky; g.fillRect(0, 0, 640, 640); g.fillStyle = '#f7f7f4'; g.fillRect(0, 372, 640, 268);
+  g.fillStyle = rgb(T.pop); g.fillRect(0, 360, 640, 4); g.fillRect(0, 368, 640, 9); g.textAlign = 'center'; g.textBaseline = 'middle'; moul(g, 110); const m = g.measureText(name).width; moul(g, clamp(110 * 600 / m, 44, 130)); g.fillStyle = rgb(T.ghost); g.fillText(name, 320, 300); g.textBaseline = 'alphabetic';
+  g.fillStyle = rgb(T.ink); if (who) fit(g, who, 320, 112, 330, 30, 700); headline(g, name, 320, 508, 430, 54, '#fff', rgb(deep(T.pop, 92)), rgb(pale(T.pop, 190)));
+  const v = volOf(d), n = d.tracks.length; g.fillStyle = '#26262a'; g.textAlign = 'left'; g.font = '700 italic 27px "Archivo Narrow",sans-serif'; g.fillText('CD', 446, 420); g.fillStyle = rgb(deep(T.pop, 120)); g.font = '700 27px "Archivo Narrow",sans-serif'; g.fillText(v || `${n} ${n === 1 ? 'song' : 'songs'}`, 482, 420); g.fillStyle = '#26262a'; g.textAlign = 'right'; font(g, 14, 600); g.fillText('DIGITAL AUDIO', 196, 412); g.fillText('COMPACT DISC', 196, 430);
+  const round = (t, r, z, a0, dir) => { g.font = `700 ${z}px "Archivo Narrow",sans-serif`; g.textAlign = 'center'; const w = [...t].map(q => g.measureText(q).width + z * .12), all = w.reduce((a, b) => a + b, 0); let a = a0 - dir * all / r / 2; [...t].forEach((q, i) => { a += dir * w[i] / r / 2; g.save(); g.translate(320 + Math.cos(a) * r, 320 + Math.sin(a) * r); g.rotate(a + dir * Math.PI / 2); g.fillText(q, 0, 0); g.restore(); a += dir * w[i] / r / 2; }); };
+  g.fillStyle = '#55555a'; round('COMPACT DISC  •  DIGITAL AUDIO  •  PLAY ME ON THE PHLENG DECK', 302, 13, Math.PI / 2, -1);
+  g.fillStyle = '#f7f7f4'; g.beginPath(); g.arc(320, 320, 106, 0, 7); g.fill(); g.fillStyle = rgb(deep(T.pop, 130)); g.beginPath(); g.arc(320, 320, 100, 0, 7); g.fill(); g.fillStyle = '#fff'; round('COMPACT DISC   •   DIGITAL AUDIO   •', 74, 15, -Math.PI / 2, 1); g.fillStyle = '#c9d2d5'; g.beginPath(); g.arc(320, 320, 62, 0, 7); g.fill();
 }
 async function art(d, again) {
   if (d.art && !again) return d.art; let fi, bi; const own = d.id === 'rhm257' && !!window.COVERS?.front && !d.cover;
   try { fi = own ? await img(COVERS.front) : d.cover ? await img(d.cover) : d.yt && WEB ? await ytPic(d.yt) : null; if (WEB && d.yt && !own && !d.backPic && d.looked !== LOOKED) { const c = await realCovers(d); if (c) { d.backPic = c.backPic; if (!d.cover) { d.cover = c.cover; fi = await img(d.cover); } } if (c !== undefined) { d.looked = LOOKED; if (discs.includes(d)) save(d); } } } catch { /* plain insert */ } try { bi = d.backPic ? await img(d.backPic) : own ? await img(COVERS.back) : null; } catch { /* list instead */ }
   const f = canvas(760, 750), b = canvas(880, 764), s = canvas(64, 768); f.fillStyle = b.fillStyle = '#fbfaf7'; f.fillRect(0, 0, 760, 750); b.fillRect(0, 0, 880, 764);
   if (fi) { if (fi.width / fi.height > 1.2) { const k = 750 / (fi.height * .75); f.drawImage(fi, (760 - fi.width * k) / 2, -fi.height * .125 * k, fi.width * k, fi.height * k); } else cover(f, fi, 760, 750); } else { await document.fonts.load('40px Moul', d.title).catch(() => {}); designFront(f, d); }
-  await document.fonts.load('40px Moul', d.title + (d.artist || '')).catch(() => {}); if (bi) b.drawImage(bi, 0, 0, 880, 764); else designBack(b, d, f.canvas); designSpine(s, d, strip(f.canvas));
-  return d.art = {front: f, back: b, spine: s, label: await print(d, f.canvas)};
+  await document.fonts.load('40px Moul', d.title + singers(d)).catch(() => {}); if (bi) b.drawImage(bi, 0, 0, 880, 764); else designBack(b, d, f.canvas); designSpine(s, d, strip(f.canvas));
+  const look = bi ? b.canvas : f.canvas; return d.art = {front: f, back: b, spine: s, inlay: designInlay(d, look), inside: designInside(d, look), label: await print(d, look)};
 }
 const wear = d => deck.setArt(d.art);
 /* The blank CD: a real empty case with a white card and a plain disc, nothing printed on it. Clicked, it comes out, opens, and becomes the new CD once filled. */
@@ -515,11 +542,11 @@ async function blank() {
   dot(452, 'rgba(38,52,58,.55)'); const shine = b.createConicGradient(.5, 500, 472); ['#f6f8f9', '#aab4b8', '#d9dfe2', '#b9d3e6', '#cfc3e2', '#e9d9c6', '#eef1f2', '#9ba6aa', '#dfe4e6', '#c1dccb', '#c9c6e4', '#a9b3b7', '#f6f8f9'].forEach((c, i) => shine.addColorStop(i / 12, c)); dot(442, shine);
   ring(441, '#f8fafb', 4); ring(170, 'rgba(70,84,90,.45)', 3); dot(166, '#cbd5d8'); ring(130, 'rgba(70,84,90,.35)', 2); dot(58, '#6f8087'); ring(58, '#eef3f4', 5); for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; b.strokeStyle = '#dfe7e9'; b.lineWidth = 7; b.beginPath(); b.moveTo(500 + Math.cos(a) * 16, 472 + Math.sin(a) * 16); b.lineTo(500 + Math.cos(a) * 46, 472 + Math.sin(a) * 46); b.stroke(); }
   b.fillStyle = '#8b9ba1'; b.fillRect(0, 0, 1088, 20); b.fillRect(0, 924, 1088, 20); b.fillRect(0, 0, 14, 944); b.fillStyle = '#e6edef'; for (const x of [170, 500, 830]) for (const y of [0, 924]) b.fillRect(x, y, 84, 20);
-  return blankArt = {spine: s, paper: w, front: w, back: b};
+  const y = canvas(1104, 944); y.fillStyle = '#c4cfd3'; y.fillRect(0, 0, 1104, 944); y.fillStyle = '#eef3f4'; y.fillRect(0, 0, 100, 944); return blankArt = {spine: s, paper: w, front: w, back: b, inlay: y, inside: w};
 }
 async function takeBlank() {
   if (st.disc) { S.blank = true; return openAdd(true); }
-  await run(async () => { const a = await blank(); deck.setArt({front: a.paper, back: a.back, spine: a.spine}); S.slot = Math.min(discs.length, deck.capacity - 1); S.pull = S.lid = S.fly = S.flip = S.spin = 0; S.plain = S.out = held = true; await tween('pull', 1, 1100); await lidTo(1); }); if (held) openAdd(true);
+  await run(async () => { const a = await blank(); deck.setArt(a); S.slot = Math.min(discs.length, deck.capacity - 1); S.pull = S.lid = S.fly = S.flip = S.spin = 0; S.plain = S.out = held = true; await tween('pull', 1, 1100); await lidTo(1); }); if (held) openAdd(true);
 }
 const tuck = () => { if (!held) return; held = false; return run(async () => { await lidTo(0); await tween('pull', 0, 1000); S.out = S.plain = false; }); };
 async function racks() { const l = discs.slice(0, deck.capacity - 1); const b = await blank(); await Promise.all(l.map(d => art(d))); deck.setRack(l.map(d => ({id: d.id, tip: [d.title, d.artist].filter(Boolean).join(' – '), ...d.art})).concat({id: 'blank', tip: 'Blank CD: add files, a folder or a YouTube link', ...b})); if (st.disc) S.slot = Math.max(0, Math.min(discs.indexOf(st.disc), deck.capacity - 2)); shelf(); }
