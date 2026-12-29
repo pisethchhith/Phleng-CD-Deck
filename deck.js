@@ -353,12 +353,12 @@ async function letGo(onTray) {
 }
 const slide = () => { amp(); sound('slide'); };
 export const inOrder = (list, ids) => { const at = d => { const i = ids.indexOf(d.id); return i < 0 ? 1e9 : i; }; return [...list].sort((a, b) => at(a) - at(b)); }; // CDs not in the saved order, the newest, stay last
-/* Where every CD stands: the storage box and the Modern room's cabinet each keep their own places, gaps included. A CD without a place gets the first free one */
-let placed = new Map(), blankAt = 0; const spot = d => placed.get(d.id) ?? deck.capacity - 1, shelfKey = () => deck.cabinet ? 'places-cabinet' : 'places-box', rank = p => deck.cabinet ? (p + 120) % 144 : p; // the cabinet fills first, then the box on top
+/* Where every CD stands: in the cabinet or in the box on top, gaps included. A CD without a place gets the first free one */
+let placed = new Map(), blankAt = 0; const spot = d => placed.get(d.id) ?? deck.capacity - 1, SHELF = 'places-cabinet', rank = p => (p + 120) % 144; // the cabinet fills first, then the box on top
 export function settle(ids, saved, cap, first) { const at = new Map(), used = new Set(); for (const id of ids) { const p = saved[id]; if (Number.isInteger(p) && p >= 0 && p < cap && !used.has(p)) { at.set(id, p); used.add(p); } } for (let k = 0, i = 0; i < ids.length; i++) { if (at.has(ids[i])) continue; while (k < cap && used.has((k + first) % cap)) k++; if (used.size >= cap - 1) break; const p = (k + first) % cap; at.set(ids[i], p); used.add(p); } return at; } // one place stays free for the blank CD
-function settleIn() { placed = settle(discs.map(d => d.id), store.get(shelfKey(), {}), deck.capacity, deck.cabinet ? 24 : 0); const used = new Set(placed.values()); blankAt = deck.cabinet ? 0 : Math.max(-1, ...used) + 1; if (blankAt >= deck.capacity || used.has(blankAt)) blankAt = [...Array(deck.capacity).keys()].find(i => !used.has(i)); store.set(shelfKey(), Object.fromEntries(placed)); }
+function settleIn() { placed = settle(discs.map(d => d.id), store.get(SHELF, {}), deck.capacity, 24); const used = new Set(placed.values()); blankAt = [...Array(deck.capacity).keys()].find(i => !used.has(i)); store.set(SHELF, Object.fromEntries(placed)); }
 function arrange(p) { // places after a drag, or just the order from the list
-  sound('case'); if (Array.isArray(p)) { const ids = p.filter(id => placed.has(id)), at = ids.map(id => placed.get(id)).sort((a, b) => rank(a) - rank(b)); p = Object.fromEntries(ids.map((id, i) => [id, at[i]])); } for (const id in p) placed.set(id, p[id]); store.set(shelfKey(), Object.fromEntries(placed));
+  sound('case'); if (Array.isArray(p)) { const ids = p.filter(id => placed.has(id)), at = ids.map(id => placed.get(id)).sort((a, b) => rank(a) - rank(b)); p = Object.fromEntries(ids.map((id, i) => [id, at[i]])); } for (const id in p) placed.set(id, p[id]); store.set(SHELF, Object.fromEntries(placed));
   discs = [...discs].sort((a, b) => (placed.has(a.id) ? rank(placed.get(a.id)) : 1e9) - (placed.has(b.id) ? rank(placed.get(b.id)) : 1e9)); store.set('order', discs.map(d => d.id)); if (S.out && st.disc) S.slot = spot(shownCD()); if ($('dlg').open) shelf();
 }
 
@@ -734,15 +734,15 @@ $('knobs').innerHTML = ['pre', 'bass', 'treb', 'bal', 'width', 'comp', 'drive'].
 $('preset').append(...[...Object.keys(PRESETS), 'Custom'].map(p => node('option', {value: p, textContent: p}))); $('preset').onchange = e => preset(e.target.value);
 for (const [id, k, lo, hi] of [['s-db', 'db', .1, 6], ['s-pc', 'pc', 1, 20]]) { const r = $(id); r.value = STEP[k]; r.onchange = () => { const v = +r.value; STEP[k] = v ? clamp(k === 'pc' ? Math.round(v) : Math.round(v * 10) / 10, lo, hi) : k === 'db' ? .5 : 2; r.value = STEP[k]; store.set('step' + k, STEP[k]); chips(); }; }
 const chips = () => { for (const b of $('chips').children) b.setAttribute('aria-pressed', +b.dataset.v === STEP.db); }; $('chips').innerHTML = [.1, .5, 1, 3].map(v => `<button type="button" data-v="${v}">${v} dB</button>`).join(''); for (const b of $('chips').children) b.onclick = () => { $('s-db').value = b.dataset.v; $('s-db').onchange(); }; chips();
-/* Pictures you hang in the Modern room stay in this browser: they are never sent anywhere */
+/* Pictures you hang on the walls stay in this browser: they are never sent anywhere */
 const WALL = () => caches.open('phleng-wall'), asPicture = async blob => { const u = URL.createObjectURL(blob); try { const i = await img(u), k = Math.min(1, 1400 / Math.max(i.width, i.height)), g = canvas(Math.round(i.width * k), Math.round(i.height * k)); g.imageSmoothingQuality = 'high'; g.drawImage(i, 0, 0, g.canvas.width, g.canvas.height); return g; } finally { URL.revokeObjectURL(u); } };
 $('wallpic').onchange = async e => {
   const f = e.target.files[0], i = +e.target.dataset.i; e.target.value = ''; if (!f) return; let g; try { g = await asPicture(f); } catch { return say('That picture can’t be read. Use a JPEG or PNG. iPhone HEIC photos need converting first.', 8000); }
   deck.hang(i, g); sound('seat'); try { const b = await new Promise(r => g.canvas.toBlob(r, 'image/jpeg', .92)); await (await WALL()).put('wall-' + i, new Response(b)); } catch { say('It hangs there now, but the browser had no room to remember it.', 6000); }
 };
-if (window.caches) WALL().then(async c => { for (const i of [0, 1, 2]) { const r = await c.match('wall-' + i); if (r) deck.hang(i, await asPicture(await r.blob())); } }).catch(() => {});
-let roomId = store.get('room2', 'tiles'); if (roomId === 'evening') roomId = 'modern'; /* its name until version 1.1 */ if (!(roomId in ROOMS)) roomId = 'tiles';
-let kind; function paintRoom() { deck.setRoom(roomId); if (kind !== undefined && kind !== deck.cabinet) racks(); kind = deck.cabinet; for (const b of $('rooms').children) b.setAttribute('aria-pressed', b.dataset.r === roomId); $('roomname').textContent = ROOMS[roomId].name; }
+if (window.caches) WALL().then(async c => { for (const i of [0, 1, 2, 3]) { const r = await c.match('wall-' + i); if (r) deck.hang(i, await asPicture(await r.blob())); } }).catch(() => {});
+let roomId = store.get('room2', 'modern'); if (!(roomId in ROOMS)) roomId = 'modern'; // the rooms of version 1.0 are gone
+function paintRoom() { deck.setRoom(roomId); for (const b of $('rooms').children) b.setAttribute('aria-pressed', b.dataset.r === roomId); $('roomname').textContent = ROOMS[roomId].name; }
 $('rooms').innerHTML = Object.entries(ROOMS).map(([k, r]) => `<button type="button" data-r="${k}">${r.name}</button>`).join(''); for (const b of $('rooms').children) b.onclick = () => { roomId = b.dataset.r; store.set('room2', roomId); paintRoom(); $('rooms').hidePopover?.(); };
 function open(v) { vKey = sKey = ''; $('app').classList.toggle('closed', !v); bar(); }
 function panel() {

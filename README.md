@@ -21,8 +21,8 @@ The same folder works as a website on [Vercel](https://vercel.com). Import this 
 - **By hand**: click a CD in the box, press **Open the case**, drag the disc onto the tray (or click it), then press the tray. Drag it back the same way after pressing the eject button.
 - **Look at a CD**: click its case to pick it up. Drag to turn it, scroll or pinch to zoom, right-drag (or two fingers) to move it, click it to open or close it, R to straighten it, Esc to put it down. In the open case, click the disc to play it. **Read the back** (or B) starts with the back.
 - **Arrange the box**: drag a CD along the shelf, or to the other floor. In the Insert CD list, Alt and an arrow key does the same.
-- **The CD cabinet**: in the Modern room your CDs stand in the cabinet, 120 places besides the 24 in the glass box. Drag a CD to any place, gaps included; every place is remembered.
-- **The Modern room**: click one of the three frames on the wall to hang a picture of your own. It stays in your browser and is not uploaded.
+- **The CD cabinet**: your CDs stand in the cabinet under the hi-fi, 120 places besides the 24 in the glass box. Drag a CD to any place, gaps included; every place is remembered.
+- **Two rooms**: Modern, a warm living room, and Vintage, after the 1960s architecture of Vann Molyvann. Click a frame on the wall to hang a picture of your own. It stays in your browser and is not uploaded.
 - **The loudspeakers**: a pair after the Spendor Classic 200. Each cone moves with its own part of the sound (woofers below 550 Hz, mid-range, tweeter above 3.8 kHz), after the volume, balance and equalizer. With YouTube they move once live sound is on.
 - **YouTube**: press **Share** once when the browser asks. That turns on the displays, the equalizer and the disc for the whole visit. In the desktop version the sound then comes straight out of your PC. On the website it comes out of a small sound window; keep that open. If you say no, YouTube simply plays on its own.
 - **Equalizer in the side panel**: click it once to unlock it, then drag or scroll a band.
