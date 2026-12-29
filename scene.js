@@ -326,7 +326,7 @@ export function createScene(stage, on) {
       box.rotation.set(-.12 * m * Math.cos(Math.PI * S.flip), Math.PI / 2 * (1 - m) - .1 * m + Math.PI * S.flip, 0, 'YXZ'); lid.rotation.y = -1.8 * S.lid; // the lid stops before it would touch the player
       box.updateMatrixWorld(true); tray.updateWorldMatrix(true, true);
       boxSock.getWorldPosition(v1); boxSock.getWorldQuaternion(q1); traySock.getWorldPosition(v2); traySock.getWorldQuaternion(q2);
-      const e = ease(S.fly), h = Math.sin(Math.PI * e); disc.position.lerpVectors(v1, v2, e); disc.position.x = v1.x + (v2.x - v1.x) * e ** 1.4; disc.position.y += h * .7; disc.position.z += h * 1.5; disc.quaternion.slerpQuaternions(q1, q2, e).multiply(qs.setFromAxisAngle(Z, S.spin * S.fly));
+      const e = ease(S.fly), h = Math.sin(Math.PI * e); disc.position.lerpVectors(v1, v2, e); disc.position.x = v1.x + (v2.x - v1.x) * e ** 1.4; disc.position.y += h * .7; disc.position.z += h * 1.5; disc.quaternion.slerpQuaternions(q1, q2, e).multiply(qs.setFromAxisAngle(Z, S.spin));
     }
     slots.forEach((s, i) => { s.visible = !(S.out && S.slot === i); s.position.z += (slotPos(i).z + (s.userData.act === 'slot:blank' && S.blank ? .95 : hover === s ? .2 : 0) - s.position.z) * .2; });
     caps.forEach((c, i) => { c.position.y = EY + S.eq[i] / RANGE * ET; });

@@ -421,29 +421,41 @@ function findCards(im, sure) { // sure: only an unmistakable pair will do
   const W = 640, H = 360, g = canvas(W, H, true); g.drawImage(im, 0, 0, W, H); const d = g.getImageData(0, 0, W, H).data, at = (x, y) => (y * W + x) * 4, far = (a, b) => Math.abs(d[a] - d[b]) + Math.abs(d[a + 1] - d[b + 1]) + Math.abs(d[a + 2] - d[b + 2]) > 54;
   const V = new Uint16Array((H + 1) * W), U = new Uint16Array(H * (W + 1)); // running counts of vertical and horizontal edge pixels
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { V[(y + 1) * W + x] = V[y * W + x] + (x > 1 && x < W - 1 && far(at(x - 2, y), at(x + 1, y))); U[y * (W + 1) + x + 1] = U[y * (W + 1) + x] + (y > 1 && y < H - 1 && far(at(x, y - 2), at(x, y + 1))); }
-  const v = (x, t, b) => (V[b * W + x] - V[t * W + x]) / (b - t), u = (y, l, r) => (U[y * (W + 1) + r] - U[y * (W + 1) + l]) / (r - l), top = (f, a, b) => { let m = -1, p = a; for (let k = Math.max(2, Math.round(a)); k <= Math.min(b, W - 2); k++) { const q = f(k); if (q > m) { m = q; p = k; } } return [m, p]; };
-  /* two cards side by side: a square front and a wider back, in either order, anywhere in the picture */
-  let best = [0];
-  for (let t = 3; t < 96; t++) for (let b = t + 236; b < Math.min(H - 1, t + 306); b++) {
-    const h = b - t, across = u(t, 20, 240) + u(b, 20, 240) + u(t, 340, 610) + u(b, 340, 610); if (across < 1.1) continue;
-    for (const swap of [0, 1]) {
-      const wl = swap ? [1.12, 1.24] : [.95, 1.1], wr = swap ? [.95, 1.2] : [1.08, 1.26], [a, x0] = top(x => v(x, t, b), 2, 46), [c, x1] = top(x => v(x, t, b), x0 + h * wl[0], x0 + h * wl[1]), [e, x2] = top(x => v(x, t, b), Math.max(x1 + 1, 282), swap ? 372 : 350), [f, x3] = top(x => v(x, t, b), x2 + h * wr[0], Math.min(638, x2 + h * wr[1]));
-      const s = across + a + c + e + f - swap * .1; if (s > best[0]) best = [s, x0, t, x1, b, x2, x3, swap];
-    }
+  const v = (x, t, b) => (V[b * W + x] - V[t * W + x]) / (b - t), u = (y, l, r) => (U[y * (W + 1) + r] - U[y * (W + 1) + l]) / (r - l);
+  const lines = (f, n, len, most) => { const o = []; for (let p = 2; p < n - 1; p++) { let run = 0; for (let k = 0; k + 60 <= len; k += 10) { const e = k + 60, q = f(p, k, e); if (q > .6 && q >= f(p - 1, k, e) && q >= f(p + 1, k, e)) run += q - Math.min(p > 7 ? f(p - 6, k, e) : 0, p < n - 7 ? f(p + 6, k, e) : 0); } if (run > 1.2) o.push([run, p]); } return o.sort((a, b) => b[0] - a[0]).slice(0, most).map(x => x[1]).sort((a, b) => a - b); }, rows = lines(u, H, W, 70), posts = lines(v, W, H, 90); // the longest clean edges; a busy photo has many short ones
+  /* every upright card of any size, anywhere. A front is square (120 x 119 mm), a back a little wider (138 x 118, up to 151 with its side strips) */
+  const find = (low, sum, small, most) => { const all = [], top = []; for (const t of rows) for (const b of rows) { const h = b - t; if (h < small) continue; const cols = []; for (const x of posts) { const q = v(x, t, b); if (q > low) cols.push([x, q]); }
+    if (low < .3) { for (const [x, q] of [...cols]) if (q > .8) for (const y of [x + h, x - Math.round(h * 1.17)]) if (y > 1 && y < W - 1) cols.push([y, .3]); cols.sort((a, b) => a[0] - b[0]); } // a side that can't be seen, white on white, is where the card's shape puts it
+    for (const [l, a] of cols) for (const [r, c] of cols) { const k = (r - l) / h; if (k < .94) continue; if (k > 1.3) break; const e = u(t, l, r), f = u(b, l, r), s = a + c + e + f; if (Math.min(e, f) > low && s > sum) all.push({l, t, r, b, k, h, s}); } }
+    all.sort((a, b) => b.s - a.s); for (const c of all) { if (top.length === most) break; if (!top.some(o => Math.abs(o.l - c.l) + Math.abs(o.t - c.t) + Math.abs(o.r - c.r) + Math.abs(o.b - c.b) < (low < .3 ? 16 : 7))) top.push(c); } return top; };
+  const pair = (top, easy) => { let best = null; top.forEach((a, i) => { for (let j = i + 1; j < top.length; j++) { const b = top[j]; if (Math.max(a.h, b.h) < 150 || !(b.l > a.r - 5 || b.r < a.l + 5 || b.t > a.b - 5 || b.b < a.t + 5)) continue; const level = Math.abs(a.t - b.t) + Math.abs(a.b - b.b) < 5; if (level ? !easy && Math.min(a.s, b.s) < 3.2 : easy || Math.max(a.k, b.k) < 1.07 || Math.min(a.k, b.k) > 1.14 || Math.min(a.s, b.s) < 3.4) continue; const s = a.s + b.s + (a.h + b.h) / (easy ? 300 : 720) + (level ? .5 : 0) - Math.min(Math.abs(a.k - 1) + Math.abs(b.k - 1.17), Math.abs(b.k - 1) + Math.abs(a.k - 1.17)); if (!(best?.s > s)) best = {a, b, s, level}; } }); return best; };
+  const k = im.width / W, n = 1.5, cut = c => [(c.l + n) * k, (c.t + n) * k, (c.r - c.l - 2 * n) * k, (c.h - 2 * n) * k];
+  const strict = find(.4, 2.9, 120, 60); let best = pair(strict);
+  const flat = !sure && !(best?.s > 8.5) && strict.find(c => c.k > 1.08 && c.l > 360 && c.b < 270 && c.s > 3.3); if (flat) return {front: [62 * k, 88 * k, 265 * k, 262 * k], back: cut(flat)}; // a photo of the case lying down, with the flat back above it
+  if (!sure && !(best?.s > 8.1)) best = pair(find(.25, 2.3, 200, 200), true) || best; // edges that hardly show: only as two cards standing level
+  if (best && best.s > (sure ? 8.6 : best.level ? 8.2 : 8)) { // the front is the clearly larger card, else the left one, unless the left has far more small print
+    let [a, b] = best.a.l < best.b.l ? [best.a, best.b] : [best.b, best.a], swap = b.h > a.h * 1.15; if (!swap && a.h < b.h * 1.15) { const q = canvas(1280, 720, true); q.drawImage(im, 0, 0, 1280, 720); const p = q.getImageData(0, 0, 1280, 720).data, lum = o => p[o] * .3 + p[o + 1] * .59 + p[o + 2] * .11, text = c => { let m = 0, all = 0; for (let y = c.t * 2 + 3; y < c.b * 2 - 18; y += 16) for (let x = c.l * 2 + 3; x < c.r * 2 - 19; x += 16) { let e = 0; for (let i = 0; i < 16; i++) for (let j = 0; j < 16; j++) { const o = ((y + i) * 1280 + x + j) * 4; e += Math.abs(lum(o) - lum(o + 4)) > 40; } all++; m += e > 50; } return m / all; }; swap = text(a) - text(b) > .135; }
+    return swap ? {front: cut(b), back: cut(a)} : {front: cut(a), back: cut(b)};
   }
-  const k = im.width / W, n = 1.5, cut = (l, t, r, b) => [(l + n) * k, (t + n) * k, (r - l - 2 * n) * k, (b - t - 2 * n) * k];
-  const card = (ts, bs, ls, rs) => { let m = [0]; for (let t = ts[0]; t <= ts[1]; t++) for (let b = bs[0]; b <= bs[1]; b++) { const [a, l] = top(x => v(x, t, b), ...ls), [c, r] = top(x => v(x, t, b), ...rs), s = a + c + u(t, l + 2, r - 2) + u(b, l + 2, r - 2); if (s > m[0]) m = [s, l, t, r, b]; } return m; };
-  const big = card([10, 32], [326, 350], [2, 14], [304, 340]), small = card([178, 200], [326, 350], [460, 484], [622, 638]); if (!sure && big[0] + small[0] >= Math.max(7, best[0])) return {front: cut(...big.slice(1)), back: cut(...small.slice(1))}; // one large front, with a small back in the corner
-  const [score, x0, t, x1, b, x2, x3, swap] = best; if (score >= (sure ? 7.3 : 6.2)) { const l = cut(x0, t, x1, b), r = cut(x2, t, x3, b); return swap ? {front: r, back: l} : {front: l, back: r}; } // real pairs score 6.4 to 8, ordinary pictures under 6
-  if (sure) return null; const flat = card([14, 60], [208, 266], [366, 404], [606, 634]), r = (flat[3] - flat[1]) / (flat[4] - flat[2]); return flat[0] >= 3.3 && r > 1.08 && r < 1.26 ? {front: [62 * k, 88 * k, 265 * k, 262 * k], back: cut(...flat.slice(1))} : null; // a photo of the case lying down, with the flat back above it
+  return null;
 }
 const ytPic = async id => { for (const n of ['maxresdefault', 'hqdefault']) { try { const i = await img(`https://i.ytimg.com/vi/${id}/${n}.jpg`); if (i.width > 200) return i; } catch { /* try the smaller one */ } } throw 0; };
 const pairs2 = d => /mak\s*sophal/i.test(String(d.channel || d.artist || '').normalize('NFKC')); // the channel whose pictures nearly always hold front and back; elsewhere the pair has to be unmistakable
 /* The real covers, wherever the video shows them: in its picture, or in the three still frames YouTube keeps from inside the video */
-const LOOKED = 2; // raised when the search gets better, so CDs saved earlier are looked at once more
+const LOOKED = 3; // raised when the search gets better, so CDs saved earlier are looked at once more
+/* Is this saved cover a piece of the video's picture? Then the deck cut it, and may cut it again; your own photo is never touched. */
+async function wasCut(im, url) {
+  const saved = await img(url), px = (i, w, h, cut = [0, 0, i.width, i.height]) => { const g = canvas(w, h, true); g.imageSmoothingQuality = 'high'; g.drawImage(i, ...cut, 0, 0, w, h); const p = g.getImageData(0, 0, w, h).data, o = new Float32Array(w * h * 3); for (let k = 0; k < w * h; k++) for (let m = 0; m < 3; m++) o[k * 3 + m] = p[k * 4 + m]; return o; }, A = px(im, 160, 90), B = px(saved, 12, 12); let best = 1e9;
+  let at = [0, 0, 28, 28]; const test = (x, y, w, h) => { if (x < 0 || y < 0 || x + w > 160 || y + h > 90) return; let e = 0; for (let q = 0; q < 144 && e < best; q++) { const n = q * 41 % 144, o = ((y + ((n / 12 | 0) + .5) / 12 * h | 0) * 160 + (x + (n % 12 + .5) / 12 * w | 0)) * 3; e += Math.abs(A[o] - B[n * 3]) + Math.abs(A[o + 1] - B[n * 3 + 1]) + Math.abs(A[o + 2] - B[n * 3 + 2]); } if (e < best) { best = e; at = [x, y, w, h]; } };
+  for (let h = 30; h <= 90; h += 3) for (const k of [1, 1.1, 1.2]) for (let y = 0; y + h <= 90; y += 2) for (let x = 0; x + h * k <= 160; x += 2) test(x, y, h * k, h);
+  for (let r = 0; r < 3; r++) { const [x, y, w, h] = at; for (let a = -2; a < 3; a++) for (let b = -2; b < 3; b++) for (let c = -3; c < 4; c++) for (let e = -2; e < 3; e++) test(x + a, y + b, w + c, h + e); }
+  const z = im.width / 160, b = px(saved, 24, 24), gap = c => px(im, 24, 24, c.map(v => v * z)).reduce((e, v, i) => e + Math.abs(v - b[i]), 0) / b.length; best = gap(at); // then slid into its exact place
+  for (const step of [1.5, .7, .3, .12]) for (let go = 0; go < 6; go++) { const from = best; for (const m of [[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0], [0, 0, 0, 1], [-1, 0, 1, 0], [0, -1, 0, 1]]) for (const n of [step, -step]) { const c = at.map((v, i) => v + m[i] * n), e = gap(c); if (e < best) { best = e; at = c; } } if (best === from) break; }
+  return best;
+}
 async function realCovers(d) {
   const mine = pairs2(d), out = (im, r, w, h) => { const g = canvas(w, h); g.imageSmoothingQuality = 'high'; g.drawImage(im, ...r, 0, 0, w, h); return g.canvas.toDataURL('image/jpeg', .92); }; let seen = 0;
-  for (const n of ['maxresdefault', 'maxres1', 'maxres2', 'maxres3']) { let im; try { im = await img(`https://i.ytimg.com/vi/${d.yt}/${n}.jpg`); } catch { continue; } if (im.width < 1000) continue; seen++; const c = findCards(im, !mine); if (c) return {cover: out(im, c.front, 760, 750), backPic: out(im, c.back, 880, 764)}; }
+  for (const n of ['maxresdefault', 'maxres1', 'maxres2', 'maxres3']) { let im; try { im = await img(`https://i.ytimg.com/vi/${d.yt}/${n}.jpg`); } catch { continue; } if (im.width < 1000) continue; seen++; const c = findCards(im, !mine); if (c) return {im, cover: out(im, c.front, 760, 750), backPic: out(im, c.back, 880, 764)}; }
   return seen ? null : undefined; // undefined: nothing could be loaded, so ask again another time
 }
 /* The disc's own print: your photo or the one read from the video, else the front cover */
@@ -566,7 +578,7 @@ function designInside(d, c) {
 }
 async function art(d, again) {
   if (d.art && !again) return d.art; let fi, bi; const own = d.id === 'rhm257' && !!window.COVERS?.front && !d.cover;
-  try { fi = own ? await img(COVERS.front) : d.cover ? await img(d.cover) : d.yt && WEB ? await ytPic(d.yt) : null; if (WEB && d.yt && !own && !d.backPic && d.looked !== LOOKED) { const c = await realCovers(d); if (c) { d.backPic = c.backPic; if (!d.cover) { d.cover = c.cover; fi = await img(d.cover); } } if (c !== undefined) { d.looked = LOOKED; if (discs.includes(d)) save(d); } } } catch { /* plain insert */ } try { bi = d.backPic ? await img(d.backPic) : own ? await img(COVERS.back) : null; } catch { /* list instead */ }
+  try { fi = own ? await img(COVERS.front) : d.cover ? await img(d.cover) : d.yt && WEB ? await ytPic(d.yt) : null; if (WEB && d.yt && !own && d.looked !== LOOKED) { const c = await realCovers(d); if (c) { for (const k of ['cover', 'backPic']) if (!d[k] || await wasCut(c.im, d[k]) < 9.5) d[k] = c[k]; fi = await img(d.cover); } if (c !== undefined) { d.looked = LOOKED; if (discs.includes(d)) save(d); } } } catch { /* plain insert */ } try { bi = d.backPic ? await img(d.backPic) : own ? await img(COVERS.back) : null; } catch { /* list instead */ }
   const f = canvas(760, 750), b = canvas(880, 764), s = canvas(64, 768); f.fillStyle = b.fillStyle = '#fbfaf7'; f.fillRect(0, 0, 760, 750); b.fillRect(0, 0, 880, 764);
   if (fi) { if (fi.width / fi.height > 1.2) { const k = 750 / (fi.height * .75); f.drawImage(fi, (760 - fi.width * k) / 2, -fi.height * .125 * k, fi.width * k, fi.height * k); } else cover(f, fi, 760, 750); } else { await document.fonts.load('40px Moul', d.title).catch(() => {}); designFront(f, d); }
   const L = LOOKS[lookOf(d, f.canvas)], all = d.title + singers(d) + d.tracks.map(t => t.title + (t.artist || '')).join('') + known(d).flat().join('') + 'CDVol.0123456789/'; await loadLetters(); await Promise.race([Promise.allSettled([document.fonts.load('40px Moul', d.title + singers(d)), ...[L.head, L.body, L.num].flatMap(f => [400, 600].map(w => document.fonts.load(`${w} 20px ${f}`, all)))]), wait(2500)]);
@@ -716,7 +728,7 @@ setInterval(() => {
   if (performance.now() > st.msgT && $('say').textContent) $('say').textContent = '';
 }, 200);
 function frame(now) {
-  requestAnimationFrame(frame); const dt = Math.min(.05, (now - last) / 1000); last = now; const want = !calm && st.loc === 'in' && (st.mode === 'play' || st.mode === 'read') ? 9 : 0; spin += (want - spin) * Math.min(1, dt * 1.6); S.spin = st.loc === 'case' ? 0 : S.spin + spin * dt;
+  requestAnimationFrame(frame); const dt = Math.min(.05, (now - last) / 1000); last = now; const want = !calm && st.loc === 'in' && (st.mode === 'play' || st.mode === 'read') ? 9 : 0; spin += (want - spin) * Math.min(1, dt * (want ? 1.6 : 6)); S.spin += spin * dt;
   let changed = false; if (now - tick >= TICK - 2) { tick = now - tick > 200 ? now : tick + TICK; motion(); changed = showDisplays(now); } deck.render(changed); // the light displays run at 30 frames a second
 }
 if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) setInterval(() => fetch('api/ping').catch(() => {}), 60000); // keeps the local helper awake while the deck is open

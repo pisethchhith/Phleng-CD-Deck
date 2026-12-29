@@ -1,0 +1,7 @@
+// node test/cards.mjs : draws three cover layouts and checks that findCards in deck.js cuts them where they are
+import fs from 'fs'; import assert from 'assert';
+const js = fs.readFileSync(new URL('../deck.js', import.meta.url), 'utf8'), i = js.indexOf('function findCards('), code = js.slice(i, js.indexOf('\n}\n', i) + 2);
+function picture(cards) { const at = (x, y) => { for (const [l, t, w, h, c] of cards) if (x >= l && x < l + w && y >= t && y < t + h) return c; return 60; }; return (w, h) => { const d = new Uint8ClampedArray(w * h * 4); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) d.fill(at(x * 640 / w, y * 360 / h), (y * w + x) * 4, (y * w + x) * 4 + 3); return {drawImage() {}, getImageData: () => ({data: d})}; }; }
+const cut = cards => new Function('canvas', code + '; return findCards')(picture(cards))({width: 640, height: 360}), near = (a, b, what) => a.forEach((v, k) => assert(Math.abs(v - b[k]) < 5, `${what}: ${a} is not ${b.slice(0, 4)}`));
+for (const [name, front, back] of [['side by side', [10, 50, 250, 250, 200], [330, 50, 292, 250, 150]], ['large front left, small back', [6, 20, 312, 312, 200], [470, 188, 160, 137, 150]], ['mirrored, like RHM Vol 260', [320, 24, 312, 312, 200], [6, 190, 160, 137, 150]]]) { const r = cut([front, back]); assert(r, name + ': nothing found'); near(r.front, front, name + ' front'); near(r.back, back, name + ' back'); }
+assert.equal(cut([]), null, 'an empty picture has no covers'); console.log('covers: all layouts found');
