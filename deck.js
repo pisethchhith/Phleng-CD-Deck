@@ -295,7 +295,7 @@ const eject = async () => { src()?.stop(); st.mode = 'stop'; if (st.loc === 'in'
 const unload = async () => { src()?.stop(); st.mode = 'stop'; st.i = 0; if (st.loc === 'case') return; await Promise.all([eject(), lidTo(1)]); st.loc = 'tray'; await tween('fly', 0, 1150); st.loc = 'case'; await Promise.all([lidTo(0), trayTo(0)]); };
 const putBack = async () => { await unload(); await lidTo(0); if (S.flip) await tween('flip', 0, 450); sound('pull'); setTimeout(() => sound('put'), calm ? 0 : 900); await tween('pull', 0, 1100); S.out = false; st.disc = null; route(); st.loc = 'none'; open(false); panel(); };
 let token = 0;
-async function choose(d) { if (d === st.disc) return true; token++; return run(async () => { if (st.disc) await putBack(); await pull(d); if (!live.wait) say('Click the case to open it', 6000); }); }
+async function choose(d) { if (d === st.disc) return true; token++; return run(async () => { if (st.disc) await putBack(); await pull(d); if (!live.wait) say('Click the case to pick it up', 6000); }); }
 async function playTrack(i, off = 0) {
   if (!st.disc) return say('Pull a CD from the box, or press Insert CD'); if (!st.power) power(); amp(); if (st.busy) return say('One moment, still moving', 1500);
   if (st.disc.kind === 'yt') liveSound(); route(); const me = ++token; st.i = clamp(i, 0, st.disc.tracks.length - 1);
@@ -326,12 +326,14 @@ const slide = () => { amp(); sound('slide'); };
 export const inOrder = (list, ids) => { const at = d => { const i = ids.indexOf(d.id); return i < 0 ? 1e9 : i; }; return [...list].sort((a, b) => at(a) - at(b)); }; // CDs not in the saved order, the newest, stay last
 function arrange(ids) { sound('case'); const l = inOrder(discs, ids); discs = l; store.set('order', l.map(d => d.id)); if (S.out && st.disc) S.slot = Math.min(l.indexOf(st.disc), deck.capacity - 2); if ($('dlg').open) shelf(); }
 
+const handle = back => run(async () => { await lidTo(0); deck.afresh(); sound('pull'); await Promise.all([tween('near', 1, 620), tween('flip', back, 620)]); say('Drag to turn it, scroll to zoom, right-drag to move it', 7000); }, true); // the case is picked up, front or back first
+
 async function act(a) {
   if (a === 'slot:blank') return takeBlank();
   if (a.startsWith('slot:')) return choose(discs.find(d => d.id === a.slice(5)));
-  if (a === 'look') return st.loc === 'none' ? say('Pull a CD from the box first') : run(async () => { if (S.near) return setDown(); await lidTo(0); sound('pull'); await Promise.all([tween('near', 1, 620), tween('flip', 1, 620)]); say('Click the cover to turn it around', 5000); }, true);
-  if (a === 'case' && S.near) return run(() => { sound('turn'); return tween('flip', S.flip > .5 ? 0 : 1, 520); }, true);
-  if (a === 'case') { if (st.loc !== 'case') return run(() => { sound('turn'); return tween('flip', S.flip > .5 ? 0 : 1, 650); }); return run(async () => { const o = S.lid < .5; await lidTo(o ? 1 : 0); if (o) say('Drag the disc to the player, or click it', 6000); }); }
+  if (a === 'look') return st.loc === 'none' ? say('Pull a CD from the box first') : S.near ? run(setDown, true) : handle(1);
+  if (a === 'case') { if (S.near) return run(() => { sound('turn'); return tween('flip', S.flip > .5 ? 0 : 1, 520); }, true); return S.lid > .5 ? act('lid') : handle(0); }
+  if (a === 'lid') return run(async () => { const o = S.lid < .5; await lidTo(o ? 1 : 0); if (o) say('Drag the disc to the player, or click it', 6000); });
   if (a === 'insert' || a === 'input') return openAdd(); if (a === 'info') return st.disc ? open($('app').classList.contains('closed')) : say('Pull a CD from the box first');
   if (a === 'ytsound') return liveSound(true)?.then(() => { if (live.on && src() === yt && st.mode === 'play') yt.play(); });
   if (a === 'play1') return playTrack(st.i); if (a === 'back') { token++; return run(putBack); }
@@ -702,7 +704,7 @@ function facts() {
   $('facts').replaceChildren(...rows.flatMap(([k, v]) => [node('dt', {textContent: k}), node('dd', {textContent: v})])); [...$('list').children].forEach((li, i) => li.firstChild.setAttribute('aria-current', i === st.i && st.loc === 'in')); if (D.yt) $('ytlink').href = `https://www.youtube.com/watch?v=${D.yt}&t=${Math.floor(t.s || 0)}s`;
 }
 function bar() { // the few buttons under the hi-fi follow what is in your hands
-  const B = {none: [['insert', 'Insert CD', 1]], case: [['play1', 'Play this CD', 1], ['back', 'Put it back']], tray: [['play1', 'Play this CD', 1], ['disc', 'Back in its case']], in: [['back', 'Eject CD', 1]]}[st.loc].concat(st.disc?.kind === 'yt' && live.can && live.asked && !live.on && !live.wait ? [['ytsound', 'Turn on live sound']] : []).concat(st.disc && st.loc !== 'none' ? [['look', S.near ? 'Put it down' : 'Read the back']] : []).concat(st.disc ? [['info', $('app').classList.contains('closed') ? 'Show panel' : 'Hide panel']] : []);
+  const B = {none: [['insert', 'Insert CD', 1]], case: [['play1', 'Play this CD', 1], ['lid', S.lid > .5 ? 'Close the case' : 'Open the case'], ['back', 'Put it back']], tray: [['play1', 'Play this CD', 1], ['disc', 'Back in its case']], in: [['back', 'Eject CD', 1]]}[st.loc].concat(st.disc?.kind === 'yt' && live.can && live.asked && !live.on && !live.wait ? [['ytsound', 'Turn on live sound']] : []).concat(st.disc && st.loc !== 'none' ? [['look', S.near ? 'Put it down' : 'Read the back']] : []).concat(st.disc ? [['info', $('app').classList.contains('closed') ? 'Show panel' : 'Hide panel']] : []);
   $('bar').replaceChildren(...B.map(([a, l, m]) => node('button', {type: 'button', id: 'b-' + a, textContent: l, className: m ? 'main' : '', disabled: st.busy && a !== 'info', onclick: () => { if (a !== 'info') amp(); act(a); }})));
 }
 function shelf() { $('shelfbox').hidden = !discs.length; $('shelf').replaceChildren(...discs.map(d => { const a = node('span', {className: 'art'}); if (d.art) a.append(d.art.thumb ??= (() => { const g = canvas(184, 164); g.drawImage(d.art.front.canvas, 0, 0, 184, 164); return g.canvas; })()); return node('button', {type: 'button', title: 'Alt and an arrow key moves this CD on the shelf', onkeydown: e => { const n = e.altKey && {ArrowLeft: -1, ArrowRight: 1}[e.key], i = discs.indexOf(d); if (!n || !discs[i + n]) return; e.preventDefault(); const l = discs.map(x => x.id); l.splice(i + n, 0, l.splice(i, 1)[0]); arrange(l); racks(); $('shelf').children[i + n]?.focus(); }, onclick: async () => { amp(); $('dlg').close(); if (d.kind === 'yt') liveSound(false, d.yt); if (await choose(d)) playTrack(0); }}, a, node('b', {textContent: d.title})); })); }
@@ -780,6 +782,7 @@ window.claude?.hot?.snapshot?.(() => FIELDS.map(i => $(i).value)); window.claude
 /* ---------- keyboard and frame loop ---------- */
 addEventListener('keydown', e => {
   if (live.study || document.querySelector('dialog[open]') || e.ctrlKey || e.metaKey || e.altKey || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || (e.key === ' ' && /^(BUTTON|A|SUMMARY)$/.test(e.target.tagName))) return;
+  if (S.near && (e.key === 'Escape' || /^Arrow|^[+=-]$/.test(e.key))) { e.preventDefault(); const t = {ArrowLeft: [-.2, 0], ArrowRight: [.2, 0], ArrowUp: [0, -.2], ArrowDown: [0, .2]}[e.key]; return t ? deck.turn(...t) : e.key === 'Escape' ? act('look') : deck.zoom(e.key === '-' ? .85 : 1.18); }
   const f = {' ': () => act('toggle'), ArrowRight: () => act('next'), ArrowLeft: () => act('prev'), ArrowUp: () => knob('vol', 1, true), ArrowDown: () => knob('vol', -1, true), e: () => act('open'), i: () => act('insert'), r: () => act('rep'), s: () => act('stop'), m: () => act('mute'), z: () => act('rand'), b: () => act('look')}[e.key.length === 1 ? e.key.toLowerCase() : e.key]; if (f) { e.preventDefault(); if (!e.repeat && !/^Arrow(Up|Down)$/.test(e.key)) press(); f(); }
 });
 let vKey = '', sKey = '';

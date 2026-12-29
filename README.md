@@ -17,8 +17,8 @@ The same folder works as a website on [Vercel](https://vercel.com). Import this 
 ## Use it
 
 - **Insert CD**: choose audio files, a folder, or a YouTube link. The blank CD in the box does the same.
-- **By hand**: click a CD in the box, click its case to open it, drag the disc onto the tray (or click it), then press the tray. Drag it back the same way after pressing the eject button.
-- **Read a cover**: with a CD out, press **Read the back** (or B) to hold the case up close. Click it to turn it around.
+- **By hand**: click a CD in the box, press **Open the case**, drag the disc onto the tray (or click it), then press the tray. Drag it back the same way after pressing the eject button.
+- **Look at a CD**: click its case to pick it up. Drag to turn it any way, scroll or pinch to zoom, right-drag (or two fingers) to move it, click to turn it around, double-click to straighten it, Esc to put it down. **Read the back** (or B) starts with the back.
 - **Arrange the box**: drag a CD along the shelf, or to the other floor. In the Insert CD list, Alt and an arrow key does the same.
 - **YouTube**: press **Share** once when the browser asks. That turns on the displays, the equalizer and the disc for the whole visit. Keep the small speaker window open; the sound comes out there. If you say no, YouTube simply plays on its own.
 - **Equalizer in the side panel**: click it once to unlock it, then drag or scroll a band.
