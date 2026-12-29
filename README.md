@@ -22,7 +22,7 @@ The same folder works as a website on [Vercel](https://vercel.com). Import this 
 - **Look at a CD**: click its case to pick it up. Drag to turn it, scroll or pinch to zoom, right-drag (or two fingers) to move it, click it to open or close it, R to straighten it, Esc to put it down. In the open case, click the disc to play it. **Read the back** (or B) starts with the back.
 - **Arrange the box**: drag a CD along the shelf, or to the other floor. In the Insert CD list, Alt and an arrow key does the same.
 - **The loudspeakers**: a pair after the Spendor Classic 200. Each cone moves with its own part of the sound (woofers below 550 Hz, mid-range, tweeter above 3.8 kHz), after the volume, balance and equalizer. With YouTube they move once live sound is on.
-- **YouTube**: press Play, and **Share** when the browser asks. That lets the displays, the disc and the loudspeakers follow the music; browsers always ask before a page may listen to a tab. In the desktop version the equalizer and amplifier change YouTube's sound too; on the website YouTube plays straight to your speakers. If you say no, YouTube simply plays.
+- **YouTube**: press **Share** once when the browser asks. That turns on the displays, the equalizer and the disc for the whole visit. In the desktop version the sound then comes straight out of your PC. On the website it comes out of a small sound window; keep that open. If you say no, YouTube simply plays on its own.
 - **Equalizer in the side panel**: click it once to unlock it, then drag or scroll a band.
 - **Covers and disc**: read live from each YouTube video. If the video shows a turning disc behind the covers, the deck films one turn while you add the CD (about 20 seconds, silent, after you press Share) and rebuilds the whole disc. Then the album plays. Add the same link again to retry. When there is no back cover, one is designed from the front. You can also use photos of your own front, back and disc.
 
@@ -34,6 +34,7 @@ The same folder works as a website on [Vercel](https://vercel.com). Import this 
 - `scene.js`: the 3D hi-fi, CD box, disc and rooms
 - `covers.js`: optional and not included; a picture for the disc logo. The deck draws its own without it
 - `mech.mp3`: the sounds of the tray, the disc and the buttons
+- `speaker.html`: the small window that plays YouTube's sound on the website, where there is no desktop program to do it
 - `server.py`: local server, YouTube video details, and the desktop version's own sound output
 - `deck.ico`: the app icon
 
