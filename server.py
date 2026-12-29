@@ -4,7 +4,7 @@ import http.server, json, os, re, sys, threading, time, urllib.request, webbrows
 PORT = 8257
 URL = f"http://localhost:{PORT}/"
 IDLE = 3 * 3600  # seconds without an open deck before it stops by itself
-PAGES = {"/", "/index.html", "/deck.js", "/scene.js", "/covers.js", "/speaker.html", "/mech.mp3"}
+PAGES = re.compile(r"/|/[\w-]+\.(?:html|js|mp3)")  # the deck's own files; new ones work without a restart
 
 
 def lookup(vid):
@@ -44,7 +44,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         elif path == "/api/ping":
             self.send_response(204)
             self.end_headers()
-        elif path in PAGES:
+        elif PAGES.fullmatch(path):
             super().do_GET()
         else:
             self.send_error(404)
