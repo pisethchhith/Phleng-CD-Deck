@@ -17,6 +17,7 @@ The same folder works as a website on [Vercel](https://vercel.com). Import this 
 ## Use it
 
 - **Insert CD**: choose audio files, a folder, or a YouTube link. The blank CD in the box does the same.
+- **Look through your albums while one plays**: click any other CD in the box. The music goes on while you read its songs, turn it and open it. **Play this instead** changes the CD; the eject button brings back the one in the player.
 - **By hand**: click a CD in the box, press **Open the case**, drag the disc onto the tray (or click it), then press the tray. Drag it back the same way after pressing the eject button.
 - **Look at a CD**: click its case to pick it up. Drag to turn it, scroll or pinch to zoom, right-drag (or two fingers) to move it, click it to open or close it, R to straighten it, Esc to put it down. In the open case, click the disc to play it. **Read the back** (or B) starts with the back.
 - **Arrange the box**: drag a CD along the shelf, or to the other floor. In the Insert CD list, Alt and an arrow key does the same.
