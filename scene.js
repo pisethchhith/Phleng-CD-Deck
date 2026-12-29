@@ -350,7 +350,7 @@ export function createScene(stage, on) {
   const ray = new THREE.Raycaster(), P = new THREE.Vector2(); let down = null, picked = null; // the wheel turns only the control that was clicked last
   const shown = o => { for (; o; o = o.parent) if (!o.visible) return false; return true; };
   const pick = e => { const r = dom.getBoundingClientRect(); P.set((e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2); ray.setFromCamera(P, cam); return ray.intersectObjects(hits.filter(shown), false)[0]?.object; };
-  dom.addEventListener('pointerdown', e => { const o = pick(e); picked = o?.userData.knob || null; down = {o, x: e.clientX, y: e.clientY, moved: 0, can: movable(o)}; if (o?.userData.knob || down.can) { orbit.enabled = false; dom.setPointerCapture(e.pointerId); } }, true);
+  dom.addEventListener('pointerdown', e => { const o = pick(e); picked = o?.userData.knob || null; down = {o, x: e.clientX, y: e.clientY, moved: 0, can: movable(o)}; if (o && !o.userData.knob && !down.can && !/^(case|slot:.*)$/.test(o.userData.act)) { o.userData.t = performance.now() + 130; on.press(o.userData.act); } if (o?.userData.knob || down.can) { orbit.enabled = false; dom.setPointerCapture(e.pointerId); } }, true);
   const movable = o => { const a = o?.userData.act || ''; return a === 'disc' ? 'disc' : a.startsWith('slot:') && a !== 'slot:blank' ? 'slot' : null; }; // what can be picked up
   dom.addEventListener('touchstart', e => { if (down?.o?.userData.knob || down?.can === 'disc') e.preventDefault(); }, {passive: false});
   dom.addEventListener('pointermove', e => {

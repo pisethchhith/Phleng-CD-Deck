@@ -28,13 +28,13 @@ export function parseTracks(text) {
   const out = [];
   for (const line of String(text || '').split('\n')) {
     const m = line.match(/(?:(\d{1,2}):)?(\d{1,3}):(\d{2})(?!\d)/); if (!m) continue;
-    const t = line.replace(m[0], ' ').replace(/^[\s|()[\]\-–—•.:]+|[\s|\-–—•:]+$/g, '').replace(/^[\d០-៩]{1,3}[.)\s:-]+/, '').trim(), a = t.match(/^(.+?)\s*\(([^()]+)\)$/);
+    const t = line.replace(m[0], ' ').replace(/[\u200b\ufeff]/g, '').replace(/^[\s|()[\]\-–—•.:▶►]+|[\s|\-–—•:▶►]+$/g, '').replace(/^[\d០-៩]{1,3}[.)\s:-]+/, '').trim(), a = t.match(/^(.+?)\s*\(([^()]+)\)$/);
     out.push({s: (+m[1] || 0) * 3600 + +m[2] * 60 + +m[3], title: (a ? a[1] : t) || `Track ${out.length + 1}`, artist: a ? a[2] : ''});
   }
   return out.sort((a, b) => a.s - b.s).filter((t, i, l) => !i || t.s > l[i - 1].s);
 }
 function parseCredits(text) { // "Composer: name" lines, in English or Khmer
-  const c = {}; for (const l of String(text || '').split('\n')) { const m = l.match(/^\s*([^:៖]{2,40}?)\s*[:៖]\s*(\S.*)$/); if (!m) continue; if (!c.composer && /និពន្ធ|compos|written by|lyric|songwriter/i.test(m[1])) c.composer = m[2].trim(); else if (!c.arranger && /សម្រួល|arrang/i.test(m[1])) c.arranger = m[2].trim(); } return c;
+  const c = {}; for (const l of String(text || '').replace(/[\u200b\ufeff]/g, '').split('\n')) { const f = l.match(/^\s*ផលិតកម្ម\s*(?!ទាំង)([^:៖]{2,50})$/); if (f) c.label ||= f[1].trim(); const m = l.match(/^\s*([^:៖]{2,40}?)\s*[:៖]\s*(\S.*)$/); if (!m) continue; if (/^\s*album\s*$/i.test(m[1])) c.album ||= m[2].replace(/^#|\s*\([^()]*\)\s*$/g, '').trim(); else if (!c.composer && /និពន្ធ|compos|written by|lyric|songwriter/i.test(m[1])) c.composer = m[2].trim(); else if (!c.arranger && /សម្រួល|arrang/i.test(m[1])) c.arranger = m[2].trim(); } return c;
 }
 function fmtDate(d) {
   const m = String(d || '').match(/^(\d{4})-?(\d{2})-?(\d{2})/); if (!m) return String(d || '');
@@ -127,7 +127,7 @@ function tone() {
 }
 const lit = () => { for (const r of document.querySelectorAll('.led')) r.style.setProperty('--p', (r.value - r.min) / (r.max - r.min) * 100 + '%'); }; // fills the segmented bars
 function reflect() { // one place that puts settings on both the 3D faces and the panel
-  const S = deck.S; fx.eq.forEach((v, i) => { S.eq[i] = v; const r = $('eq' + i); if (r) { r.value = v; r.nextElementSibling.textContent = sign(v, 1); } });
+  const S = deck.S; fx.eq.forEach((v, i) => { S.eq[i] = v; });
   for (const k of TOG) { S.led[k] = fx[k]; $('t-' + k)?.setAttribute('aria-pressed', fx[k]); } S.led.power = st.power; S.led.input = !!st.disc;
   for (const k of ['pre', 'bass', 'treb', 'bal', 'width', 'comp', 'drive']) { const r = $('k-' + k); if (r) { r.value = fx[k]; $('o-' + k).textContent = show(k); } const u = k === 'comp' || k === 'drive'; deck.K[k].rotation.z = u ? 2.35 - fx[k] * 4.7 : -fx[k] * 2.35; }
   deck.K.vol.rotation.z = 2.35 - st.vol * 4.7; $('vol').value = st.vol; $('vout').textContent = Math.round(st.vol * 100); $('preset').value = fx.preset in PRESETS ? fx.preset : 'Custom'; lit(); tone();
@@ -143,7 +143,7 @@ const val = k => k === 'vol' ? st.vol : k.startsWith('eq') ? fx.eq[+k.slice(2)] 
 function put(k, v) { // snaps to the step, stores and announces
   const eq = k.startsWith('eq'), s = eq ? STEP.db : k in DB ? STEP.db / DB[k] : STEP.pc / 100, lo = eq ? -RANGE : k === 'vol' || k === 'comp' || k === 'drive' ? 0 : -1, hi = eq ? RANGE : 1;
   v = +clamp(Math.round(v / s) * s, lo, hi).toFixed(5) || 0;
-  if (k === 'vol') { st.vol = v; store.set('vol', v); say(`Volume ${Math.round(v * 100)}`, 1500); }
+  if (k === 'vol') { st.vol = v; store.set('vol', v); eqSay(`Volume  ${Math.round(v * 100)}`); }
   else if (eq) { const i = +k.slice(2); fx.eq[i] = v; fx.preset = 'Custom'; eqSay(`${hz(BANDS[i])} Hz  ${sign(v)} dB`.replace('k Hz', ' kHz')); ytNote(); }
   else { fx[k] = v; eqSay(`${NAMES[k]}  ${show(k)}`); ytNote(); }
   reflect(); return s;
@@ -254,11 +254,11 @@ const yt = {
     this.p = new YT.Player('yt', {width: '100%', height: '100%', videoId: id, playerVars: {playsinline: 1, rel: 0}, events: {
       onReady: () => { this.ready = true; if (this.id !== id) this.p.cueVideoById(this.id); tone(); },
       // Play pressed on the video itself while the CD is out: it is held, the CD goes in, and then the song starts.
-      onStateChange: e => { if (this.waking && e.data === 1) { this.waking = false; if (st.mode !== 'play') { this.p.pauseVideo(); return; } } if (src() !== yt) return; if (live.study) { if (e.data === 1) learn(); return; } if (e.data === 0) ended(); if (e.data === 1) { learn(); if (st.loc !== 'in' || st.mode === 'read') { this.p.pauseVideo(); if (!st.busy) playTrack(chapter(this.p.getCurrentTime()).i); return; } if (st.busy) return; bar(); st.mode = 'play'; } if (e.data === 2 && st.mode === 'play' && !st.busy) st.mode = 'pause'; if (e.data === 5) learn(); },
+      onStateChange: e => { if (this.waking && e.data === 1) { this.waking = false; if (st.mode !== 'play') { this.p.pauseVideo(); return; } } if (src() !== yt) return; if (live.study) { if (e.data === 1) learn(); return; } if (e.data === 0) ended(); if (e.data === 1) { $('app').classList.remove('needyt'); learn(); if (st.loc !== 'in' || st.mode === 'read') { this.p.pauseVideo(); if (!st.busy) playTrack(chapter(this.p.getCurrentTime()).i); return; } if (st.busy) return; bar(); st.mode = 'play'; } if (e.data === 2 && st.mode === 'play' && !st.busy) st.mode = 'pause'; if (e.data === 5) learn(); },
       onError: e => { st.mode = 'stop'; say([101, 150, 153].includes(e.data) ? 'The owner of this video doesn’t allow it to play outside YouTube.' : 'YouTube can’t play this video.', 9000); }
     }});
   },
-  async go(i, off = 0) { this.waking = false; follow = performance.now() + 9000; for (let n = 0; !this.ready && n < 80; n++) await wait(100); if (!this.ready) throw 0; tone(); this.p.seekTo(st.disc.tracks[i].s + off, true); this.p.playVideo(); follow = performance.now() + 1200; setTimeout(() => { if (src() === yt && st.mode === 'play' && !st.busy && [-1, 5].includes(this.p.getPlayerState?.())) say('Press the play button on the video once to start it', 9000); }, 4000); },
+  async go(i, off = 0) { this.waking = false; follow = performance.now() + 9000; for (let n = 0; !this.ready && n < 80; n++) await wait(100); if (!this.ready) throw 0; tone(); this.p.seekTo(st.disc.tracks[i].s + off, true); this.p.playVideo(); follow = performance.now() + 1200; setTimeout(() => { if (src() === yt && st.mode === 'play' && !st.busy && [-1, 5].includes(this.p.getPlayerState?.())) { $('app').classList.add('needyt'); say('Press the play button on the video once to start it', 9000); } }, 4000); },
   play() { this.p.playVideo(); }, pause() { if (this.ready) this.p.pauseVideo(); }, stop() { if (this.ready) this.p.pauseVideo(); }, seek(i, t) { this.p.seekTo(st.disc.tracks[i].s + t, true); },
   pos() { return this.ready && this.p.getCurrentTime && st.disc ? chapter(this.p.getCurrentTime() || 0, this.p.getDuration()) : null; }
 };
@@ -269,16 +269,19 @@ function learn() { // details the player itself can tell us
 const src = () => !st.disc ? null : st.disc.kind === 'file' ? fileSrc : yt.ok ? yt : null;
 
 /* ---------- handling the disc ---------- */
-const deck = createScene($('stage'), {act: a => { amp(); if (!/^(slot:|case$|disc$)/.test(a)) sound('button'); act(a); }, knob, hold: pickUp, drop: letGo, arrange, slide: () => slide(), tip(t, e) { const p = $('tip'); p.hidden = !t; if (t) { p.textContent = t; const r = $('stage').getBoundingClientRect(); p.style.left = clamp(e.clientX - r.left, 126, r.width - 126) + 'px'; p.style.top = e.clientY - r.top + 'px'; } }}), S = deck.S;
+const deck = createScene($('stage'), {act: a => { amp(); act(a); }, press, knob, hold: pickUp, drop: letGo, arrange, slide: () => slide(), tip(t, e) { const p = $('tip'); p.hidden = !t; if (t) { p.textContent = t; const r = $('stage').getBoundingClientRect(); p.style.left = clamp(e.clientX - r.left, 126, r.width - 126) + 'px'; p.style.top = e.clientY - r.top + 'px'; } }}), S = deck.S;
 function tween(k, to, ms) { if (calm) ms = 1; const from = S[k], t0 = performance.now(); if (Math.abs(from - to) < .001) return Promise.resolve(); return new Promise(r => { const f = () => { const p = clamp((performance.now() - t0) / ms, 0, 1); S[k] = from + (to - from) * (k === 'fly' || k === 'pull' ? p : k === 'tray' ? .7 * p + .3 * p * p * (3 - 2 * p) : p * p * (3 - 2 * p)); p < 1 ? setTimeout(f, 12) : r(); }; f(); }); }
 /* The machine's own noises: recordings of real CD players, all in one file (see README). Where each one starts, and its length, in seconds.
    They come straight from the player, not through the amplifier. */
-const MECH = {button: [.05, .075], case: [.245, .16], trayin: [.525, 1.22], trayout: [1.865, 1.2], read: [3.185, 2.45], brake: [5.755, .9], lift: [6.775, .14], seat: [7.035, .2], slide: [7.355, .28]};
+const MECH = {press: [7.755, 0.055], press2: [7.93, 0.055], release: [8.105, 0.065], power: [8.29, 0.2], case: [.245, .16], trayin: [.525, 1.22], trayout: [1.865, 1.2], read: [3.185, 2.45], brake: [5.755, .9], lift: [6.775, .14], seat: [7.035, .2], slide: [7.355, .28]};
 const mech = fetch('mech.mp3').then(r => { if (!r.ok) throw r.status; return r.arrayBuffer(); }).catch(e => console.warn('No machine sounds:', e)); let noises;
 async function sound(kind) {
   if (!ac || calm) return; const b = await (noises ??= mech.then(f => f && ac.decodeAudioData(f))); if (!b) return;
   const s = new AudioBufferSourceNode(ac, {buffer: b}); s.connect(live.on ? live.dst : ac.destination); s.start(0, ...MECH[kind]); // a shared tab is silent by itself, so then they go to the speaker window
 }
+/* A button sounds twice, as on the machine: going down and coming back up. Two recordings take turns, so quick presses don't sound copied. */
+let turn = 0, isDown = false; function press(a) { amp(); isDown = a !== 'power'; sound(a === 'power' ? 'power' : (turn ^= 1) ? 'press' : 'press2'); } function release() { if (isDown) sound('release'); isDown = false; }
+addEventListener('pointerdown', e => { const b = e.target.closest?.('#keys button, .key, #bar button'); if (b && !b.disabled) press(); }, true); for (const t of ['pointerup', 'pointercancel', 'keyup']) addEventListener(t, release, true);
 const trayTo = async v => { if (Math.abs(S.tray - v) < .01) return; st.open = v > 0; sound(v ? 'trayout' : 'trayin'); await wait(calm ? 0 : 150); await tween('tray', v, 770); }; // the latch lets go first; the recorded end stop is heard as it arrives
 const lidTo = async v => { if (S.lid === v) return; if (S.flip) await tween('flip', 0, 450); if (v) sound('case'); await tween('lid', v, 650); if (!v) sound('case'); };
 async function run(fn) { if (st.busy) { say('One moment, still moving', 1500); return false; } st.busy = true; bar(); try { await fn(); } finally { st.busy = false; bar(); reflect(); } return true; }
@@ -405,7 +408,8 @@ function drawVfd() {
   g.textAlign = 'right'; font(g, 30); g.fillText(st.open ? '' : st.rem ? 'REMAINING' : 'TIME', 1112, 256); g.textAlign = 'left'; num(g, st.open ? 'OPEN' : known && !blink ? mmss(p ? (st.rem ? p.d - p.t : p.t) : 0).padStart(5, '0') : '  :  ', st.open ? 776 : 748, 272, 66, 104);
   chart(g, 1156, 222, half);
   g.textAlign = 'left'; g.fillStyle = '#7fdcff30'; g.fillRect(40, 396, 1408, 2); const T = D?.tracks[st.i], msg = performance.now() < st.msgT && st.msg;
-  g.fillStyle = VW; fit(g, msg || (st.mode === 'read' && !st.toc ? 'Reading the disc' : lit ? T.title : D ? D.title : 'No disc'), 44, 464, 1400, 62, 600); g.fillStyle = VC; const q = s === yt && lit ? (live.on ? 'YouTube, live' : 'YouTube') : D?.kind === 'file' ? T?.q || D.q || '' : ''; font(g, 32); g.textAlign = 'right'; g.fillText(q, 1444, 522); const w = g.measureText(q).width; g.textAlign = 'left'; fit(g, msg ? '' : lit ? [T.artist || D.artist, D.title !== T.title && D.title].filter(Boolean).join('  ·  ') : D ? D.artist || '' : 'Insert a CD', 44, 524, 1370 - w, 42);
+  g.fillStyle = VW; fit(g, msg || (st.mode === 'read' && !st.toc ? 'Reading the disc' : lit ? T.title : D ? nameOf(D) : 'No disc'), 44, 446, 1400, 52, 600); const q = s === yt && lit ? (live.on ? 'YouTube, live' : 'YouTube') : D?.kind === 'file' ? T?.q || D.q || '' : ''; font(g, 30); g.textAlign = 'right'; g.fillStyle = VL; g.fillText(msg ? '' : q, 1444, 490); const w = g.measureText(q).width; g.textAlign = 'left'; if (!D) { g.fillStyle = VC; fit(g, msg ? '' : 'Insert a CD', 44, 498, 900, 34); return; }
+  [['ARTIST', lit && T.artist || singers(D) || D.artist], ['ALBUM', [nameOf(D), codeOf(D), singers(D)].filter(Boolean).join('  ·  ')]].forEach(([k, v], i) => { const y = i ? 531 : 490; g.fillStyle = VL; font(g, 28); g.fillText(k, 44, y); g.fillStyle = VC; fit(g, v || '', 160, y, i ? 1284 : 1240 - w, 34); });
 }
 
 /* equalizer: slider handles and spectrum side by side, as in a software player */
@@ -413,9 +417,8 @@ const EQX = 104, EQW = 63, EQT = 96, EQH = 408; // columns start, column width, 
 function drawSpec(fresh = true) {
   const {g, t} = deck.spec; if (fresh) { night(g, 1400, 660); t.needsUpdate = true; } if (fresh && st.power) {
     const s = src(), p = st.mode === 'play' || st.mode === 'pause' ? s?.pos() : null, on = fx.eqon && !fx.direct, Y = v => EQT + EQH / 2 - v / RANGE * EQH / 2;
-    g.textBaseline = 'alphabetic'; g.textAlign = 'left'; const names = Object.keys(PRESETS), at = names.indexOf(fx.preset), name = at < 0 ? 'Custom' : fx.preset;
-    if (performance.now() < st.eqT) { g.fillStyle = VC; g.fillRect(28, 8, 1344, 56); g.fillStyle = '#04161d'; g.textAlign = 'center'; fit(g, st.eqMsg, 700, 51, 1280, 46, 700); } // just changed: a lit banner
-    else { chip(g, fx.direct ? 'BYPASS' : on ? 'EQ ON' : 'EQ OFF', 28, 11, 170, 50, on); g.fillStyle = VL; font(g, 36); g.fillText('Preset', 226, 49); g.fillStyle = on ? VW : VL; font(g, 42, 700); g.fillText(name, 354, 51); names.forEach((_, k) => { g.fillStyle = k === at ? VW : '#7fdcff30'; g.fillRect(1372 - (names.length - k) * 40, 30, 30, 12); }); }
+    g.textBaseline = 'alphabetic'; const name = fx.preset in PRESETS ? fx.preset : 'Custom';
+    if (performance.now() < st.eqT) { g.fillStyle = VC; g.fillRect(28, 8, 1344, 56); g.fillStyle = '#04161d'; g.textAlign = 'center'; fit(g, st.eqMsg, 700, 51, 1280, 46, 700); } // lit only while something is being changed
     g.fillStyle = '#7fdcff55'; for (let x = 28; x < 1372; x += 9) { g.fillRect(x, 70, 3, 3); g.fillRect(x, 556, 3, 3); }
     font(g, 26); for (const v of [15, 12, 9, 6, 3, 0, -3, -6, -9, -12, -15]) { g.fillStyle = VL; g.textAlign = 'right'; g.fillText(v > 0 ? '+' + v : v, 84, Y(v) + 9); g.fillStyle = v ? '#7fdcff14' : '#7fdcff40'; g.fillRect(94, Y(v) - 1, 1274, 2); }
     const N = ROWS * 2, seg = EQH / N, handle = (x, v, live) => { g.fillStyle = '#7fdcff1c'; g.fillRect(x + 11, EQT, 4, EQH); const y = clamp(Y(v), EQT + 12, EQT + EQH - 12); g.fillStyle = live ? VW : VL; g.fillRect(x, y - 14, 26, 28); g.fillStyle = '#0a2430'; g.fillRect(x + 4, y - 2, 18, 4); };
@@ -586,6 +589,7 @@ function designSpine(s, d, c, L) {
 }
 /* What a printer would put on the CD: the album's name without the rest of a video title, and its singers rather than the channel */
 const nameOf = d => { const t = d.title.trim(); if (!/\b(?:CD|VOL)\b/i.test(t)) return t; const p = t.match(/\(([^()]{2,60})\)\s*$/)?.[1], q = t.split(/\s*[|•·]\s*/).filter(x => !/\b(?:CD|VOL)\b/i.test(x)); return (p || (q.length && t.split(/\s*[|•·]\s*/).length > 1 ? q[q.length - 1] : '') || t.replace(/\s*[-–|]?\s*(?:\b[A-Z]{1,8}\s+)?\bCD\s*vol\w*\.?\s*\d+\s*$/i, '') || t).trim(); };
+const codeOf = d => d.album || (volOf(d) ? 'CD Vol ' + volOf(d) : ''); // such as RHM CD Vol 199
 const singers = d => { if (d.artist && d.artist !== d.channel) return d.artist; const n = {}; for (const t of d.tracks) if (t.artist !== d.channel) for (const a of String(t.artist || '').split(/\s*[+&,]\s*/)) if (a) n[a] = (n[a] || 0) + 1; const k = Object.keys(n); return k.filter(a => !k.some(b => b !== a && b.endsWith(a))).sort((a, b) => n[b] - n[a]).slice(0, 3).join(', '); };
 /* The parts inside the case, after two real Rasmey Hang Meas CDs. They all share the album's own colour. */
 const tones = c => { const P = palette(c), live = P.slice(1).filter(x => x.lum > 45 && x.lum < 225).sort((a, b) => b.sat - a.sat)[0], raw = P[0].lum > 236 || P[0].lum < 22 || (P[0].sat < .3 && live?.sat > .42) ? live || P[0] : P[0], base = raw.q[0] > 175 && raw.q[1] > 160 && raw.q[2] < 125 ? blend(raw.q, [246, 190, 16], .6) : raw.sat > .55 ? deep(raw.q, 190) : raw.q, light = lumOf(base) > 128, pop = [...P].sort((a, b) => Math.hypot(...b.q.map((v, i) => v - base[i])) * (b.sat + .2) - Math.hypot(...a.q.map((v, i) => v - base[i])) * (a.sat + .2))[0].q; return {base, light, pop, ghost: blend(base, light ? BLK : WHT, .17), ink: light ? deep(base, 58) : pale(base, 214)}; };
@@ -606,8 +610,28 @@ async function renew(d) { // fetches the real covers; true when something change
   if (c) for (const k of ['cover', 'backPic']) if (!d[k] || (!d.mine?.[k] && await wasCut(c.im, d[k]) < 9.5 && !d.mine?.[k])) { d[k] = c[k]; changed = true; } // asked twice: you may choose one while it compares
   d.looked = LOOKED; if (discs.includes(d)) save(d); return changed;
 }
+const lookup = async id => { for (let i = 0; i < 2; i++) { try { const r = await fetch('api/yt?id=' + id); if (r.ok) { const n = await r.json(); if (n.description) return n; if (i) return n; } } catch { /* offline, or no helper */ } if (!i) await wait(1200); } return {}; };
+async function songsFor(d) { // the list from the video's description, for a CD that has none or was read with the singers stuck to the titles; else from its back cover
+  if (!WEB || d.kind !== 'yt' || d.songs || d.id === 'rhm257') return false; const bare = d.tracks.length === 1, stuck = d.tracks.some(t => /[▶►]/.test(t.title)), n = await lookup(d.yt); if (!n.title) return false;
+  const c = parseCredits(n.description), t = parseTracks(n.description); for (const k in c) d[k] ||= c[k]; if (d.auto) { d.title = n.title; d.artist = d.channel = n.author; delete d.auto; }
+  if ((bare || stuck) && t.length > 1) { d.tracks = t; delete d.guess; } else if (bare && n.description && d.backPic) { const l = await readBack(d).catch(e => console.warn(e)); if (l) { d.guess = true; d.tracks = l.map((x, i) => ({...x, s: Math.round((d.len || n.length || l.length * 240) / l.length * i)})); } }
+  if (!n.description) return false; d.songs = 1; if (discs.includes(d)) save(d); return true;
+}
+/* The songs as printed on the back cover, for the few videos that don't list them. Read on this computer; Khmer in small print comes out with some mistakes. */
+let reader;
+async function readBack(d) {
+  reader ??= new Promise((ok, no) => { const e = document.createElement('script'); e.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@6.0.1/dist/tesseract.min.js'; e.onload = ok; e.onerror = () => { reader = null; no('No text reader'); }; document.head.append(e); }).then(() => Tesseract.createWorker(['khm', 'eng']));
+  const w = await reader, im = await img(d.backPic), g = canvas(im.width * 2, im.height * 2); g.imageSmoothingQuality = 'high'; g.filter = 'grayscale(1) contrast(1.6)'; g.drawImage(im, 0, 0, im.width * 2, im.height * 2);
+  const {data} = await w.recognize(g.canvas, {}, {blocks: true}); return songLines((data.blocks || []).flatMap(b => b.paragraphs.flatMap(p => p.lines)).map(l => l.words.map(x => ({t: x.text, x0: x.bbox.x0, x1: x.bbox.x1, h: l.bbox.y1 - l.bbox.y0, y: l.bbox.y0}))));
+}
+export function songLines(lines) { // words with their places -> songs: a number, the title, a wide gap, the singer; two columns are read one after the other
+  const cols = [[], []], khmer = x => (x.match(/[\u1780-\u17b3]/g) || []).length;
+  for (const l of lines.filter(l => l.length > 1).sort((a, b) => a[0].y - b[0].y)) { const parts = []; l.forEach((w, i) => { const p = l[i - 1]; if (p && w.x0 - p.x1 < Math.min(p.h, 60) * .75) parts.at(-1).push(w.t); else parts.push([w.t]); }); let c = 0, song = null;
+    for (const p of parts) { let t = p.join(' ').trim(); const m = t.match(/^\W{0,2}([\d០-៩oOlI]{1,2})\s*[-.,)\s]\s*(.*)$/); if (m) { song = {title: m[2], artist: ''}; cols[Math.min(c++, 1)].push(song); continue; } if (!song) continue; if (!khmer(song.title)) song.title = t; else if (!song.artist && khmer(t) > 2) song.artist = t; } }
+  const tidy = t => t.replace(/[^\u1780-\u17ffA-Za-z\s+&().!?'-]/g, '').replace(/\s+/g, ' ').trim(), l = cols.flat().map(x => ({title: tidy(x.title), artist: tidy(x.artist)})).filter(x => khmer(x.title) > 1); return l.length > 4 && l.length < 31 ? l : null;
+}
 async function freshen() { // saved CDs, one at a time, once they are on the shelf
-  let changed = false; for (const d of [...discs]) { if (d.looked === LOOKED) continue; await wait(200); while (st.busy || live.study) await wait(400); try { if (discs.includes(d) && await renew(d)) { await art(d, true); if (st.disc === d) wear(d); changed = true; } } catch (e) { console.warn(e); } } if (changed) racks();
+  let changed = false; for (const d of [...discs]) { if (d.looked === LOOKED && (d.songs || d.kind !== 'yt')) continue; await wait(200); while (st.busy || live.study) await wait(400); try { const pics = discs.includes(d) && await renew(d), songs = discs.includes(d) && await songsFor(d); if (songs && st.disc === d) panel(); if (pics || songs) { await art(d, true); if (st.disc === d) wear(d); changed = true; } } catch (e) { console.warn(e); } } if (changed) racks();
 }
 async function art(d, again) {
   if (d.art && !again) return d.art; let fi, bi; const own = d.id === 'rhm257' && !!window.COVERS?.front && !d.cover;
@@ -645,20 +669,19 @@ async function racks() { const l = discs.slice(0, deck.capacity - 1); const b = 
 /* ---------- panel ---------- */
 const ICON = {prev: 'M4 4h3v16H4zM20 4v16L8 12z', play: 'M6 3v18l15-9z', pause: 'M5 4h5v16H5zM14 4h5v16h-5z', stop: 'M5 5h14v14H5z', next: 'M17 4h3v16h-3zM4 4v16l12-8z', open: 'M12 4l9 10H3zM3 17h18v3H3z', rand: 'M16 3l5 4-5 4V8h-2.5L7 18H3v-2h3l6.500-10H16zM3 6h4l2 3-1.300 2L6 8H3zM16 13l5 4-5 4v-3h-3.500l-2-3 1.300-2 1.700 3H16z', rep: 'M7 6h10V3l5 5-5 5v-3H7v4H3V6zM17 18H7v3l-5-5 5-5v3h10v-4h4v8z'};
 $('keys').innerHTML = [['prev', 'Previous track'], ['toggle', 'Play or pause'], ['stop', 'Stop'], ['next', 'Next track'], ['open', 'Open or close tray'], ['rand', 'Shuffle'], ['rep', 'Repeat']].map(([a, l]) => `<button type="button" id="p-${a}" aria-label="${l}" title="${l}" class="${a === 'toggle' ? 'main' : ''}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON[a] || ICON.play}"/></svg></button>`).join(''); for (const b of $('keys').children) b.onclick = () => act(b.id.slice(2));
-$('bands').innerHTML = BANDS.map((f, i) => `<label><input id="eq${i}" type="range" min="-${RANGE}" max="${RANGE}" step="any" aria-label="${f} hertz"><output></output><span>${hz(f)}</span></label>`).join(''); BANDS.forEach((_, i) => bind('eq' + i, $('eq' + i)));
 $('toggles').innerHTML = TOG.map(k => `<button class="key" type="button" id="t-${k}">${NAMES[k]}</button>`).join(''); TOG.forEach(k => { $('t-' + k).onclick = () => toggle(k); });
 $('knobs').innerHTML = ['pre', 'bass', 'treb', 'bal', 'width', 'comp', 'drive'].map(k => `<label class="sl">${NAMES[k]} <input class="led" id="k-${k}" type="range" min="${k === 'comp' || k === 'drive' ? 0 : -1}" max="1" step="any"><output id="o-${k}"></output></label>`).join(''); for (const r of $('knobs').querySelectorAll('input')) bind(r.id.slice(2), r);
 $('preset').append(...[...Object.keys(PRESETS), 'Custom'].map(p => node('option', {value: p, textContent: p}))); $('preset').onchange = e => preset(e.target.value);
 for (const [id, k, lo, hi] of [['s-db', 'db', .1, 6], ['s-pc', 'pc', 1, 20]]) { const r = $(id); r.value = STEP[k]; r.onchange = () => { const v = +r.value; STEP[k] = v ? clamp(k === 'pc' ? Math.round(v) : Math.round(v * 10) / 10, lo, hi) : k === 'db' ? .5 : 2; r.value = STEP[k]; store.set('step' + k, STEP[k]); chips(); }; }
 const chips = () => { for (const b of $('chips').children) b.setAttribute('aria-pressed', +b.dataset.v === STEP.db); }; $('chips').innerHTML = [.1, .5, 1, 3].map(v => `<button type="button" data-v="${v}">${v} dB</button>`).join(''); for (const b of $('chips').children) b.onclick = () => { $('s-db').value = b.dataset.v; $('s-db').onchange(); }; chips();
 let roomId = store.get('room2', 'tiles'); if (!(roomId in ROOMS)) roomId = 'tiles';
-function paintRoom() { deck.setRoom(roomId); for (const b of $('rooms').children) b.setAttribute('aria-pressed', b.dataset.r === roomId); }
-$('rooms').innerHTML = Object.entries(ROOMS).map(([k, r]) => `<button type="button" data-r="${k}">${r.name}</button>`).join(''); for (const b of $('rooms').children) b.onclick = () => { roomId = b.dataset.r; store.set('room2', roomId); paintRoom(); };
+function paintRoom() { deck.setRoom(roomId); for (const b of $('rooms').children) b.setAttribute('aria-pressed', b.dataset.r === roomId); $('roomname').textContent = ROOMS[roomId].name; }
+$('rooms').innerHTML = Object.entries(ROOMS).map(([k, r]) => `<button type="button" data-r="${k}">${r.name}</button>`).join(''); for (const b of $('rooms').children) b.onclick = () => { roomId = b.dataset.r; store.set('room2', roomId); paintRoom(); $('rooms').hidePopover?.(); };
 function open(v) { vKey = sKey = ''; $('app').classList.toggle('closed', !v); bar(); }
 function panel() {
-  const D = st.disc; $('monitor').hidden = !(D && src() === yt); if (!D) return; $('title').textContent = D.title; $('sub').textContent = D.artist || '';
+  const D = st.disc; $('monitor').hidden = !(D && src() === yt); if (!D) return; $('title').textContent = nameOf(D); $('sub').textContent = [codeOf(D), singers(D) || D.artist].filter(Boolean).join('  ·  ');
   $('list').replaceChildren(...D.tracks.map((t, i) => { const len = t.d || (D.tracks[i + 1]?.s ?? D.len) - t.s; return node('li', {}, node('button', {type: 'button', onclick: () => playTrack(i)}, node('i', {textContent: i + 1}), node('span', {}, t.title, ...(t.artist && t.artist !== D.artist ? [node('small', {textContent: t.artist})] : [])), node('i', {textContent: len > 0 ? mmss(len) : ''}))); }));
-  $('ytlink').hidden = !D.yt; $('edit').hidden = D.kind === 'file' && D.files.length > 1; $('fxnote').textContent = D.kind === 'yt' ? (live.on ? 'YouTube’s sound is running through these controls. Keep the small speaker window open.' : live.can ? 'Turn on live sound to use these controls with YouTube.' : 'YouTube only allows volume here. The rest works with your audio files.') : 'Everything here changes the sound of your files as they play. The files themselves stay as they are.'; $('del').textContent = 'Remove from the box'; $('f-edit').value = ''; facts();
+  $('guess').hidden = !D.guess; $('ytlink').hidden = !D.yt; $('edit').hidden = D.kind === 'file' && D.files.length > 1; $('fxnote').textContent = D.kind === 'yt' ? (live.on ? 'YouTube’s sound is running through these controls. Keep the small speaker window open.' : live.can ? 'Turn on live sound to use these controls with YouTube.' : 'YouTube only allows volume here. The rest works with your audio files.') : 'Everything here changes the sound of your files as they play. The files themselves stay as they are.'; $('del').textContent = 'Remove from the box'; $('f-edit').value = D.guess ? D.tracks.map(t => `${mmss(t.s)} ${t.title}${t.artist ? ` (${t.artist})` : ''}`).join('\n') : ''; facts();
 }
 function facts() {
   const D = st.disc; if (!D) return; const t = D.tracks[st.i] || {}, rows = [['Composer', t.composer || D.composer], ['Arranger', D.arranger], [D.kind === 'yt' ? 'Uploaded' : 'Date', fmtDate(D.kind === 'yt' ? D.date : t.date || D.date)], ['Genre', D.genre], ['Label', D.label], ['Channel', D.channel], ['Quality', D.kind === 'yt' ? 'YouTube stream' : t.q || D.q], ['Length', D.len ? `${D.tracks.length} ${D.tracks.length === 1 ? 'track' : 'tracks'}, ${mmss(D.len)}` : '']].filter(r => r[1]);
@@ -671,7 +694,7 @@ function bar() { // the few buttons under the hi-fi follow what is in your hands
 function shelf() { $('shelfbox').hidden = !discs.length; $('shelf').replaceChildren(...discs.map(d => { const a = node('span', {className: 'art'}); if (d.art) a.append(d.art.thumb ??= (() => { const g = canvas(184, 164); g.drawImage(d.art.front.canvas, 0, 0, 184, 164); return g.canvas; })()); return node('button', {type: 'button', title: 'Alt and an arrow key moves this CD on the shelf', onkeydown: e => { const n = e.altKey && {ArrowLeft: -1, ArrowRight: 1}[e.key], i = discs.indexOf(d); if (!n || !discs[i + n]) return; e.preventDefault(); const l = discs.map(x => x.id); l.splice(i + n, 0, l.splice(i, 1)[0]); arrange(l); racks(); $('shelf').children[i + n]?.focus(); }, onclick: async () => { amp(); $('dlg').close(); if (d.kind === 'yt') liveSound(false, d.yt); if (await choose(d)) playTrack(0); }}, a, node('b', {textContent: d.title})); })); }
 $('seek').oninput = e => { const p = src()?.pos(); if (p && (st.mode === 'play' || st.mode === 'pause')) src().seek(p.i, e.target.value / 1000 * p.d); };
 bind('vol', $('vol')); $('hide').onclick = () => open(false);
-$('apply').onclick = async () => { const D = st.disc, t = parseTracks($('f-edit').value), c = parseCredits($('f-edit').value); if (!t.length) { $('editerr').textContent = 'No times found. Each line needs one, such as 03:59 Song name.'; return; } $('editerr').textContent = ''; D.tracks = t; Object.assign(D, c); st.i = 0; await save(D); panel(); };
+$('apply').onclick = async () => { const D = st.disc, t = parseTracks($('f-edit').value), c = parseCredits($('f-edit').value); if (!t.length) { $('editerr').textContent = 'No times found. Each line needs one, such as 03:59 Song name.'; return; } $('editerr').textContent = ''; D.tracks = t; delete D.guess; D.songs = 1; Object.assign(D, c); st.i = 0; await save(D); panel(); };
 $('studyskip').onclick = () => { const D = st.disc; live.study = false; if (D) { D.studied = 9; save(D); } $('study').hidden = true; $('app').classList.remove('studying'); };
 /* Your own scan or phone photo: drag the four corners onto the cover's corners and it is pulled straight */
 const SIDES = {cover: ['Front cover', 760, 750], backPic: ['Back cover', 880, 764], discPic: ['Disc', 640, 640]}; let shot = null;
@@ -713,7 +736,7 @@ async function addDisc(d) { navigator.storage?.persist?.().catch(() => {}); disc
   if (held) { held = false; $('dlg').close(); await run(async () => { await lidTo(0); await art(d); wear(d); S.plain = false; st.disc = d; st.i = 0; bag = null; st.loc = 'case'; if (d.yt) yt.cue(d.yt); panel(); open(true); }); } // the blank in your hands is now this CD
   else { $('dlg').close(); if (!await choose(d)) return; }
   if (!ok) say('This CD plays now, but the browser had no room to remember it.', 7000); else readThenPlay(d); }
-async function readThenPlay(d) { const me = token; if (d.kind === 'yt') { await live.wait; if (me === token) await study(); } if (me === token && st.disc === d) playTrack(0); }
+async function readThenPlay(d) { const me = token; if (d.kind === 'yt' && !d.songs) songsFor(d).then(ok => ok && art(d, true).then(() => { if (st.disc === d) { wear(d); panel(); } racks(); })).catch(e => console.warn(e)); if (d.kind === 'yt') { await live.wait; if (me === token) await study(); } if (me === token && st.disc === d) playTrack(0); }
 let taking = false;
 async function addFiles(l, folder = '') {
   if (!l.length || taking) return; if (st.busy) return say('One moment, still moving', 1500); amp(); taking = true; $('err').textContent = ''; for (const b of $('pick').querySelectorAll('button')) b.disabled = true;
@@ -733,9 +756,9 @@ addEventListener('dragover', e => e.preventDefault()); addEventListener('drop', 
 $('ytform').onsubmit = async e => {
   e.preventDefault(); const u = $('f-url').value.trim(), id = u.match(/(?:v=|youtu\.be\/|embed\/|shorts\/|live\/)([\w-]{11})/)?.[1] || u.match(/^[\w-]{11}$/)?.[0]; if (!id) { $('err').textContent = 'That isn’t a YouTube video link. Copy it from the video’s address bar or Share button.'; return; }
   if (st.busy) { $('err').textContent = 'The machine is still moving. Try again in a moment.'; return; } amp(); const had = discs.find(d => d.yt === id); if (had) { liveSound(false, id); $('dlg').close(); await tuck(); if (await choose(had)) readThenPlay(had); return; }
-  liveSound(false, id); $('err').textContent = ''; $('ytgo').disabled = true; let n = {}; try { const r = await fetch('api/yt?id=' + id); if (r.ok) n = await r.json(); } catch { /* the player fills in the basics */ } $('ytgo').disabled = false;
+  liveSound(false, id); $('err').textContent = ''; $('ytgo').disabled = true; const n = await lookup(id); $('ytgo').disabled = false;
   const text = $('f-tracks').value.trim() || n.description || '', t = parseTracks(text), c = parseCredits(text); $('f-url').value = $('f-tracks').value = '';
-  addDisc({id: 'd' + Date.now(), kind: 'yt', yt: id, title: n.title || 'YouTube disc', auto: !n.title, artist: n.author || '', channel: n.author || '', date: n.date || '', len: n.length || 0, ...c, tracks: t.length > 1 ? t : [{s: 0, title: n.title || 'Full set', artist: ''}]});
+  addDisc({id: 'd' + Date.now(), kind: 'yt', yt: id, title: n.title || 'YouTube disc', auto: !n.title, artist: n.author || '', channel: n.author || '', date: n.date || '', len: n.length || 0, ...c, ...(t.length > 1 && {songs: 1}), tracks: t.length > 1 ? t : [{s: 0, title: n.title || 'Full set', artist: ''}]});
 };
 const FIELDS = ['f-url', 'f-tracks', 'f-edit'];
 window.claude?.hot?.snapshot?.(() => FIELDS.map(i => $(i).value)); window.claude?.hot?.ready?.(d => { if (Array.isArray(d)) FIELDS.forEach((i, k) => { $(i).value = d[k] || ''; }); });
@@ -743,7 +766,7 @@ window.claude?.hot?.snapshot?.(() => FIELDS.map(i => $(i).value)); window.claude
 /* ---------- keyboard and frame loop ---------- */
 addEventListener('keydown', e => {
   if (live.study || document.querySelector('dialog[open]') || e.ctrlKey || e.metaKey || e.altKey || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || (e.key === ' ' && /^(BUTTON|A|SUMMARY)$/.test(e.target.tagName))) return;
-  const f = {' ': () => act('toggle'), ArrowRight: () => act('next'), ArrowLeft: () => act('prev'), ArrowUp: () => knob('vol', 1, true), ArrowDown: () => knob('vol', -1, true), e: () => act('open'), i: () => act('insert'), r: () => act('rep'), s: () => act('stop'), m: () => act('mute'), z: () => act('rand')}[e.key.length === 1 ? e.key.toLowerCase() : e.key]; if (f) { e.preventDefault(); f(); }
+  const f = {' ': () => act('toggle'), ArrowRight: () => act('next'), ArrowLeft: () => act('prev'), ArrowUp: () => knob('vol', 1, true), ArrowDown: () => knob('vol', -1, true), e: () => act('open'), i: () => act('insert'), r: () => act('rep'), s: () => act('stop'), m: () => act('mute'), z: () => act('rand')}[e.key.length === 1 ? e.key.toLowerCase() : e.key]; if (f) { e.preventDefault(); if (!e.repeat && !/^Arrow(Up|Down)$/.test(e.key)) press(); f(); }
 });
 let vKey = '', sKey = '';
 function showDisplays(now) { // a display is redrawn, and sent to the graphics card, only when what it shows has changed

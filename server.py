@@ -10,10 +10,16 @@ PAGES = re.compile(r"/|/[\w-]+\.(?:html|js|mp3)")  # the deck's own files; new o
 def lookup(vid):
     req = urllib.request.Request(f"https://www.youtube.com/watch?v={vid}",
                                  headers={"User-Agent": "Mozilla/5.0", "Accept-Language": "en"})
-    page = urllib.request.urlopen(req, timeout=12).read().decode("utf-8", "replace")
-    start = re.search(r"ytInitialPlayerResponse\s*=\s*(?=\{)", page)
-    data = json.JSONDecoder().raw_decode(page, start.end())[0] if start else {}
-    v = data.get("videoDetails", {})
+    for attempt in range(3):  # YouTube sometimes answers with a page that has no details
+        page = urllib.request.urlopen(req, timeout=12).read().decode("utf-8", "replace")
+        start = re.search(r"ytInitialPlayerResponse\s*=\s*(?=\{)", page)
+        data = json.JSONDecoder().raw_decode(page, start.end())[0] if start else {}
+        v = data.get("videoDetails", {})
+        if v.get("title"):
+            break
+        time.sleep(0.6)
+    else:
+        raise ValueError("YouTube sent no details for this video")
     date = re.search(r'"publishDate":"([^"]+)"', page)
     return {"title": v.get("title", ""), "author": v.get("author", ""), "length": int(v.get("lengthSeconds", 0)),
             "description": v.get("shortDescription", ""), "date": date.group(1)[:10] if date else ""}
