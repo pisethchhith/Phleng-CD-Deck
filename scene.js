@@ -34,6 +34,12 @@ function grain(base, darkC, lightC) {
   }
   g.globalAlpha = 1; return g;
 }
+function cherry() { // cherry veneer, its grain standing upright: long soft streaks, a few cathedral arches and small dark flecks
+  const g = canvas(512, 1536), R = Math.random; g.fillStyle = '#b56a30'; g.fillRect(0, 0, 512, 1536);
+  for (let i = 0; i < 520; i++) { const x = R() * 512, w = R() * 10 - 5; g.strokeStyle = R() < .5 ? `rgba(120,58,20,${.03 + R() * .09})` : `rgba(232,160,92,${.03 + R() * .09})`; g.lineWidth = .6 + R() * 3; g.beginPath(); g.moveTo(x, 0); g.bezierCurveTo(x + w, 500, x - w, 1000, x + w * .6, 1536); g.stroke(); }
+  for (const [x, y] of [[170, 300], [350, 900], [210, 1350]]) for (let i = 1; i < 15; i++) { g.strokeStyle = 'rgba(122,60,22,.1)'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x - i * 9, y + 330); g.quadraticCurveTo(x - i * 5, y - i * 26, x, y - i * 30); g.quadraticCurveTo(x + i * 5, y - i * 26, x + i * 9, y + 330); g.stroke(); }
+  for (let i = 0; i < 46; i++) { g.fillStyle = `rgba(58,24,10,${.25 + R() * .4})`; g.beginPath(); g.ellipse(R() * 512, R() * 1536, .8 + R(), 3 + R() * 9, 0, 0, 7); g.fill(); } return g;
+}
 function room() { // a listening room at night, painted tiny so it reads as out of focus
   const g = canvas(256, 128), R = (c, x, y, w, h) => { g.fillStyle = c; g.fillRect(x, y, w, h); }, C = (c, x, y, r) => { g.fillStyle = c; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); };
   const b = g.createLinearGradient(0, 0, 256, 0); b.addColorStop(0, '#54301a'); b.addColorStop(.35, '#7a4a27'); b.addColorStop(.7, '#8d6243'); b.addColorStop(1, '#5e3f2b'); g.fillStyle = b; g.fillRect(0, 0, 256, 128);
@@ -267,6 +273,41 @@ export function createScene(stage, on) {
   const traySock = new THREE.Object3D(); traySock.position.set(TX, TY + .2, 1.02); traySock.rotation.x = -Math.PI / 2; tray.add(traySock);
 
   /* ---------- CD storage box: two wooden tiers with clear sides ---------- */
+  /* ---------- a pair of loudspeakers, after a Spendor Classic 200: 1117 x 368 x 510 mm, closed box, 180 mm mid-range on top, 22 mm dome, two 300 mm bass units. Drawn small enough for the table ---------- */
+  const SH = 3.75, SW = SH * 368 / 1117, SD = SH * 510 / 1117, spk = [];
+  {
+    const veneer = tex(cherry()), wood = M({map: veneer, roughness: .42, clearcoat: .5}), bt = tex(cherry()); bt.wrapS = bt.wrapT = THREE.RepeatWrapping; bt.repeat.set(1 / SW, 1 / SH); bt.offset.set(.5, .5); const front = M({map: bt, roughness: .45, clearcoat: .5});
+    const rubber = M({color: '#0d0e0f', roughness: .62}), rim = M({color: '#17181a', roughness: .5, metalness: .25}), poly = M({color: '#1b1d20', roughness: .34, side: THREE.DoubleSide}), cup = M({color: '#101114', roughness: .5}), bolt = M({color: '#2c2e31', metalness: .9, roughness: .35}), base = M({color: '#0c0c0d', roughness: .55});
+    const lathe = (p, n = 72) => new THREE.LatheGeometry(p.map(q => new THREE.Vector2(...q)), n).rotateX(Math.PI / 2), PL = .2, B = SH - PL, C = B / 2 + PL, up = f => B / 2 - f * B;
+    const weave = (() => { const g = canvas(256, 256); g.fillStyle = '#17130f'; g.fillRect(0, 0, 256, 256); for (let y = 0; y < 256; y += 4) for (let x = 0; x < 256; x += 4) { g.fillStyle = (x + y) / 4 % 2 ? 'rgba(92,74,54,.5)' : 'rgba(0,0,0,.45)'; g.fillRect(x, y, 3, 3); } const t = tex(g); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(3, 9); return t; })();
+    const plate = (() => { const g = canvas(512, 320), l = g.createLinearGradient(0, 0, 512, 320); l.addColorStop(0, '#a9a49b'); l.addColorStop(.5, '#cfcac1'); l.addColorStop(1, '#98938b'); g.fillStyle = l; g.fillRect(0, 0, 512, 320); g.fillStyle = '#17150f'; g.textAlign = 'center'; g.font = `62px ${MARK}`; g.fillText('PHLENG', 256, 105); g.font = '700 78px Georgia,serif'; g.fillText('SP200', 256, 200); g.font = 'italic 44px Georgia,serif'; g.fillText('Classic', 256, 268); return tex(g); })();
+    for (const side of [-1, 1]) {
+      const u = new THREE.Group(), cab = new THREE.Group(), name = side < 0 ? 'spkL' : 'spkR', who = side < 0 ? 'Left' : 'Right'; u.position.set(side < 0 ? -3.42 : 5.42, 0, .55); u.rotation.y = -side * .16; scene.add(u); cab.position.y = C; u.add(cab); const press = (o, part) => act(o, name, `${who} speaker: ${part}. Click for the grille`);
+      const z = SD / 2, e = .05; for (const x of [-1, 1]) press(mesh(new THREE.BoxGeometry(e, B, SD), wood, x * (SW - e) / 2, 0, 0, cab), 'cherry cabinet'); for (const y of [-1, 1]) press(mesh(new THREE.BoxGeometry(SW - e * 2, e, SD), wood, 0, y * (B - e) / 2, 0, cab), 'cherry cabinet'); mesh(new THREE.BoxGeometry(SW - e, B - e, .04), base, 0, 0, -z + .03, cab);
+      mesh(rb(SW - .06, PL - .05, SD - .06, .015), base, 0, .05 + (PL - .05) / 2, 0, u); for (const x of [-.42, .42]) for (const w of [-.6, .6]) mesh(new THREE.CylinderGeometry(.06, .06, .05, 20), base, x, .025, w, u);
+      const bz = z - .07, units = [['Mid-range, 550 Hz to 3.8 kHz', .112, .31, 'mid'], ['Tweeter, above 3.8 kHz', .262, .165, 'top'], ['Woofer, below 550 Hz', .475, .53, 'low'], ['Woofer, below 550 Hz', .787, .53, 'low']], face2 = new THREE.Shape([[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, y]) => new THREE.Vector2(x * (SW / 2 - e), y * (B / 2 - e)))), moving = [];
+      for (const [, f, R] of units) { const h = new THREE.Path(); h.absarc(0, up(f), R * .9, 0, Math.PI * 2, true); face2.holes.push(h); } press(mesh(new THREE.ShapeGeometry(face2, 48), front, 0, 0, bz, cab), 'cherry cabinet');
+      for (const [what, f, R, band] of units) {
+        const d = new THREE.Group(); d.position.set(0, up(f), bz); cab.add(d); const ring = band === 'top' ? [[R, 0], [R, .02], [R * .97, .028], [R * .42, .028], [R * .36, .012]] : [[R, 0], [R, .022], [R * .975, .034], [R * .86, .034], [R * .84, .012], [R * .84, -.03]]; press(mesh(lathe(ring), rim, 0, 0, 0, d), what); const n = band === 'low' ? 8 : band === 'mid' ? 6 : 4; for (let i = 0; i < n; i++) { const a = (i + .5) / n * Math.PI * 2; mesh(new THREE.CylinderGeometry(.016, .016, .014, 12).rotateX(Math.PI / 2), bolt, Math.cos(a) * R * (band === 'top' ? .78 : .92), Math.sin(a) * R * (band === 'top' ? .78 : .92), .036, d); }
+        const c = new THREE.Group(); d.add(c); moving.push({c, band}); if (band === 'top') { mesh(lathe([[R * .36, .012], [R * .3, .03], [R * .24, .014]], 48), rubber, 0, 0, 0, d); press(mesh(new THREE.SphereGeometry(R * .27, 28, 14, 0, Math.PI * 2, 0, 1.25).rotateX(Math.PI / 2).translate(0, 0, -.035), cup, 0, 0, .02, c), what); continue; }
+        const roll = []; for (let i = 0; i <= 10; i++) { const a = i / 10 * Math.PI; roll.push([R * (.84 - .06 + .06 * Math.cos(a)), .004 + Math.sin(a) * R * .06]); } const rg = lathe(roll), P = rg.attributes.position, give = new Float32Array(P.count * 3); for (let i = 0; i < P.count; i++) give[i * 3 + 2] = Math.min(1, Math.max(0, (R * .84 - Math.hypot(P.getX(i), P.getY(i))) / (R * .12)));
+        rg.morphAttributes.position = [new THREE.BufferAttribute(give, 3)]; rg.morphTargetsRelative = true; const edge = press(mesh(rg, rubber, 0, 0, 0, d), what); moving.at(-1).edge = edge; // the rubber edge is held by the frame outside and goes along with the cone inside
+        press(mesh(lathe([[R * .735, .004], [R * .7, -.012], [R * .52, -R * .13], [R * .33, -R * .235], [R * .12, -R * .27], [.001, -R * .27]]), poly, 0, 0, 0, c), what);
+        if (band === 'low') press(mesh(lathe([[R * .34, -R * .225], [R * .325, -R * .2], [R * .2, -R * .235], [.001, -R * .25]]), cup, 0, 0, 0, c), what); else mesh(lathe([[R * .17, -R * .28], [R * .165, -R * .08], [R * .12, R * .02], [R * .05, R * .07], [.001, R * .08]], 40), cup, 0, 0, 0, d); // the bullet in the middle stands still
+      }
+      quiet(mesh(new THREE.BoxGeometry(.27, .17, .012), [bolt, bolt, bolt, bolt, M({map: plate, metalness: .55, roughness: .38}), bolt], -SW / 2 + .23, up(.225), bz + .007, cab));
+      const g = new THREE.Group(); cab.add(g); press(mesh(rb(SW - e * 2 - .02, B - e * 2 - .02, .05, .02), M({map: weave, roughness: 1}), 0, 0, 0, g), 'grille cloth');
+      const w = new THREE.CatmullRomCurve3([[side < 0 ? -1.6 : 1.6, .5, -1.75], [side < 0 ? -2.1 : 2.2, .06, -1.95], [side < 0 ? -2.7 : 4.4, .04, -1.7], [side < 0 ? -3.3 : 5.2, .3, -.62]].map(p => new THREE.Vector3(...p))); mesh(new THREE.TubeGeometry(w, 40, .032, 8), rubber, 0, 0, 0, scene);
+      spk.push({moving, g, key: name, side, z});
+    }
+  }
+  const TRAVEL = {low: .15, mid: .04, top: .012};
+  function cones(l) { // l: for each side how far the bass, middle and treble units stand out, -1 to 1
+    spk.forEach((k, i) => k.moving.forEach(({c, band, edge}) => { const z = l[i][band] * TRAVEL[band]; if (Math.abs(z - c.position.z) > .0004) { c.position.z = z; if (edge) edge.morphTargetInfluences[0] = z; wakeUp(1); } }));
+  }
+  function grilles() { for (const {g, key, side, z} of spk) { // on the front, or lifted off, carried round and leaned against the outer side
+    const t = S[key] * 4, part = i => ease(Math.min(1, Math.max(0, t - i))), a = part(0), b = part(1), c = part(2), d = part(3); g.position.set(side * ((SW / 2 + .5) * b - .33 * d), -.14 * d, z - .035 + .95 * a - (z + 1.05) * c); g.rotation.set(-.05 * d, side * Math.PI / 2 * b, 0, 'YXZ'); } }
+
   const rack = new THREE.Group(); scene.add(rack);
   for (const y of [.05, 1.49, 2.93]) mesh(rb(1.68, .1, 1.6, .03), oak, RX, y, .72, rack);
   const panes = []; for (const y of [.77, 2.21]) { for (const s of [-1, 1]) panes.push(quiet(mesh(new THREE.BoxGeometry(.025, 1.34, 1.5), acrylic, RX + s * .8, y, .72, rack))); panes.push(quiet(mesh(new THREE.BoxGeometry(1.6, 1.34, .025), acrylic, RX, y, -.03, rack))); }
@@ -315,7 +356,7 @@ export function createScene(stage, on) {
   }
 
   /* ---------- pose: everything the app animates ---------- */
-  const S = {side: 0, aside: null, near: 0, grip: 0, tray: 0, lid: 0, flip: 0, fly: 0, pull: 0, spin: 0, power: 1, slot: 0, out: false, eq: BANDS.map(() => 0), led: {}};
+  const S = {spkL: 1, spkR: 1, side: 0, aside: null, near: 0, grip: 0, tray: 0, lid: 0, flip: 0, fly: 0, pull: 0, spin: 0, power: 1, slot: 0, out: false, eq: BANDS.map(() => 0), led: {}};
   const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), qs = new THREE.Quaternion(), Z = new THREE.Vector3(0, 0, 1), UP = new THREE.Vector3(0, 1, 0), REST = new THREE.Vector3(RX - .02, RTOP + .625, .62);
   const PAIR = {empty: [-.3, .4, -.75], other: [.1, 1, -.75]}; // two cases on top of the box: where each stands, and how far it is turned
   /* the disc goes over in one sweep, leaving the case a little forward first so that it clears the open lid */
@@ -345,6 +386,7 @@ export function createScene(stage, on) {
     goal.yaw = (back ? Math.PI : 0) + LEAN.yaw; goal.yaw = near2(goal.yaw, now.yaw); goal.tip = LEAN.tip; goal.x = wide ? .42 : 0; goal.y = 0; goal.z = wide ? .74 : 1; if (fresh) Object.assign(now, goal, {yaw: goal.yaw - 2.2, tip: .35, z: .55}); wakeUp(90);
   }
   function pose() {
+    grilles();
     if (!down) orbit.enabled = !S.near; if (!S.out) veil.visible = false;
     tray.position.z = 1.46 * S.tray; box.visible = disc.visible = S.out; discFace.material = S.plain ? plainM : S.label ? labelM : discM; // plain grey for the blank CD, printed when there is a picture, otherwise mirror-bright
     if (S.out) {
@@ -423,7 +465,7 @@ export function createScene(stage, on) {
   function size() {
     const w = stage.clientWidth, h = stage.clientHeight; if (!w || !h) return; wakeUp(); const full = sliding ? app.clientWidth : w; // while the panel slides the picture keeps one size and is only moved along
     if (full !== size.w || h !== size.h) { renderer.setSize(size.w = full, size.h = h, false); } dom.style.width = sliding ? full + 'px' : ''; dom.style.left = sliding ? (w - full) / 2 + 'px' : ''; cam.aspect = full / h;
-    const t = Math.tan(cam.fov * Math.PI / 360), dist = Math.max(5.9 / 2 / t, 7.4 / 2 / t / (w / h)) + 1.8, dir = cam.position.clone().sub(orbit.target); if (!size.done) dir.set(-.2, .27, 1); size.done = true;
+    const t = Math.tan(cam.fov * Math.PI / 360), dist = Math.max(5.9 / 2 / t, (w > h ? 10.7 : 7.4) / 2 / t / (w / h)) + 1.8, dir = cam.position.clone().sub(orbit.target); if (!size.done) dir.set(-.2, .27, 1); size.done = true;
     cam.position.copy(orbit.target).addScaledVector(dir.normalize(), dist); orbit.minDistance = dist * .35; orbit.maxDistance = dist * 1.1; const free = innerWidth > 860 || stage.parentElement.classList.contains('closed'); orbit.enableZoom = free; dom.style.touchAction = free ? 'none' : 'pan-y'; cam.updateProjectionMatrix(); // leave swipes to the page when it scrolls
   }
   const stageSize = new ResizeObserver(() => { size(); if (ready) renderer.render(scene, cam); }); stageSize.observe(stage); size(); // drawn at once, as resizing empties the picture
@@ -437,7 +479,7 @@ export function createScene(stage, on) {
     solid(new THREE.BoxGeometry(35.2, .55, .07), M({map: wrapT(tex(borderArt()), 32, 1), roughness: .32, clearcoat: .6}), 1, 3.575, Z + .02); solid(new RoundedBoxGeometry(35.2, .13, .2, 3, .03), rose, 1, 3.915, Z + .06);
     solid(new THREE.PlaneGeometry(35.2, 9), M({map: wrapT(tex(plasterArt()), 3, 1), roughness: .95}), 1, 8.4, Z).castShadow = false;
     // lotus in a green glazed jar
-    const jar = new THREE.Group(); jar.position.set(-3.75, 0, -.75); H.add(jar); const celadon = glossy({color: '#1f7a63', roughness: .16, clearcoat: 1}), stem = M({color: '#4f7a35', roughness: .7}), petal = glossy({color: '#f08bab', roughness: .55}), tip = glossy({color: '#d9436f', roughness: .55});
+    const jar = new THREE.Group(); jar.position.set(-5.35, 0, -.35); H.add(jar); const celadon = glossy({color: '#1f7a63', roughness: .16, clearcoat: 1}), stem = M({color: '#4f7a35', roughness: .7}), petal = glossy({color: '#f08bab', roughness: .55}), tip = glossy({color: '#d9436f', roughness: .55});
     solid(lathe([[.001, 0], [.34, 0], [.38, .05], [.58, .42], [.62, .72], [.5, 1.02], [.3, 1.2], [.27, 1.3], [.35, 1.4], [.31, 1.4], [.23, 1.3], [.2, 1.1]]), celadon, 0, 0, 0, jar); for (const [y, q] of [[.42, .592], [1.0, .518]]) solid(new THREE.TorusGeometry(q, .016, 8, 64).rotateX(Math.PI / 2), foot, 0, y, 0, jar);
     for (const [x, y, z, k, open] of [[-.5, 2.75, .1, 1, 0], [.12, 3.2, -.1, 1.15, 0], [.6, 2.5, .15, 1.25, 1], [-.12, 2.35, .4, .85, 0]]) {
       const c = new THREE.CatmullRomCurve3([new THREE.Vector3(0, 1, 0), new THREE.Vector3(x * .3, 1.7, z * .4), new THREE.Vector3(x, y, z)]); solid(new THREE.TubeGeometry(c, 24, .022, 8), stem, 0, 0, 0, jar); const b = new THREE.Group(); b.position.set(x, y, z); b.rotation.set(z * .5, 0, -x * .45); b.scale.setScalar(k); jar.add(b);
@@ -446,10 +488,10 @@ export function createScene(stage, on) {
     }
     for (const [x, y, z, q, t] of [[-.72, 1.95, .25, .36, .5], [.5, 1.85, .45, .3, -.45]]) { const c = new THREE.CatmullRomCurve3([new THREE.Vector3(0, 1.1, 0), new THREE.Vector3(x * .5, 1.7, z * .5), new THREE.Vector3(x, y, z)]); solid(new THREE.TubeGeometry(c, 20, .02, 8), stem, 0, 0, 0, jar); const l = solid(lathe([[.001, 0], [q * .5, .03], [q * .85, .1], [q, .06]], 40), glossy({color: '#3f7f45', roughness: .6}), x, y, z, jar); l.rotation.set(.45, 0, t); }
     // folded krama with a brass bowl, and two old cassettes
-    const kr = wrapT(tex(krama()), 2, 2), km = M({map: kr, roughness: .95}), pile = new THREE.Group(); pile.position.set(5.35, 0, .55); pile.rotation.y = -.22; H.add(pile); [[1.25, .95], [1.2, .92], [1.23, .9]].forEach(([a, b], i) => solid(new RoundedBoxGeometry(a, .11, b, 4, .05), km, i % 2 * .02, .056 + i * .105, 0, pile));
+    const kr = wrapT(tex(krama()), 2, 2), km = M({map: kr, roughness: .95}), pile = new THREE.Group(); pile.position.set(7, 0, .75); pile.rotation.y = -.22; H.add(pile); [[1.25, .95], [1.2, .92], [1.23, .9]].forEach(([a, b], i) => solid(new RoundedBoxGeometry(a, .11, b, 4, .05), km, i % 2 * .02, .056 + i * .105, 0, pile));
     solid(lathe([[.001, 0], [.16, 0], [.17, .03], [.13, .06], [.3, .2], [.37, .4], [.39, .42], [.35, .4], [.27, .2], [.001, .1]]), glossy({color: '#d9a441', metalness: 1, roughness: .2}), 0, .32, 0, pile);
     const tapeArt = c => { const g = canvas(512, 320); fill(g, '#171717', 0, 0, 512, 320); fill(g, c, 34, 26, 444, 196); fill(g, '#f4ead6', 34, 60, 444, 52); g.fillStyle = '#191512'; g.font = '400 34px Moul,"Kantumruy Pro"'; g.textAlign = 'center'; g.fillText('ចម្រៀង', 256, 98); fill(g, '#171717', 138, 128, 236, 70); for (const x of [178, 334]) { g.fillStyle = '#e8e2d6'; g.beginPath(); g.arc(x, 163, 27, 0, 7); g.fill(); g.fillStyle = '#171717'; g.beginPath(); g.arc(x, 163, 12, 0, 7); g.fill(); } return tex(g); };
-    [['#d8341a', 4.75, 1.75, .35, .05], ['#1d6552', 4.98, 1.62, -.28, .15]].forEach(([c, x, z, a, y]) => { const side = M({color: '#1b1b1c', roughness: .4}), o = solid(new THREE.BoxGeometry(1, .09, .63), [side, side, M({map: tapeArt(c), roughness: .45, clearcoat: .4}), side, side, side], x, y, z); o.rotation.y = a; });
+    [['#d8341a', 3.55, 2.05, .35, .05], ['#1d6552', 3.75, 1.95, -.28, .15]].forEach(([c, x, z, a, y]) => { const side = M({color: '#1b1b1c', roughness: .4}), o = solid(new THREE.BoxGeometry(1, .09, .63), [side, side, M({map: tapeArt(c), roughness: .45, clearcoat: .4}), side, side, side], x, y, z); o.rotation.y = a; });
     const sun = new THREE.SpotLight('#ffcf8a', 5.2, 0, .5, .25, 0); sun.position.set(-8, 8.5, 9); sun.target.position.set(1.6, 2, -2.6); sun.map = tex(shutterLight()); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); sun.shadow.bias = -.0006; sun.shadow.normalBias = .03; sun.shadow.camera.near = 4; sun.shadow.camera.far = 26; H.add(sun, sun.target);
     return H;
   }
@@ -461,7 +503,7 @@ export function createScene(stage, on) {
     cloth.visible = !!r.top; if (r.top) setMap(cloth.material, rep(tex(r.top()), ...r.rep)); board.material.color.set(r.edge); under.material.color.set(r.under); key.color.set(r.key[0]); key.intensity = r.key[1]; lampL.color.set(r.lamp[0]); lampL.intensity = r.lamp[1]; wash.intensity = r.wash;
   }
   return {
-    setRoom, S, K, vfd, spec, turn, zoom, show, paint() { A.paint(); E.paint(); C.paint(); tray.userData.paint(); },
+    setRoom, S, K, vfd, spec, turn, zoom, show, cones, paint() { A.paint(); E.paint(); C.paint(); tray.userData.paint(); },
     setArt(a) { setMap(frontM, tex(a.front)); setMap(backM, tex(a.back)); setMap(spineM, tex(a.spine)); setMap(inlayM, tex(a.inlay)); setMap(insideM, tex(a.inside)); S.label = !!a.label; setMap(labelM, a.label ? tex(a.label) : white); wakeUp(); },
     setRack(list) { still = ''; carried = null; wakeUp(); // [{id, tip, front, spine}] in slot order
       for (const s of slots) { rack.remove(s); hits.splice(hits.indexOf(s), 1); s.userData.papers.forEach(m => { m.map.dispose(); m.dispose(); }); }
@@ -472,7 +514,7 @@ export function createScene(stage, on) {
     },
     render(changed) {
       if (!ready) return; orbit.update(); pose(); // shadows are redrawn only while something moves
-      const now = [S.side, S.tray, S.lid, S.flip, S.fly, S.pull, S.out, S.slot, S.eq, S.blank, S.power, S.near, S.near && cam.position.toArray(), S.grip, S.grip && hand.at, slots.map(s => s.id), JSON.stringify(S.led), hover?.id].join(); if (now !== still) { still = now; settle = 24; wakeUp(); } if (settle > 0) { settle--; renderer.shadowMap.needsUpdate = true; }
+      const now = [S.spkL, S.spkR, S.side, S.tray, S.lid, S.flip, S.fly, S.pull, S.out, S.slot, S.eq, S.blank, S.power, S.near, S.near && cam.position.toArray(), S.grip, S.grip && hand.at, slots.map(s => s.id), JSON.stringify(S.led), hover?.id].join(); if (now !== still) { still = now; settle = 24; wakeUp(); } if (settle > 0) { settle--; renderer.shadowMap.needsUpdate = true; }
       if (awake <= 0 && !changed) return; awake--; renderer.render(scene, cam);
     }
   };

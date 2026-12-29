@@ -110,7 +110,13 @@ function amp() {
   n = mg; for (const x of [N.comp, N.bal, N.drive, N.lim, N.post, N.clip, N.out, ac.destination]) { n.connect(x); n = x; }
   const s2 = new ChannelSplitterNode(ac, {numberOfOutputs: 2}); N.clip.connect(s2); an = [0, 1].map(c => { const a = new AnalyserNode(ac, {fftSize: 2048}); s2.connect(a, c); return a; }); anS = new AnalyserNode(ac, {fftSize: 4096, smoothingTimeConstant: 0}); N.clip.connect(anS);
   el.addEventListener('ended', () => ended()); el.addEventListener('error', () => { if (el.getAttribute('src')) { st.mode = 'stop'; say('This browser can’t play that file.'); } });
+  /* The loudspeakers get what the amplifier sends out, volume and balance included, split at 550 Hz and 3.8 kHz like the real ones */
+  const sp3 = N.speakers = new ChannelSplitterNode(ac, {numberOfOutputs: 2}); N.out.connect(sp3); N.ways = [0, 1].map(c => Object.fromEntries([['low', [['lowpass', 550]]], ['mid', [['highpass', 550], ['lowpass', 3800]]], ['top', [['highpass', 3800]]]].map(([k, f]) => { let n = sp3, from = c; for (const [type, frequency] of f) { const b = B({type, frequency}); n.connect(b, from); n = b; from = 0; } const a = new AnalyserNode(ac, {fftSize: 1024}); n.connect(a, from); return [k, a]; })));
   tone();
+}
+const wave = new Float32Array(1024), cone = [{low: 0, mid: 0, top: 0}, {low: 0, mid: 0, top: 0}];
+function push(dt) { // how far each cone stands out now: it swells with the loudness of its own band and trembles with the wave itself. A cone's own travel is too small and too fast to see, so quiet music is shown larger
+  if (!N?.ways || calm) return; N.ways.forEach((w, c) => { for (const k in w) { let v = 0; if (st.mode === 'play' || Math.abs(cone[c][k]) > .002) { w[k].getFloatTimeDomainData(wave); let e = 0; for (let i = 0; i < 1024; i++) e += wave[i] * wave[i]; v = Math.tanh(Math.sqrt(e / 1024) * 16) * .7 + Math.tanh(wave[1023] * 10) * .3; } cone[c][k] += (v - cone[c][k]) * Math.min(1, dt * (v > cone[c][k] ? 45 : 16)); } }); deck.cones(cone);
 }
 let fxT;
 function tone() {
@@ -176,7 +182,7 @@ const fileSrc = {
    The speaker window has to open in the same click, and YouTube only starts once this window is in front again, which pressing Share does. */
 const live = {on: false, asked: false, wait: null, can: WEB && !!navigator.mediaDevices?.getDisplayMedia && !/Mobi/.test(navigator.userAgent)};
 function route() {
-  if (!ac) return; N.out.disconnect(); N.out.connect(live.on ? live.dst : ac.destination); if (live.node) { live.node.disconnect(); if (live.on && st.disc?.kind === 'yt') live.node.connect(N.pre); }
+  if (!ac) return; N.out.disconnect(); N.out.connect(N.speakers); N.out.connect(live.on ? live.dst : ac.destination); if (live.node) { live.node.disconnect(); if (live.on && st.disc?.kind === 'yt') live.node.connect(N.pre); }
 }
 function liveSound(again, id) { // must be called straight from a click
   if (!live.can || live.on || live.wait || (live.asked && !again) || navigator.userActivation?.isActive === false) return live.wait; live.asked = true; amp(); const begin = () => {
@@ -186,7 +192,7 @@ function liveSound(again, id) { // must be called straight from a click
   return (async () => {
     const s = await share, a = s?.getAudioTracks()[0], fail = t => { s?.getTracks().forEach(x => x.stop()); win?.close(); say(t, 7000); }; window.focus();
     if (!s) return fail('Playing without live sound. You can turn it on any time.'); if (!a) return fail('That share had no sound, so YouTube plays on its own.'); if (!win) return fail('Allow pop-ups for this page to use live sound. YouTube plays on its own for now.');
-    for (let i = 0; i < 50 && !win.ready; i++) await wait(100); if (!win.ready) return fail('The speaker window didn’t open, so YouTube plays on its own.');
+    for (let i = 0; i < 50 && !win.ready; i++) await wait(100); if (!win.ready) return fail('The sound window didn’t open, so YouTube plays on its own.');
     Object.assign(live, {on: true, s, win, node: ac.createMediaStreamSource(new MediaStream([a])), dst: new MediaStreamAudioDestinationNode(ac)}); a.addEventListener('ended', cutYT); route(); tone(); win.play(live.dst.stream); window.focus(); say('Live sound is on', 2500);
   })(); };
   const early = async () => { say('Waiting for YouTube…', 5000); for (let i = 0; i < 42 && !yt.ready; i++) await wait(100); if (navigator.userActivation?.isActive === false) return say('Playing without live sound. You can turn it on any time.', 6000); return begin(); }; // clicked before YouTube's player had loaded: a click counts for about five seconds
@@ -286,6 +292,7 @@ function press(a = '') { amp(); const k = OF[a] || (TOG.includes(a) ? 'snap' : /
 addEventListener('pointerdown', e => { amp(); const b = e.target.closest?.('#keys button, .key, #bar button'); if (b && !b.disabled) press(b.matches('.key') ? 'mono' : ''); }, true); for (const t of ['pointerup', 'pointercancel', 'keyup']) addEventListener(t, release, true);
 const trayTo = async v => { if (Math.abs(S.tray - v) < .01) return; st.open = v > 0; sound(v ? 'trayout' : 'trayin'); await wait(calm ? 0 : 150); await tween('tray', v, 770); }; // the latch lets go first; the recorded end stop is heard as it arrives
 const lidTo = async v => { if (S.lid === v) return; if (S.flip) await tween('flip', 0, 450); if (v) sound('case'); await tween('lid', v, 650); if (!v) sound('case'); };
+for (const k of ['spkL', 'spkR']) S[k] = store.get(k, 1);
 const setDown = () => S.near && (caption(false), setTimeout(() => sound('put'), calm ? 0 : 360), tween('near', 0, 480));
 async function run(fn, keep) { if (st.busy) { say('One moment, still moving', 1500); return false; } st.busy = true; bar(); try { if (!keep) await setDown(); await fn(); } finally { st.busy = false; bar(); reflect(); } return true; }
 /* The CD in the player and the case that is out can be two different CDs: st.disc plays on while st.view, another one, is looked at. The playing CD's empty case makes room on top of the box, and takes its old place again afterwards. */
@@ -338,6 +345,7 @@ const caption = on => { const D = shownCD(); $('stage').classList.toggle('holdin
 const handle = back => run(async () => { await lidTo(0); S.flip = 0; deck.show(back, false, true); sound('pull'); caption(true); say('', 0); await tween('near', 1, 520); }, true); // the case is picked up, front or back first
 
 async function act(a) {
+  if (a === 'spkL' || a === 'spkR') { const on = S[a] > .5; sound(on ? 'lift' : 'pull'); store.set(a, on ? 0 : 1); return tween(a, on ? 0 : 1, 1500).then(() => on && sound('seat')); } // the grille goes on or comes off
   if (a === 'slot:blank') return takeBlank();
   if (a.startsWith('slot:')) return choose(discs.find(d => d.id === a.slice(5)));
   if (a === 'look') return st.loc === 'none' ? say('Pull a CD from the box first') : S.near ? run(setDown, true) : handle(true);
@@ -708,7 +716,7 @@ function open(v) { vKey = sKey = ''; $('app').classList.toggle('closed', !v); ba
 function panel() {
   const D = shownCD(); $('monitor').hidden = !(D && src() === yt); if (!D) return; $('title').textContent = nameOf(D); $('sub').textContent = [codeOf(D), singers(D) || D.artist].filter(Boolean).join('  ·  ');
   $('list').replaceChildren(...D.tracks.map((t, i) => { const len = t.d || (D.tracks[i + 1]?.s ?? D.len) - t.s; return node('li', {}, node('button', {type: 'button', onclick: () => { if (!st.view) return playTrack(i); st.vi = i; facts(); say('Press Play this instead to change to this song', 5000); }}, node('i', {textContent: i + 1}), node('span', {}, t.title, ...(t.artist && t.artist !== D.artist ? [node('small', {textContent: t.artist})] : [])), node('i', {textContent: len > 0 ? mmss(len) : ''}))); }));
-  $('guess').hidden = !D.guess; $('ytlink').hidden = !D.yt; $('edit').hidden = D.kind === 'file' && D.files.length > 1; $('fxnote').textContent = st.disc.kind === 'yt' ? (live.on ? 'YouTube’s sound is running through these controls. Keep the small speaker window open.' : live.can ? 'Turn on live sound to use these controls with YouTube.' : 'YouTube only allows volume here. The rest works with your audio files.') : 'Everything here changes the sound of your files as they play. The files themselves stay as they are.'; $('del').textContent = 'Remove from the box'; $('f-edit').value = D.guess ? D.tracks.map(t => `${mmss(t.s)} ${t.title}${t.artist ? ` (${t.artist})` : ''}`).join('\n') : ''; facts();
+  $('guess').hidden = !D.guess; $('ytlink').hidden = !D.yt; $('edit').hidden = D.kind === 'file' && D.files.length > 1; $('fxnote').textContent = st.disc.kind === 'yt' ? (live.on ? 'YouTube’s sound is running through these controls. Keep the small sound window open.' : live.can ? 'Turn on live sound to use these controls with YouTube.' : 'YouTube only allows volume here. The rest works with your audio files.') : 'Everything here changes the sound of your files as they play. The files themselves stay as they are.'; $('del').textContent = 'Remove from the box'; $('f-edit').value = D.guess ? D.tracks.map(t => `${mmss(t.s)} ${t.title}${t.artist ? ` (${t.artist})` : ''}`).join('\n') : ''; facts();
 }
 function facts() {
   const D = shownCD(), v = st.view, at = v ? st.vi : st.i; if (!D) return; $('now').hidden = !v; if (v) $('now').textContent = `${st.mode === 'pause' ? 'Paused' : st.mode === 'play' ? 'Now playing' : 'In the player'}: ${[...new Set([st.disc.tracks[st.i]?.title, nameOf(st.disc)])].filter(Boolean).join('  ·  ')}`; const t = D.tracks[Math.max(0, at)] || {}, rows = [['Composer', t.composer || D.composer], ['Arranger', D.arranger], [D.kind === 'yt' ? 'Uploaded' : 'Date', fmtDate(D.kind === 'yt' ? D.date : t.date || D.date)], ['Genre', D.genre], ['Label', D.label], ['Channel', D.channel], ['Quality', D.kind === 'yt' ? 'YouTube stream' : t.q || D.q], ['Length', D.len ? `${D.tracks.length} ${D.tracks.length === 1 ? 'track' : 'tracks'}, ${mmss(D.len)}` : '']].filter(r => r[1]);
@@ -813,7 +821,7 @@ setInterval(() => {
   if (performance.now() > st.msgT && $('say').textContent) $('say').textContent = '';
 }, 200);
 function frame(now) {
-  requestAnimationFrame(frame); const dt = Math.min(.05, (now - last) / 1000); last = now; const want = !calm && st.loc === 'in' && (st.mode === 'play' || st.mode === 'read') ? 9 : 0; spin += (want - spin) * Math.min(1, dt * (want ? 1.6 : 6)); if (!st.view) S.spin += spin * dt;
+  requestAnimationFrame(frame); const dt = Math.min(.05, (now - last) / 1000); last = now; const want = !calm && st.loc === 'in' && (st.mode === 'play' || st.mode === 'read') ? 9 : 0; spin += (want - spin) * Math.min(1, dt * (want ? 1.6 : 6)); if (!st.view) S.spin += spin * dt; push(dt);
   let changed = false; if (now - tick >= TICK - 2) { tick = now - tick > 200 ? now : tick + TICK; motion(); changed = showDisplays(now); } deck.render(changed); // the light displays run at 30 frames a second
 }
 if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) setInterval(() => fetch('api/ping').catch(() => {}), 60000); // keeps the local helper awake while the deck is open
