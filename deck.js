@@ -146,7 +146,7 @@ const TOG = ['eqon', 'direct', 'mono', 'sub', 'loud', 'lim', 'mute'], NAMES = {p
 function show(k) { const v = fx[k], s = x => (x > 0 ? '+' : '') + x; return k === 'bal' ? (Math.abs(v) < .02 ? 'Centre' : `${v < 0 ? 'L' : 'R'} ${Math.round(Math.abs(v) * 100)}`) : k === 'width' ? `${Math.round((1 + v) * 100)}%` : k === 'comp' ? `${Math.round(v * 100)}%` : `${s(+(v * DB[k]).toFixed(2))} dB`; }
 const sign = (v, d = 2) => (v > 0 ? '+' : '') + +v.toFixed(d);
 const eqSay = (t, ms = 2200) => { say(t, ms); st.msg = ''; st.eqMsg = t; st.eqT = performance.now() + ms; }; // sound settings are announced on the equalizer, so the CD player keeps showing the song
-const ytNote = () => { if (src() === yt && (!live.on || live.raw)) { $('say').textContent = `${st.eqMsg}. ${live.raw ? 'YouTube plays directly here, so only your own files change.' : 'Turn on live sound to hear it on YouTube.'}`; st.msgT = performance.now() + 4000; } };
+const ytNote = () => { if (src() === yt && (!live.on || live.raw)) { $('say').textContent = `${st.eqMsg}. YouTube plays directly here, so only your own files change.`; st.msgT = performance.now() + 4000; } };
 /* Steps: how far one notch moves a control. The dB step drives the equalizer, tone, input and drive; the other one volume and the percentages. */
 const STEP = {db: clamp(+store.get('stepdb', .5) || .5, .1, 6), pc: clamp(+store.get('steppc', 2) || 2, 1, 20)}, DB = {bass: 10, treb: 10, pre: 12, drive: 12}, raw = {};
 const val = k => k === 'vol' ? st.vol : k.startsWith('eq') ? fx.eq[+k.slice(2)] : fx[k];
@@ -182,13 +182,13 @@ const fileSrc = {
   pos() { return !el || this.cur < 0 || !st.disc ? null : this.many ? {i: this.cur, t: el.currentTime, d: el.duration || 0} : chapter(el.currentTime, el.duration); }
 };
 /* YouTube's sound. One Share press per visit turns on everything: the browser hands this tab's sound (and picture) to the page, it runs
-   through the same chain as the files, and then played outside this tab, as anything it plays itself would be captured again and echo: by the desktop version's program, or by a small sound window for those who ask for it.
-   Without either, the website only listens (live.raw): YouTube plays straight to the speakers, and the chain, held flat and unheard, feeds the displays and the cones.
-   The sound window has to open in the same click, and YouTube only starts once this window is in front again, which pressing Share does. */
-/* The desktop version's own speaker: a worker hands the amplifier's sound to the local program, which plays it. It behaves like the small sound window it stands in for. Neither thread is the page's, so drawing can't make it stutter. */
+   through the same chain as the files, and then played outside this tab, as anything it plays itself would be captured again and echo: by the desktop version's program.
+   Without that program, the website only listens (live.raw): YouTube plays straight to the speakers, and the chain, held flat and unheard, feeds the displays and the cones.
+   There is no button for it: Play asks the browser, once per CD if the answer was no. */
+/* The desktop version's own speaker: a worker hands the amplifier's sound to the local program, which plays it. Neither thread is the page's, so drawing can't make it stutter. */
 let deskSpeaker = false; if (WEB && /^(localhost|127\.0\.0\.1)$/.test(location.hostname)) fetch('api/speaker').then(r => { deskSpeaker = r.status === 426; }).catch(() => {});
 function openDesk() {
-  const url = t => URL.createObjectURL(new Blob([t], {type: 'text/javascript'})), it = {desk: true, ready: false, closed: false, play() {}, close() { it.closed = true; wk.postMessage(0); it.node?.disconnect(); }}, wk = new Worker(url(`let ws; onmessage = ({data: d}) => { if (!d) { ws?.close(); return close(); }
+  const url = t => URL.createObjectURL(new Blob([t], {type: 'text/javascript'})), it = {ready: false, closed: false, close() { it.closed = true; wk.postMessage(0); it.node?.disconnect(); }}, wk = new Worker(url(`let ws; onmessage = ({data: d}) => { if (!d) { ws?.close(); return close(); }
     ws = new WebSocket(d.at); ws.onopen = () => postMessage(1); ws.onclose = ws.onerror = () => postMessage(0); d.port.onmessage = e => { if (ws.readyState === 1 && ws.bufferedAmount < 65536) ws.send(e.data); }; };`));
   ac.audioWorklet.addModule(url(`registerProcessor('to-speaker', class extends AudioWorkletProcessor { constructor() { super(); this.n = 0; this.size = Math.round(sampleRate / 50); this.b = new Int16Array(this.size * 2); this.port.onmessage = e => { this.to = e.data; }; }
     process([i]) { const l = i[0], r = i[1] || l; for (let k = 0; k < 128; k++) { this.b[this.n * 2] = l ? Math.max(-1, Math.min(1, l[k])) * 32767 : 0; this.b[this.n * 2 + 1] = r ? Math.max(-1, Math.min(1, r[k])) * 32767 : 0; if (++this.n === this.size) { this.to?.postMessage(this.b.buffer, [this.b.buffer]); this.b = new Int16Array(this.size * 2); this.n = 0; } } return true; } });`)).then(() => {
@@ -200,21 +200,21 @@ const listening = () => live.on && live.raw && st.disc?.kind === 'yt';
 function route() {
   if (!ac) return; N.out.disconnect(); N.out.connect(N.speakers); if (!listening()) N.out.connect(live.dst || ac.destination); if (live.node) { live.node.disconnect(); if (live.on && st.disc?.kind === 'yt') live.node.connect(N.pre); }
 }
-function liveSound(again, id) { // must be called straight from a click
-  if (!live.can || live.on || live.wait || (live.asked && !again) || navigator.userActivation?.isActive === false) return live.wait; live.asked = true; amp(); const begin = () => { const raw = !deskSpeaker && !store.get('ytwindow', false);
-  yt.wake(id || st.disc?.yt);
+function liveSound(id = st.disc?.yt) { // must be called straight from a click
+  if (!live.can || live.on || live.wait || live.asked === id || navigator.userActivation?.isActive === false) return live.wait; live.asked = id; amp(); const begin = () => { const raw = !deskSpeaker;
+  yt.wake(id);
   const share = navigator.mediaDevices.getDisplayMedia({video: {width: {ideal: 1920}, height: {ideal: 1200}, frameRate: 15, cursor: 'never'}, audio: {suppressLocalAudioPlayback: !raw, echoCancellation: false, noiseSuppression: false, autoGainControl: false}, preferCurrentTab: true, selfBrowserSurface: 'include', systemAudio: 'exclude'}).catch(() => null);
-  const win = raw ? null : deskSpeaker ? openDesk() : window.open('speaker.html', 'phleng-speaker', `popup,width=300,height=230,left=${screen.availWidth - 320},top=${screen.availHeight - 280}`); say('Press Share once. It lets the displays, the equalizer and the disc work with YouTube.', 90000);
+  const win = raw ? null : openDesk(); say('Press Share. It lets the displays and the speakers follow YouTube.', 90000);
   return (async () => {
     const s = await share, a = s?.getAudioTracks()[0], fail = t => { s?.getTracks().forEach(x => x.stop()); win?.close(); say(t, 7000); }; window.focus();
-    if (!s) return fail('Playing without live sound. You can turn it on any time.'); if (!a) return fail('That share had no sound, so YouTube plays on its own.'); if (!win && !raw) return fail('Allow pop-ups for this page to use live sound. YouTube plays on its own for now.');
-    for (let i = 0; i < 50 && win && !win.ready && !win.closed; i++) await wait(100); if (win && !win.ready) return fail(win.desk ? 'The deck’s own speaker didn’t start, so YouTube plays on its own.' : 'The sound window didn’t open, so YouTube plays on its own.');
-    Object.assign(live, {on: true, raw, s, win, node: ac.createMediaStreamSource(new MediaStream([a])), dst: raw ? null : win.node || new MediaStreamAudioDestinationNode(ac)}); a.addEventListener('ended', cutYT); route(); tone(); win?.play(live.dst.stream); window.focus(); say('Live sound is on', 2500);
+    if (!s) return fail('YouTube plays without the moving displays.'); if (!a) return fail('That share had no sound, so YouTube plays on its own.');
+    for (let i = 0; i < 50 && win && !win.ready && !win.closed; i++) await wait(100); if (win && !win.ready) return fail('The deck’s own speaker didn’t start, so YouTube plays on its own.');
+    Object.assign(live, {on: true, raw, s, win, node: ac.createMediaStreamSource(new MediaStream([a])), dst: win?.node || null}); a.addEventListener('ended', cutYT); route(); tone(); window.focus(); say('', 0);
   })(); };
-  const early = async () => { say('Waiting for YouTube…', 5000); for (let i = 0; i < 42 && !yt.ready; i++) await wait(100); if (navigator.userActivation?.isActive === false) return say('Playing without live sound. You can turn it on any time.', 6000); return begin(); }; // clicked before YouTube's player had loaded: a click counts for about five seconds
+  const early = async () => { say('Waiting for YouTube…', 5000); for (let i = 0; i < 42 && !yt.ready; i++) await wait(100); if (navigator.userActivation?.isActive === false) return; return begin(); }; // clicked before YouTube's player had loaded: a click counts for about five seconds
   return live.wait = (yt.ready ? begin() : early()).finally(() => { live.wait = null; bar(); panel(); });
 }
-function cutYT() { if (!live.on) return; live.on = false; live.node.disconnect(); live.node = live.dst = null; live.s.getTracks().forEach(t => t.stop()); live.win?.close(); route(); tone(); bar(); panel(); say('Live sound is off. YouTube plays on its own.', 4000); }
+function cutYT() { if (!live.on) return; live.on = false; live.node.disconnect(); live.node = live.dst = null; live.s.getTracks().forEach(t => t.stop()); live.win?.close(); route(); tone(); bar(); panel(); say('YouTube plays without the moving displays.', 4000); }
 addEventListener('pagehide', () => live.win?.close()); setInterval(() => { if (live.on && live.win?.closed) cutYT(); }, 1000);
 let follow = 0;
 
@@ -331,7 +331,7 @@ async function playTrack(i, off = 0) {
   if (st.disc.kind === 'yt') liveSound(); route(); const me = ++token; st.i = clamp(i, 0, st.disc.tracks.length - 1);
   if (st.loc !== 'in') await run(async () => { if (st.loc === 'case') await toTray(); await shut(); });
   if (st.disc?.kind === 'yt' && WEB && !yt.ok) { say('Waiting for YouTube…', 20000); if (!await yt.boot()) await yt.boot(true); if (me !== token || !st.disc) return; if (yt.ok) { yt.cue(st.disc.yt); panel(); say('', 0); } } // the player can still be loading, or need a second try
-  if (live.wait && st.disc?.kind === 'yt') { say('Press Share once. It lets the displays, the equalizer and the disc work with YouTube.', 90000); await live.wait; } if (me !== token || !st.disc) return; route(); tone();
+  if (live.wait && st.disc?.kind === 'yt') { say('Press Share. It lets the displays and the speakers follow YouTube.', 90000); await live.wait; } if (me !== token || !st.disc) return; route(); tone();
   const s = src(); if (!s) return say(WEB ? 'YouTube isn’t reachable. Check your internet connection.' : 'Claude blocks YouTube here. Play this CD in the Phleng CD deck app on your PC.', 9000);
   try { st.mode = 'play'; await s.go(st.i, off); if (performance.now() < st.msgT) say('', 0); } catch { if (me === token) { st.mode = 'stop'; say('Playback didn’t start. Press Play again.'); } }
 }
@@ -367,8 +367,7 @@ async function act(a) {
   if (a === 'case' && S.lid < .5) return handle(false);
   if (a === 'case' || a === 'lid') return run(async () => { const o = S.lid < .5; await lidTo(o ? 1 : 0); if (o && !st.view) say('Drag the disc to the player, or click it', 6000); });
   if (a === 'insert' || a === 'input') return openAdd(); if (a === 'info') return st.disc ? open($('app').classList.contains('closed')) : say('Pull a CD from the box first');
-  if (a === 'ytsound') return liveSound(true)?.then(() => { if (live.on && src() === yt && st.mode === 'play') yt.play(); });
-  if (a === 'play1' && st.view) { const d = st.view, i = Math.max(0, st.vi); if (d.kind === 'yt') liveSound(false, d.yt); return choose(d, true).then(ok => ok && playTrack(i)); }
+  if (a === 'play1' && st.view) { const d = st.view, i = Math.max(0, st.vi); if (d.kind === 'yt') liveSound(d.yt); return choose(d, true).then(ok => ok && playTrack(i)); }
   if (a === 'play1') return playTrack(st.i); if (a === 'back') { if (st.view) return run(leave); token++; return run(putBack); }
   if (a === 'power') return power(); if (!st.power) return say('The power is off. Press Power first.');
   if (TOG.includes(a)) return toggle(a); if (a === 'eqflat') return preset('Flat');
@@ -467,7 +466,6 @@ function drawSpec(fresh = true) {
     chip(g, on ? 'ON' : 'OFF', 30, 584, 96, 50, on); g.fillStyle = VC; font(g, 30); g.fillText('EQ', 142, 620); g.fillStyle = VL; g.fillText(fx.direct ? 'DIRECT' : '', 200, 620);
     g.fillStyle = VC; g.fillText('L', 372, 620); g.fillText('R   BALANCE', 706, 620); g.fillStyle = '#7fdcff24'; g.fillRect(402, 604, 288, 10); g.fillStyle = VW; g.fillRect(402 + (fx.bal + 1) / 2 * 262, 596, 26, 26);
     const gr = p && (s === fileSrc || live.on) ? N2() : 0; g.fillStyle = VL; g.fillText(`GR ${Math.abs(gr) < .05 ? '0.0' : gr.toFixed(1)}`, 930, 620); chip(g, name, 1090, 584, 280, 50, on && name !== 'Flat');
-    if (s === yt && !live.on && live.asked && !live.wait) { g.fillStyle = '#05090bd8'; g.fillRect(300, 236, 800, 92); g.fillStyle = VW; font(g, 40); g.textAlign = 'center'; g.fillText('Turn on live sound to use this', 700, 296); }
   }
   if (!$('app').classList.contains('closed')) { $('eqview').getContext('2d').drawImage(g.canvas, 0, 0); $('vfdview').getContext('2d').drawImage(deck.vfd.g.canvas, 0, 0); }
 }
@@ -730,18 +728,17 @@ function open(v) { vKey = sKey = ''; $('app').classList.toggle('closed', !v); ba
 function panel() {
   const D = shownCD(); $('monitor').hidden = !(D && src() === yt); if (!D) return; $('title').textContent = nameOf(D); $('sub').textContent = [codeOf(D), singers(D) || D.artist].filter(Boolean).join('  ·  ');
   $('list').replaceChildren(...D.tracks.map((t, i) => { const len = t.d || (D.tracks[i + 1]?.s ?? D.len) - t.s; return node('li', {}, node('button', {type: 'button', onclick: () => { if (!st.view) return playTrack(i); st.vi = i; facts(); say('Press Play this instead to change to this song', 5000); }}, node('i', {textContent: i + 1}), node('span', {}, t.title, ...(t.artist && t.artist !== D.artist ? [node('small', {textContent: t.artist})] : [])), node('i', {textContent: len > 0 ? mmss(len) : ''}))); }));
-  $('guess').hidden = !D.guess; $('ytlink').hidden = !D.yt; $('edit').hidden = D.kind === 'file' && D.files.length > 1; $('fxnote').textContent = st.disc.kind === 'yt' ? (live.on && live.raw ? 'YouTube plays straight to your speakers. Volume and muting work; the other controls change only your own files.' : live.on ? 'YouTube’s sound is running through these controls. ' + (live.win.desk ? 'It comes out of this PC directly.' : 'Keep the small sound window open.') : live.can ? 'Turn on live sound to use these controls with YouTube.' : 'YouTube only allows volume here. The rest works with your audio files.') : 'Everything here changes the sound of your files as they play. The files themselves stay as they are.'; $('del').textContent = 'Remove from the box'; $('f-edit').value = D.guess ? D.tracks.map(t => `${mmss(t.s)} ${t.title}${t.artist ? ` (${t.artist})` : ''}`).join('\n') : ''; $('ytfx').hidden = st.disc.kind !== 'yt' || !live.can || deskSpeaker; $('ytfx').textContent = store.get('ytwindow', false) ? 'Play YouTube directly again' : 'Use these controls on YouTube too'; $('ytfx').title = store.get('ytwindow', false) ? 'Closes the small sound window' : 'Opens a small window that the sound comes out of'; facts();
+  $('guess').hidden = !D.guess; $('ytlink').hidden = !D.yt; $('edit').hidden = D.kind === 'file' && D.files.length > 1; $('fxnote').textContent = st.disc.kind === 'yt' ? (live.on && live.raw ? 'YouTube plays straight to your speakers. Volume and muting work; the other controls change only your own files.' : live.on ? 'YouTube’s sound is running through these controls. ' + 'It comes out of this PC directly.' : 'YouTube plays straight to your speakers. Volume and muting work; the other controls change only your own files.') : 'Everything here changes the sound of your files as they play. The files themselves stay as they are.'; $('del').textContent = 'Remove from the box'; $('f-edit').value = D.guess ? D.tracks.map(t => `${mmss(t.s)} ${t.title}${t.artist ? ` (${t.artist})` : ''}`).join('\n') : ''; facts();
 }
-$('ytfx').onclick = () => { store.set('ytwindow', !store.get('ytwindow', false)); cutYT(); liveSound(true)?.then(() => { if (live.on && src() === yt && st.mode === 'play') yt.play(); }); panel(); };
 function facts() {
   const D = shownCD(), v = st.view, at = v ? st.vi : st.i; if (!D) return; $('now').hidden = !v; if (v) $('now').textContent = `${st.mode === 'pause' ? 'Paused' : st.mode === 'play' ? 'Now playing' : 'In the player'}: ${[...new Set([st.disc.tracks[st.i]?.title, nameOf(st.disc)])].filter(Boolean).join('  ·  ')}`; const t = D.tracks[Math.max(0, at)] || {}, rows = [['Composer', t.composer || D.composer], ['Arranger', D.arranger], [D.kind === 'yt' ? 'Uploaded' : 'Date', fmtDate(D.kind === 'yt' ? D.date : t.date || D.date)], ['Genre', D.genre], ['Label', D.label], ['Channel', D.channel], ['Quality', D.kind === 'yt' ? 'YouTube stream' : t.q || D.q], ['Length', D.len ? `${D.tracks.length} ${D.tracks.length === 1 ? 'track' : 'tracks'}, ${mmss(D.len)}` : '']].filter(r => r[1]);
   $('facts').replaceChildren(...rows.flatMap(([k, v]) => [node('dt', {textContent: k}), node('dd', {textContent: v})])); [...$('list').children].forEach((li, i) => li.firstChild.setAttribute('aria-current', i === at && st.loc === 'in')); if (D.yt) $('ytlink').href = `https://www.youtube.com/watch?v=${D.yt}&t=${Math.floor(t.s || 0)}s`;
 }
 function bar() { // the few buttons under the hi-fi follow what is in your hands
-  const B = S.near ? [['play1', 'Play this CD', 1], ['lid', S.lid > .5 ? 'Close the case' : 'Open the case'], ['look', 'Put it down']].slice(st.loc === 'in' && !st.view ? 1 : 0) : {none: [['insert', 'Insert CD', 1]], case: [['play1', 'Play this CD', 1], ['lid', S.lid > .5 ? 'Close the case' : 'Open the case'], ['back', 'Put it back']], tray: [['play1', 'Play this CD', 1], ['disc', 'Back in its case']], in: [['back', 'Eject CD', 1]]}[st.view ? 'case' : st.loc].concat(st.disc?.kind === 'yt' && live.can && live.asked && !live.on && !live.wait ? [['ytsound', 'Turn on live sound']] : []).concat(st.disc && st.loc !== 'none' && !S.near ? [['look', 'Read the back']] : []).concat(st.disc && !S.near ? [['info', $('app').classList.contains('closed') ? 'Show panel' : 'Hide panel']] : []);
+  const B = S.near ? [['play1', 'Play this CD', 1], ['lid', S.lid > .5 ? 'Close the case' : 'Open the case'], ['look', 'Put it down']].slice(st.loc === 'in' && !st.view ? 1 : 0) : {none: [['insert', 'Insert CD', 1]], case: [['play1', 'Play this CD', 1], ['lid', S.lid > .5 ? 'Close the case' : 'Open the case'], ['back', 'Put it back']], tray: [['play1', 'Play this CD', 1], ['disc', 'Back in its case']], in: [['back', 'Eject CD', 1]]}[st.view ? 'case' : st.loc].concat(st.disc && st.loc !== 'none' && !S.near ? [['look', 'Read the back']] : []).concat(st.disc && !S.near ? [['info', $('app').classList.contains('closed') ? 'Show panel' : 'Hide panel']] : []);
   if (st.view) B.find(b => b[0] === 'play1')[1] = 'Play this instead'; $('bar').replaceChildren(...B.map(([a, l, m]) => node('button', {type: 'button', id: 'b-' + a, textContent: l, className: m ? 'main' : '', disabled: st.busy && a !== 'info', onclick: () => { if (a !== 'info') amp(); act(a); }})));
 }
-function shelf() { $('shelfbox').hidden = !discs.length; $('shelf').replaceChildren(...discs.map(d => { const a = node('span', {className: 'art'}); if (d.art) a.append(d.art.thumb ??= (() => { const g = canvas(184, 164); g.drawImage(d.art.front.canvas, 0, 0, 184, 164); return g.canvas; })()); return node('button', {type: 'button', title: 'Alt and an arrow key moves this CD on the shelf', onkeydown: e => { const n = e.altKey && {ArrowLeft: -1, ArrowRight: 1}[e.key], i = discs.indexOf(d); if (!n || !discs[i + n]) return; e.preventDefault(); const l = discs.map(x => x.id); l.splice(i + n, 0, l.splice(i, 1)[0]); arrange(l); racks(); $('shelf').children[i + n]?.focus(); }, onclick: async () => { amp(); $('dlg').close(); if (d.kind === 'yt') liveSound(false, d.yt); if (await choose(d, true)) playTrack(0); }}, a, node('b', {textContent: d.title})); })); }
+function shelf() { $('shelfbox').hidden = !discs.length; $('shelf').replaceChildren(...discs.map(d => { const a = node('span', {className: 'art'}); if (d.art) a.append(d.art.thumb ??= (() => { const g = canvas(184, 164); g.drawImage(d.art.front.canvas, 0, 0, 184, 164); return g.canvas; })()); return node('button', {type: 'button', title: 'Alt and an arrow key moves this CD on the shelf', onkeydown: e => { const n = e.altKey && {ArrowLeft: -1, ArrowRight: 1}[e.key], i = discs.indexOf(d); if (!n || !discs[i + n]) return; e.preventDefault(); const l = discs.map(x => x.id); l.splice(i + n, 0, l.splice(i, 1)[0]); arrange(l); racks(); $('shelf').children[i + n]?.focus(); }, onclick: async () => { amp(); $('dlg').close(); if (d.kind === 'yt') liveSound(d.yt); if (await choose(d, true)) playTrack(0); }}, a, node('b', {textContent: d.title})); })); }
 $('seek').oninput = e => { const p = src()?.pos(); if (p && (st.mode === 'play' || st.mode === 'pause')) src().seek(p.i, e.target.value / 1000 * p.d); };
 bind('vol', $('vol')); $('hide').onclick = () => open(false);
 $('apply').onclick = async () => { const D = shownCD(), t = parseTracks($('f-edit').value), c = parseCredits($('f-edit').value); if (!t.length) { $('editerr').textContent = 'No times found. Each line needs one, such as 03:59 Song name.'; return; } $('editerr').textContent = ''; D.tracks = t; delete D.guess; D.songs = 1; Object.assign(D, c); if (st.view) st.vi = -1; else st.i = 0; await save(D); panel(); };
@@ -805,8 +802,8 @@ addEventListener('dragover', e => e.preventDefault()); addEventListener('drop', 
 });
 $('ytform').onsubmit = async e => {
   e.preventDefault(); const u = $('f-url').value.trim(), id = u.match(/(?:v=|youtu\.be\/|embed\/|shorts\/|live\/)([\w-]{11})/)?.[1] || u.match(/^[\w-]{11}$/)?.[0]; if (!id) { $('err').textContent = 'That isn’t a YouTube video link. Copy it from the video’s address bar or Share button.'; return; }
-  if (st.busy) { $('err').textContent = 'The machine is still moving. Try again in a moment.'; return; } amp(); const had = discs.find(d => d.yt === id); if (had) { liveSound(false, id); $('dlg').close(); await tuck(); if (await choose(had, true)) readThenPlay(had); return; }
-  liveSound(false, id); $('err').textContent = ''; $('ytgo').disabled = true; const n = await lookup(id); $('ytgo').disabled = false;
+  if (st.busy) { $('err').textContent = 'The machine is still moving. Try again in a moment.'; return; } amp(); const had = discs.find(d => d.yt === id); if (had) { liveSound(id); $('dlg').close(); await tuck(); if (await choose(had, true)) readThenPlay(had); return; }
+  liveSound(id); $('err').textContent = ''; $('ytgo').disabled = true; const n = await lookup(id); $('ytgo').disabled = false;
   const text = $('f-tracks').value.trim() || n.description || '', t = parseTracks(text), c = parseCredits(text); $('f-url').value = $('f-tracks').value = '';
   addDisc({id: 'd' + Date.now(), kind: 'yt', yt: id, title: n.title || 'YouTube disc', auto: !n.title, artist: n.author || '', channel: n.author || '', date: n.date || '', len: n.length || 0, ...c, ...(t.length > 1 && {songs: 1}), tracks: t.length > 1 ? t : [{s: 0, title: n.title || 'Full set', artist: ''}]});
 };
@@ -823,7 +820,7 @@ let vKey = '', sKey = '';
 function showDisplays(now) { // a display is redrawn, and sent to the graphics card, only when what it shows has changed
   const D = st.disc, s = src(), p = st.mode === 'play' || st.mode === 'pause' ? s?.pos() : null, msg = now < st.msgT && st.msg, eqm = now < st.eqT && st.eqMsg;
   const v = [st.power, st.mode, st.loc, st.i, st.rep, st.rand, st.rem, fx.direct, fx.mute, msg, D?.id, D?.title, D?.tracks.length, p && Math.floor(st.rem ? p.d - p.t : p.t), (st.mode === 'pause' || st.mode === 'play') && now % 1000 > 550, st.open, st.toc, bag?.length, live.on, s?.name, ...meter.map(b => b.at + '/' + b.cap)].join();
-  const q = [st.power, fx.eq, fx.pre, fx.bal, fx.preset, fx.eqon, fx.direct, eqm, live.on, live.asked, !!live.wait, s?.name, p && N && (s === fileSrc || live.on) ? N2().toFixed(1) : 0, ...cells.map(b => b.at + '/' + b.cap)].join();
+  const q = [st.power, fx.eq, fx.pre, fx.bal, fx.preset, fx.eqon, fx.direct, eqm, live.on, s?.name, p && N && (s === fileSrc || live.on) ? N2().toFixed(1) : 0, ...cells.map(b => b.at + '/' + b.cap)].join();
   const a = v !== vKey, b = q !== sKey; if (a) { vKey = v; drawVfd(); } if (a || b) { sKey = q; drawSpec(b); } return a || b;
 }
 let last = 0, tick = 0, spin = 0, seen = '';
