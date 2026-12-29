@@ -18,6 +18,7 @@ The same folder works as a website on [Vercel](https://vercel.com). Import this 
 
 - **First visit**: a welcome and a short tour in ten steps, only for somebody who was never here before; each step waits until you have done it in the room. The **?** button shows it again.
 - **Insert CD**: choose audio files, a folder, or a YouTube link. A playlist link becomes one CD, each video a song (up to 100; public or unlisted). The blank CD in the box does the same.
+- **Mixtape**: in Insert CD, paste YouTube songs one after another, put them in order and burn them onto one CD. **Add songs to this CD** in the panel does the same for a CD with one song or a playlist. The songs keep playing from YouTube; nothing is downloaded.
 - **Look through your albums while one plays**: click any other CD in the box. The music goes on while you read its songs, turn it and open it. **Play this instead** changes the CD; the eject button brings back the one in the player.
 - **By hand**: click a CD in the box, press **Open the case**, drag the disc onto the tray (or click it), then press the tray. Drag it back the same way after pressing the eject button.
 - **Look at a CD**: click its case to pick it up. Drag to turn it, scroll or pinch to zoom, right-drag (or two fingers) to move it, click it to open or close it, R to straighten it, Esc to put it down. In the open case, click the disc to play it. **Read the back** (or B) starts with the back.
