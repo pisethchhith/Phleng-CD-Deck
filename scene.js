@@ -291,10 +291,10 @@ export function createScene(stage, on) {
   box.traverse(o => o.isMesh && act(o, 'case', 'Pick it up and look around'));
 
   /* ---------- disc ---------- */
-  const disc = new THREE.Group(); scene.add(disc); disc.visible = false; const discM = mirrorDisc(), plainM = M({color: '#d2d2d2', roughness: .5, clearcoat: .3}); let discFace; const hubM = M({color: '#cfdadd', roughness: .1, transparent: true, opacity: .5, side: THREE.DoubleSide}); const labelM = M({map: white, roughness: .34, clearcoat: 1, clearcoatRoughness: .08, iridescence: .25, iridescenceIOR: 1.5});
+  const disc = new THREE.Group(); scene.add(disc); disc.visible = false; const discM = mirrorDisc(), plainM = M({color: '#d2d2d2', roughness: .5, clearcoat: .3}); let discFace, shinyM; const hubM = M({color: '#cfdadd', roughness: .1, transparent: true, opacity: .5, side: THREE.DoubleSide}); const labelM = M({map: white, roughness: .34, clearcoat: 1, clearcoatRoughness: .08, iridescence: .25, iridescenceIOR: 1.5});
   {
     const g = canvas(512, 512), c = g.createConicGradient(.5, 256, 256); ['#d5dadd', '#eef1f2', '#b7d6ef', '#bfe8c9', '#f0e6a8', '#f3bcae', '#d9c3e6', '#dfe4e6', '#c3cacd', '#d5dadd'].flatMap((q, i) => [[i / 18, q], [.5 + i / 18, q]]).sort((p, q) => p[0] - q[0]).forEach(([t, q]) => c.addColorStop(Math.min(1, t), q)); g.fillStyle = c; g.fillRect(0, 0, 512, 512);
-    const ring = new THREE.RingGeometry(.112, .592, 96); mesh(new THREE.RingGeometry(.075, .6, 96), hubM, 0, 0, .003, disc); discFace = mesh(ring, discM, 0, 0, .008, disc); mesh(ring, M({map: tex(g), metalness: 1, roughness: .16}), 0, 0, -.002, disc).rotation.y = Math.PI; mesh(new THREE.CylinderGeometry(.6, .6, .01, 96, 1, true).rotateX(Math.PI / 2), rim, 0, 0, .003, disc);
+    const ring = new THREE.RingGeometry(.112, .592, 96); mesh(new THREE.RingGeometry(.075, .6, 96), hubM, 0, 0, .003, disc); discFace = mesh(ring, discM, 0, 0, .008, disc); mesh(ring, shinyM = M({map: tex(g), metalness: 1, roughness: .16}), 0, 0, -.002, disc).rotation.y = Math.PI; mesh(new THREE.CylinderGeometry(.6, .6, .01, 96, 1, true).rotateX(Math.PI / 2), rim, 0, 0, .003, disc);
     quiet(mesh(new THREE.CircleGeometry(.6, 48), new THREE.MeshBasicMaterial({colorWrite: false, depthWrite: false}), 0, 0, .05, disc)); // the hole can be held too
     disc.traverse(o => o.isMesh && act(o, 'disc', 'Drag the disc, or click it'));
   }
@@ -327,11 +327,14 @@ export function createScene(stage, on) {
   /* The case in your hands, moving like the item inspection of the Resident Evil remakes: it spins about its own upright and tips up and down, never leaning sideways,
      and follows the hand a little behind it. `now` is where it is, `goal` where the hand wants it. */
   const now = {yaw: 0, tip: 0, x: 0, y: 0, z: 1}, goal = {...now}, LEAN = {yaw: -.3, tip: .1}, RIGHT = new THREE.Vector3(1, 0, 0), arm = () => { const t = Math.tan(cam.fov * Math.PI / 360); return Math.max(CH / 2 / t / .7, CW / 2 / t / cam.aspect / .9); }; let stamp = 0;
-  const veil = quiet(new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({color: '#050708', transparent: true, opacity: 0, depthWrite: false, toneMapped: false}))); veil.renderOrder = 5; for (const g of [box, disc]) g.traverse(o => { o.renderOrder = 6; }); veil.visible = false; scene.add(veil); // the room goes dark behind it, its glass too
+  const veil = quiet(new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({color: '#050708', transparent: true, opacity: 0, depthFunc: THREE.AlwaysDepth, toneMapped: false}))); veil.renderOrder = 5; veil.frustumCulled = veil.visible = false; scene.add(veil); // drawn over the whole room, however near, and then the case over that: so its solid parts have to wait their turn with the clear ones
+  const edge = rim.clone(); edge.depthWrite = false; let turnNo = 7; // the clear parts always go in the same order: sorted by distance they swapped places while turning, and the side strip flickered
+  for (const g of [box, disc]) g.traverse(o => { if (!o.isMesh) return; if (o.material === rim) o.material = edge; o.renderOrder = o.userData.turn = o.material.transparent ? turnNo += .001 : 6; }); for (const m of [backM, frontM, spineM, inlayM, insideM, strip, discM, plainM, labelM, shinyM]) m.transparent = true;
+  let lit = true; const roomLight = on => { if (on !== lit) { lit = on; for (const g of [box, disc]) g.traverse(o => { o.receiveShadow = on; }); } }; // in the hand no shadow of the room falls on it
   const near2 = (a, b) => a + Math.round((b - a) / (Math.PI * 2)) * Math.PI * 2; // the same direction, the short way round
   function turn(x, y) { goal.yaw += x; goal.tip = Math.min(1.35, Math.max(-1.35, goal.tip + y)); wakeUp(90); }
   function move(x, y) { const k = 2 * Math.tan(cam.fov * Math.PI / 360) * arm() / goal.z / dom.clientHeight; goal.x = Math.min(1.3, Math.max(-1.3, goal.x + x * k)); goal.y = Math.min(1.1, Math.max(-1.1, goal.y - y * k)); wakeUp(90); }
-  function zoom(k, x = 0, y = 0) { const z = Math.min(5, Math.max(.6, goal.z * k)), m = arm() * (1 / z - 1 / goal.z) * Math.tan(cam.fov * Math.PI / 360); goal.x += x * m * cam.aspect; goal.y += y * m; goal.z = z; wakeUp(90); } // the spot under the pointer stays where it is
+  function zoom(k, x = 0, y = 0) { const z = Math.min(5, Math.max(.74, goal.z * k)), m = arm() * (1 / z - 1 / goal.z) * Math.tan(cam.fov * Math.PI / 360); goal.x += x * m * cam.aspect; goal.y += y * m; goal.z = z; wakeUp(90); } // the spot under the pointer stays where it is. Out to arm's length, where an open case just fits, and in to a hand's width from the eye
   function show(back, wide, fresh) { // front or back, nearly straight; wide leaves room for the open lid. Fresh: it arrives turning
     goal.yaw = (back ? Math.PI : 0) + LEAN.yaw; goal.yaw = near2(goal.yaw, now.yaw); goal.tip = LEAN.tip; goal.x = wide ? .42 : 0; goal.y = 0; goal.z = wide ? .74 : 1; if (fresh) Object.assign(now, goal, {yaw: goal.yaw - 2.2, tip: .35, z: .55}); wakeUp(90);
   }
@@ -345,9 +348,9 @@ export function createScene(stage, on) {
       if (S.near) { // held up in front of you to read
         const t0 = performance.now(), f = 1 - Math.exp(-Math.min(.05, (t0 - stamp) / 1000) * 10); stamp = t0; let still2 = true; for (const k in now) { const e = goal[k] - now[k]; now[k] += e * f; if (Math.abs(e) > .0008) still2 = false; } if (!still2) wakeUp(4);
         const n = ease(S.near), t = Math.tan(cam.fov * Math.PI / 360), d = arm() / now.z; cam.updateMatrixWorld(); box.position.lerp(v2.set(now.x, now.y + arm() * t * .1, -d).applyMatrix4(cam.matrixWorld), n); box.quaternion.slerp(q2.copy(cam.quaternion).multiply(qs.setFromAxisAngle(RIGHT, now.tip)).multiply(q1.setFromAxisAngle(UP, now.yaw)), n);
-        const far = d + 2; veil.position.set(0, 0, -far).applyMatrix4(cam.matrixWorld); veil.quaternion.copy(cam.quaternion); veil.scale.set(far * t * cam.aspect * 2.1, far * t * 2.1, 1); veil.material.opacity = .9 * n;
+        const far = 60; veil.position.set(0, 0, -far).applyMatrix4(cam.matrixWorld); veil.quaternion.copy(cam.quaternion); veil.scale.set(far * t * cam.aspect * 2.1, far * t * 2.1, 1); veil.material.opacity = .94 * n;
       }
-      veil.visible = S.near > 0;
+      veil.visible = S.near > 0; roomLight(!S.near); const o = S.near && S.fly < .5 ? 1 : 0; if (disc.userData.up !== o) { disc.userData.up = o; disc.traverse(m => { m.renderOrder = o && m.userData.turn; }); } // a disc left in the player stays in the dark with it
       box.updateMatrixWorld(true); tray.updateWorldMatrix(true, true);
       boxSock.getWorldPosition(v1); boxSock.getWorldQuaternion(q1); traySock.getWorldPosition(v2); traySock.getWorldQuaternion(q2);
       const e = ease(S.fly), h = Math.sin(Math.PI * e); disc.position.lerpVectors(v1, v2, e); disc.position.x = v1.x + (v2.x - v1.x) * e ** 1.4; disc.position.y += h * .7; disc.position.z += h * 1.5; disc.quaternion.slerpQuaternions(q1, q2, e).multiply(qs.setFromAxisAngle(Z, S.spin));
