@@ -1,5 +1,5 @@
-"""Local server for the CD deck: serves the page and looks up a YouTube video's public details."""
-import http.server, json, os, re, sys, threading, time, urllib.request, webbrowser
+"""Local server for the CD deck: serves the page, looks up a YouTube video's public details, and plays the deck's sound."""
+import base64, collections, ctypes, hashlib, http.server, json, os, re, struct, sys, threading, time, urllib.request, webbrowser
 
 PORT = 8257
 URL = f"http://localhost:{PORT}/"
@@ -25,6 +25,53 @@ def lookup(vid):
             "description": v.get("shortDescription", ""), "date": date.group(1)[:10] if date else ""}
 
 
+class Speaker:
+    """Windows' own sound output. A browser tab that shares its sound is silent, so the deck sends what its amplifier puts out here."""
+    LATE = 14  # pieces of 20 ms waiting to be heard; more would only add delay
+
+    class Header(ctypes.Structure):
+        _fields_ = [("data", ctypes.c_void_p), ("length", ctypes.c_uint32), ("recorded", ctypes.c_uint32), ("user", ctypes.c_void_p),
+                    ("flags", ctypes.c_uint32), ("loops", ctypes.c_uint32), ("next", ctypes.c_void_p), ("reserved", ctypes.c_void_p)]
+
+    def __init__(self, rate):
+        self.rate, self.out, self.queue = rate, None, collections.deque()
+        self.mm = ctypes.WinDLL("winmm")
+        self.start()
+
+    def start(self):
+        form, out = struct.pack("<HHIIHHH", 1, 2, self.rate, self.rate * 4, 4, 16, 0), ctypes.c_void_p()  # 16-bit stereo
+        if self.mm.waveOutOpen(ctypes.byref(out), ctypes.c_uint(0xFFFFFFFF), form, None, None, 0):
+            raise OSError("Windows has no sound output")
+        self.out = out
+        self.write(bytes(self.rate // 50 * 4 * 5))  # 100 ms of silence first, so that a late piece leaves no gap
+
+    def write(self, pcm):
+        head = self.Header()
+        head.buffer = ctypes.create_string_buffer(pcm, len(pcm))
+        head.data, head.length = ctypes.addressof(head.buffer), len(pcm)
+        size = ctypes.sizeof(head)
+        bad = self.mm.waveOutPrepareHeader(self.out, ctypes.byref(head), size) or self.mm.waveOutWrite(self.out, ctypes.byref(head), size)
+        self.queue.append(head)
+        return not bad
+
+    def play(self, pcm):
+        while self.queue and self.queue[0].flags & 1:  # heard
+            self.mm.waveOutUnprepareHeader(self.out, ctypes.byref(self.queue[0]), ctypes.sizeof(self.Header))
+            self.queue.popleft()
+        if not self.queue:  # it ran dry: build up a little reserve again
+            self.write(bytes(self.rate // 50 * 4 * 3))
+        if len(self.queue) < self.LATE and not self.write(pcm):  # headphones pulled out, for instance
+            self.close()
+            self.start()
+
+    def close(self):
+        self.mm.waveOutReset(self.out)
+        for head in self.queue:
+            self.mm.waveOutUnprepareHeader(self.out, ctypes.byref(head), ctypes.sizeof(head))
+        self.queue.clear()
+        self.mm.waveOutClose(self.out)
+
+
 class Server(http.server.ThreadingHTTPServer):
     allow_reuse_address = False  # on Windows, reuse would hide a second copy
 
@@ -47,6 +94,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
             self.wfile.write(body)
+        elif path == "/api/speaker":
+            self.speaker()
         elif path == "/api/ping":
             self.send_response(204)
             self.end_headers()
@@ -54,6 +103,48 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             super().do_GET()
         else:
             self.send_error(404)
+
+    def speaker(self):
+        """The deck's sound comes in over a WebSocket and goes to Windows. Only the deck's own page may use it."""
+        key, rate = self.headers.get("Sec-WebSocket-Key"), re.search(r"[?&]rate=(\d{4,6})$", self.path)
+        if not key or not rate or sys.platform != "win32":
+            self.send_response(426 if sys.platform == "win32" else 501)  # how the page finds out that this is possible here
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
+        port = self.server.server_address[1]
+        if self.headers.get("Origin") not in (f"http://localhost:{port}", f"http://127.0.0.1:{port}"):
+            self.send_error(403)
+            return
+        try:
+            out = Speaker(int(rate.group(1)))
+        except OSError:
+            self.send_error(503)
+            return
+        accept = base64.b64encode(hashlib.sha1((key + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11").encode()).digest()).decode()
+        self.wfile.write(f"HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: {accept}\r\n\r\n".encode())
+        self.close_connection = True
+        try:
+            while True:
+                head = self.rfile.read(2)
+                if len(head) < 2 or head[0] & 15 == 8 or not head[1] & 128:  # gone, closing, or not a browser
+                    return
+                size = head[1] & 127
+                if size > 125:
+                    size = int.from_bytes(self.rfile.read(2 if size == 126 else 8), "big")
+                if size > 65536:
+                    return
+                mask, data = self.rfile.read(4), self.rfile.read(size)
+                if len(data) < size:
+                    return
+                Handler.seen = time.time()
+                if head[0] & 15 == 2 and size and size % 4 == 0:
+                    whole = int.from_bytes(data, "little") ^ int.from_bytes(mask * (size // 4), "little")
+                    out.play(whole.to_bytes(size, "little"))
+        except OSError:
+            pass
+        finally:
+            out.close()
 
     def end_headers(self):
         self.send_header("Cache-Control", "no-cache")
