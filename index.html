@@ -13,7 +13,7 @@
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
 body{margin:0;background:var(--face);color:var(--ink);font:16px/1.5 var(--ui);overflow-x:clip}
-#app{display:grid;grid-template-columns:minmax(0,1fr) 420px;height:100%}
+#app{display:grid;grid-template-columns:minmax(0,1fr) 420px;height:100%;transition:grid-template-columns .5s cubic-bezier(.65,0,.35,1)}
 #app.closed{grid-template-columns:minmax(0,1fr) 0}
 #stage{position:relative;overflow:hidden;background:#111}
 #stage canvas{position:absolute;inset:0;width:100%;height:100%;outline-offset:-4px}
@@ -42,7 +42,7 @@ button.main{background:var(--mid);color:#04161d;box-shadow:inset 0 1px 0 #d5f6ff
 #rooms button{justify-content:flex-start}#rooms button::before{content:"";width:8px;height:8px;border-radius:50%;background:#2b5564}#rooms [aria-pressed=true]::before{background:var(--lit)}
 [aria-pressed=true]:not(.key){background:#0a1519;color:var(--lit);box-shadow:inset 0 0 0 1px #2b5564}
 
-aside{overflow-y:auto;border-left:1px solid #000;box-shadow:inset 1px 0 0 #43494c}
+aside{width:420px;overflow-y:auto;transition:visibility 0s;border-left:1px solid #000;box-shadow:inset 1px 0 0 #43494c}
 .pad{padding:16px 20px 28px}
 .plate{display:flex;align-items:center;gap:12px;font:700 15px var(--label);color:var(--dim);margin:28px 0 10px}
 .plate:first-child{margin-top:0}.plate b{color:var(--ink);font:400 17px Michroma,var(--label)}.plate i{font-style:normal;color:var(--gold);margin-left:auto}
@@ -55,7 +55,7 @@ dl{display:grid;grid-template-columns:84px 1fr;gap:2px 12px;margin:10px 16px 0;p
 dt{color:var(--low)}dd{margin:0;overflow-wrap:anywhere}
 #monitor{aspect-ratio:16/9;min-height:202px;width:calc(100% - 40px);margin:20px 20px 4px;background:#000}
 #monitor iframe,#monitor>div{display:block;width:100%;height:100%;border:0}
-.closed aside{overflow:visible;border:0}.closed aside>*:not(#monitor){display:none}
+.closed aside{visibility:hidden;transition-delay:.5s}.closed.needyt #monitor,.studying #monitor{visibility:visible} /* the panel slides out whole, then can't be reached */
 /* with the panel hidden the video goes too; it only comes back when YouTube needs a click on it */
 .closed #monitor{position:fixed;right:12px;top:12px;width:360px;max-width:calc(100vw - 24px);margin:0;z-index:4}
 #keys{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin:16px 0 12px}#keys button{padding:0}#keys svg{width:18px;height:18px;fill:currentColor}
@@ -104,7 +104,8 @@ dialog h2{font:20px/1.4 var(--vfd);margin:0 0 16px;padding:8px 14px}
 #reading{margin:14px 0 0}#readmsg{margin:0 0 6px;font:17px/1.4 var(--vfd);color:var(--lit)}#readbar{width:100%;height:14px;accent-color:var(--mid)}
 [hidden]{display:none!important}
 #monitor[hidden],.closed #monitor[hidden],.closed:not(.needyt):not(.studying) #monitor{display:block!important;position:fixed;left:0;right:auto;top:0;width:220px;min-height:0;margin:0;opacity:0;pointer-events:none;z-index:-1}
-@media(max-width:860px){html,body{height:auto}#app,#app.closed{display:block;height:auto}#stage{height:78vh;height:78svh;min-height:440px}.closed #stage{height:100vh;height:100svh}aside{overflow:visible;border:0}.closed #monitor{top:68px}}
+@media(prefers-reduced-motion:reduce){#app,aside{transition:none}}
+@media(max-width:860px){aside{width:auto}.closed aside{visibility:visible;overflow:visible;border:0}.closed aside>*:not(#monitor){display:none}html,body{height:auto}#app,#app.closed{display:block;height:auto}#stage{height:78vh;height:78svh;min-height:440px}.closed #stage{height:100vh;height:100svh}aside{overflow:visible;border:0}.closed #monitor{top:68px}}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.186.1/examples/jsm/"}}</script>
 <link rel="modulepreload" href="deck.js"><link rel="modulepreload" href="scene.js"><link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.module.min.js"><link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.core.min.js">
@@ -146,7 +147,7 @@ dialog h2{font:20px/1.4 var(--vfd);margin:0 0 16px;padding:8px 14px}
       </details>
       <div class="row" style="margin-top:14px"><a id="ytlink" class="btn" target="_blank" rel="noopener" href="#">Open on YouTube</a><button id="newcover" type="button">Change the front</button><button id="newback" type="button">Change the back</button><button id="newdisc" type="button">Change the disc</button><button id="del" type="button">Remove from the box</button></div>
       <div class="plate"><b>KEYS</b>Keyboard and mouse<i></i></div>
-      <ul class="keymap"><li><kbd>Space</kbd><span>Play or pause</span></li><li><kbd>S</kbd><span>Stop</span></li><li><kbd>←</kbd><kbd>→</kbd><span>Previous, next track</span></li><li><kbd>↑</kbd><kbd>↓</kbd><span>Volume</span></li><li><kbd>M</kbd><span>Mute</span></li><li><kbd>Z</kbd><span>Shuffle</span></li><li><kbd>R</kbd><span>Repeat</span></li><li><kbd>E</kbd><span>Open or close the tray</span></li><li><kbd>I</kbd><span>Insert a CD</span></li></ul>
+      <ul class="keymap"><li><kbd>Space</kbd><span>Play or pause</span></li><li><kbd>S</kbd><span>Stop</span></li><li><kbd>←</kbd><kbd>→</kbd><span>Previous, next track</span></li><li><kbd>↑</kbd><kbd>↓</kbd><span>Volume</span></li><li><kbd>M</kbd><span>Mute</span></li><li><kbd>Z</kbd><span>Shuffle</span></li><li><kbd>R</kbd><span>Repeat</span></li><li><kbd>E</kbd><span>Open or close the tray</span></li><li><kbd>I</kbd><span>Insert a CD</span></li><li><kbd>B</kbd><span>Read the back cover up close</span></li></ul>
       <ul class="keymap"><li><kbd>Drag</kbd><span>Turn a knob, move a slider, carry a CD</span></li><li><kbd>Click</kbd><kbd>Scroll</kbd><span>Move a knob one step at a time</span></li><li><kbd>Double-click</kbd><span>Put a knob back to the middle</span></li></ul>
     </div>
   </aside>

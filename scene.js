@@ -275,8 +275,8 @@ export function createScene(stage, on) {
 
   /* ---------- the jewel case in your hands ---------- */
   const CW = 1.42, CH = 1.25;
-  const clear = M({color: '#c4d8da', roughness: .06, transparent: true, opacity: .1, clearcoat: .6, depthWrite: false, side: THREE.DoubleSide}), rim = M({color: '#8fa6aa', roughness: .12, transparent: true, opacity: .62, clearcoat: 1});
-  const glassM = M({color: '#dfeaec', roughness: .08, transparent: true, opacity: .13, clearcoat: .6, depthWrite: false}), strip = M({color: '#dde6e6', roughness: .25, clearcoat: 1}), paper = () => new THREE.MeshStandardMaterial({color: '#fff', roughness: .5, map: white}); // starts with a blank picture, so real ones need no new preparation
+  const clear = M({color: '#8fa3a6', roughness: .06, transparent: true, opacity: .05, clearcoat: .6, depthWrite: false, side: THREE.DoubleSide}), rim = M({color: '#8fa6aa', roughness: .12, transparent: true, opacity: .62, clearcoat: 1});
+  const glassM = M({color: '#dfeaec', roughness: .08, transparent: true, opacity: .13, clearcoat: .6, depthWrite: false}), strip = M({color: '#dde6e6', roughness: .25, clearcoat: 1}), paper = (own = .8, t = white) => new THREE.MeshStandardMaterial({color: new THREE.Color().setScalar(1 - own), emissive: new THREE.Color().setScalar(own), roughness: .85, envMapIntensity: .4, map: t, emissiveMap: t, toneMapped: false}); // print keeps its own colours: only a little of the room's light and shadow falls on it. It starts with a blank picture, so real ones need no new preparation
   const box = new THREE.Group(); scene.add(box); box.visible = false;
   const frame = (p, z, d) => { for (const s of [-1, 1]) { mesh(rb(CW, .028, d, .008), rim, 0, s * (CH / 2 - .014), z, p); mesh(rb(.028, CH, d, .008), rim, s * (CW / 2 - .014), 0, z, p); } for (const x of [-.36, .05, .46]) for (const s of [-1, 1]) mesh(new THREE.BoxGeometry(.1, .022, d + .004), strip, x, s * (CH / 2 - .012), z, p); };
   frame(box, .025, .05); const backM = paper(), frontM = paper(), spineM = paper(), inlayM = paper(), insideM = paper(); // a real case is 142 x 125 mm: tray card 138 x 118, booklet 120 x 119, disc 120
@@ -310,13 +310,13 @@ export function createScene(stage, on) {
   function shelfCase(d, p) { // a see-through block takes the clicks, the case is what you see
     const o = quiet(mesh(touchG, touchM, p.x, p.y, p.z, rack)), c = new THREE.Group(); c.rotation.y = Math.PI / 2; o.add(c);
     for (const [g, m] of shelfParts) { const q = mesh(g, m, 0, 0, 0, c); if (m === clear || m === glassM) quiet(q); }
-    o.userData.papers = [[frontG, d.front], [backG, d.back], [spineG, d.spine], [inlayG, d.inlay]].map(([g, pic]) => { const m = new THREE.MeshStandardMaterial({map: tex(pic), roughness: .5}); mesh(g, m, 0, 0, 0, c); return m; });
+    o.userData.papers = [[frontG, d.front], [backG, d.back], [spineG, d.spine], [inlayG, d.inlay]].map(([g, pic]) => { const m = paper(.45, tex(pic)); mesh(g, m, 0, 0, 0, c); return m; });
     return act(o, 'slot:' + d.id, d.tip);
   }
 
   /* ---------- pose: everything the app animates ---------- */
-  const S = {grip: 0, tray: 0, lid: 0, flip: 0, fly: 0, pull: 0, spin: 0, power: 1, slot: 0, out: false, eq: BANDS.map(() => 0), led: {}};
-  const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), qs = new THREE.Quaternion(), Z = new THREE.Vector3(0, 0, 1), REST = new THREE.Vector3(RX - .02, RTOP + .625, .62);
+  const S = {near: 0, grip: 0, tray: 0, lid: 0, flip: 0, fly: 0, pull: 0, spin: 0, power: 1, slot: 0, out: false, eq: BANDS.map(() => 0), led: {}};
+  const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), qs = new THREE.Quaternion(), Z = new THREE.Vector3(0, 0, 1), UP = new THREE.Vector3(0, 1, 0), REST = new THREE.Vector3(RX - .02, RTOP + .625, .62);
   /* the disc goes over in one sweep, leaving the case a little forward first so that it clears the open lid */
   const hand = {p: new THREE.Vector3(), q: new THREE.Quaternion(), way: 0}, look = new THREE.Vector3(), flat = v => { const p = v.clone().project(cam); return new THREE.Vector2(p.x * cam.aspect, p.y); };
   function reach() { // where the held disc is: under the pointer, at a depth between the case and the tray, tilting from one to the other on the way
@@ -330,6 +330,9 @@ export function createScene(stage, on) {
       const a = slotPos(S.slot), p = S.pull, k = Math.min(1, p / .42), m = ease(Math.max(0, (p - .42) / .58));
       v1.copy(a).setZ(a.z + 1.62 * ease(k)); box.position.lerpVectors(v1, REST, m); box.position.y = v1.y + (REST.y - v1.y) * ease(Math.min(1, Math.max(0, (p - .42) / .58) * 1.5)); box.position.z += Math.sin(Math.PI * m); /* rises a little ahead, so it goes over the shelf and not through it */ box.position.x += .16 * S.lid; box.position.z += .1 * S.lid; // an open case stands clear of the player
       box.rotation.set(-.12 * m * Math.cos(Math.PI * S.flip), Math.PI / 2 * (1 - m) - .1 * m + Math.PI * S.flip, 0, 'YXZ'); lid.rotation.y = -1.8 * S.lid; // the lid stops before it would touch the player
+      if (S.near) { // held up in front of you to read
+        const n = ease(S.near), t = Math.tan(cam.fov * Math.PI / 360), d = Math.max(CH / 2 / t / .74, CW / 2 / t / cam.aspect / .92); cam.updateMatrixWorld(); box.position.lerp(v2.set(0, d * t * .1, -d).applyMatrix4(cam.matrixWorld), n); box.quaternion.slerp(q2.copy(cam.quaternion).multiply(qs.setFromAxisAngle(UP, Math.PI * S.flip)), n);
+      }
       box.updateMatrixWorld(true); tray.updateWorldMatrix(true, true);
       boxSock.getWorldPosition(v1); boxSock.getWorldQuaternion(q1); traySock.getWorldPosition(v2); traySock.getWorldQuaternion(q2);
       const e = ease(S.fly), h = Math.sin(Math.PI * e); disc.position.lerpVectors(v1, v2, e); disc.position.x = v1.x + (v2.x - v1.x) * e ** 1.4; disc.position.y += h * .7; disc.position.z += h * 1.5; disc.quaternion.slerpQuaternions(q1, q2, e).multiply(qs.setFromAxisAngle(Z, S.spin));
@@ -357,7 +360,7 @@ export function createScene(stage, on) {
     if (down) { const dx = e.clientX - down.x, dy = e.clientY - down.y, k = down.o?.userData.knob; down.moved += Math.abs(dx) + Math.abs(dy); down.x = e.clientX; down.y = e.clientY; if (k) on.knob(k, (k.startsWith('eq') ? -dy : dx - dy) / 260);
       else if (down.can && down.moved >= 7) { const r = dom.getBoundingClientRect(); P.set((e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2); if (!down.hold) { down.hold = down.can === 'slot' || on.hold() ? down.can : 'no'; on.tip(''); if (down.hold === 'slot') { carried = down.o; hover = null; on.slide(); } dom.style.cursor = 'grabbing'; } if (down.hold === 'disc') reach(); if (down.hold === 'slot' && carried) shelve(); }
       return; }
-    const o = pick(e); hover = o && slots.includes(o) ? o : null; dom.style.cursor = o ? (o.userData.knob ? 'ns-resize' : 'pointer') : 'grab'; on.tip(o?.userData.tip || '', e);
+    const o = pick(e), was = hover; hover = o && slots.includes(o) ? o : null; if (hover && hover !== was) on.touch(); dom.style.cursor = o ? (o.userData.knob ? 'ns-resize' : 'pointer') : 'grab'; on.tip(o?.userData.tip || '', e);
   });
   dom.addEventListener('pointerleave', () => { if (!down) picked = null; hover = null; on.tip(''); });
   const up = e => { if (!down) return; const d = down; down = null; orbit.enabled = true; dom.style.cursor = 'grab'; if (d.hold === 'disc') return on.drop(e.type === 'pointerup' && hand.way);
@@ -366,14 +369,16 @@ export function createScene(stage, on) {
   dom.addEventListener('dblclick', e => { const k = pick(e)?.userData.knob; if (k && k !== 'vol') on.knob(k, null); });
   dom.addEventListener('wheel', e => { const k = pick(e)?.userData.knob; if (k && k === picked) { e.preventDefault(); e.stopImmediatePropagation(); on.knob(k, -Math.sign(e.deltaY), true); } }, {capture: true, passive: false});
 
+  const app = stage.parentElement; let sliding = false; for (const [t, v] of [['transitionrun', true], ['transitionend', false], ['transitioncancel', false]]) app.addEventListener(t, e => { if (e.target === app && e.propertyName === 'grid-template-columns') { sliding = v; size(); if (ready) renderer.render(scene, cam); } });
   function size() {
-    const w = stage.clientWidth, h = stage.clientHeight; if (!w || !h) return; wakeUp(); renderer.setSize(w, h, false); cam.aspect = w / h;
-    const t = Math.tan(cam.fov * Math.PI / 360), dist = Math.max(5.9 / 2 / t, 7.4 / 2 / t / cam.aspect) + 1.8, dir = cam.position.clone().sub(orbit.target); if (!size.done) dir.set(-.2, .27, 1); size.done = true;
+    const w = stage.clientWidth, h = stage.clientHeight; if (!w || !h) return; wakeUp(); const full = sliding ? app.clientWidth : w; // while the panel slides the picture keeps one size and is only moved along
+    if (full !== size.w || h !== size.h) { renderer.setSize(size.w = full, size.h = h, false); } dom.style.width = sliding ? full + 'px' : ''; dom.style.left = sliding ? (w - full) / 2 + 'px' : ''; cam.aspect = full / h;
+    const t = Math.tan(cam.fov * Math.PI / 360), dist = Math.max(5.9 / 2 / t, 7.4 / 2 / t / (w / h)) + 1.8, dir = cam.position.clone().sub(orbit.target); if (!size.done) dir.set(-.2, .27, 1); size.done = true;
     cam.position.copy(orbit.target).addScaledVector(dir.normalize(), dist); orbit.minDistance = dist * .35; orbit.maxDistance = dist * 1.1; const free = innerWidth > 860 || stage.parentElement.classList.contains('closed'); orbit.enableZoom = free; dom.style.touchAction = free ? 'none' : 'pan-y'; cam.updateProjectionMatrix(); // leave swipes to the page when it scrolls
   }
-  const stageSize = new ResizeObserver(size); stageSize.observe(stage); size();
+  const stageSize = new ResizeObserver(() => { size(); if (ready) renderer.render(scene, cam); }); stageSize.observe(stage); size(); // drawn at once, as resizing empties the picture
 
-  const setMap = (m, t) => { const old = m.map; if (old && old !== white) old.dispose(); if (!old !== !t) m.needsUpdate = true; m.map = t; };
+  const setMap = (m, t) => { const old = m.map; if (old && old !== white) old.dispose(); if (!old !== !t) m.needsUpdate = true; m.map = t; if (m.emissiveMap) m.emissiveMap = t; };
   /* the Tile house is built, not painted, so light and shadows fall on it */
   let house = null; const wrapT = (t, x, y) => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(x, y); return t; };
   function buildHouse() {
@@ -417,7 +422,7 @@ export function createScene(stage, on) {
     },
     render(changed) {
       if (!ready) return; orbit.update(); pose(); // shadows are redrawn only while something moves
-      const now = [S.tray, S.lid, S.flip, S.fly, S.pull, S.out, S.slot, S.eq, S.blank, S.power, S.grip, S.grip && hand.at, slots.map(s => s.id), JSON.stringify(S.led), hover?.id].join(); if (now !== still) { still = now; settle = 24; wakeUp(); } if (settle > 0) { settle--; renderer.shadowMap.needsUpdate = true; }
+      const now = [S.tray, S.lid, S.flip, S.fly, S.pull, S.out, S.slot, S.eq, S.blank, S.power, S.near, S.near && cam.position.toArray(), S.grip, S.grip && hand.at, slots.map(s => s.id), JSON.stringify(S.led), hover?.id].join(); if (now !== still) { still = now; settle = 24; wakeUp(); } if (settle > 0) { settle--; renderer.shadowMap.needsUpdate = true; }
       if (awake <= 0 && !changed) return; awake--; renderer.render(scene, cam);
     }
   };
