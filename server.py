@@ -4,7 +4,7 @@ import http.server, json, os, re, sys, threading, time, urllib.request, webbrows
 PORT = 8257
 URL = f"http://localhost:{PORT}/"
 IDLE = 3 * 3600  # seconds without an open deck before it stops by itself
-PAGES = {"/", "/index.html", "/deck.js", "/scene.js", "/covers.js", "/speaker.html"}
+PAGES = {"/", "/index.html", "/deck.js", "/scene.js", "/covers.js", "/speaker.html", "/mech.mp3"}
 
 
 def lookup(vid):

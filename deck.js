@@ -271,24 +271,15 @@ const src = () => !st.disc ? null : st.disc.kind === 'file' ? fileSrc : yt.ok ? 
 /* ---------- handling the disc ---------- */
 const deck = createScene($('stage'), {act: a => { amp(); if (!/^(slot:|case$|disc$)/.test(a)) sound('button'); act(a); }, knob, hold: pickUp, drop: letGo, arrange, slide: () => slide(), tip(t, e) { const p = $('tip'); p.hidden = !t; if (t) { p.textContent = t; const r = $('stage').getBoundingClientRect(); p.style.left = clamp(e.clientX - r.left, 126, r.width - 126) + 'px'; p.style.top = e.clientY - r.top + 'px'; } }}), S = deck.S;
 function tween(k, to, ms) { if (calm) ms = 1; const from = S[k], t0 = performance.now(); if (Math.abs(from - to) < .001) return Promise.resolve(); return new Promise(r => { const f = () => { const p = clamp((performance.now() - t0) / ms, 0, 1); S[k] = from + (to - from) * (k === 'fly' || k === 'pull' ? p : k === 'tray' ? .7 * p + .3 * p * p * (3 - 2 * p) : p * p * (3 - 2 * p)); p < 1 ? setTimeout(f, 12) : r(); }; f(); }); }
-/* The machine's own noises, made here from the timing and pitch of a Sony CDP-557ESD loading a disc. They come straight from the player, not through the amplifier. */
-let hiss; const outlet = () => live.on ? live.dst : ac.destination; // a shared tab is silent by itself, so then they go to the speaker window
-function wire(node, at, len, v, soft) { const g = new GainNode(ac, {gain: 0}), t = ac.currentTime + at; if (soft) { g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + soft); g.gain.setValueAtTime(v, t + len - soft); g.gain.linearRampToValueAtTime(0, t + len); } else { g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(v / 500, t + len); } node.connect(g).connect(outlet()); return t; }
-function noise(at, len, f, q, v, soft, to = f) { if (!hiss) { hiss = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate); const d = hiss.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; } const n = new AudioBufferSourceNode(ac, {buffer: hiss, loop: true}), b = new BiquadFilterNode(ac, {type: 'bandpass', frequency: f, Q: q}), t = wire(b, at, len, v, soft); b.frequency.setValueAtTime(f, t); b.frequency.linearRampToValueAtTime(to, t + len); n.connect(b); n.start(t, Math.random()); n.stop(t + len + .02); }
-function hum(at, len, f, v, soft, to = f, type = 'sine') { const o = new OscillatorNode(ac, {type, frequency: f}), t = wire(o, at, len, v, soft); o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(to, t + len); o.start(t); o.stop(t + len + .02); }
-const MECH = {
-  button() { noise(0, .02, 3400, 1, .3); noise(.055, .015, 5200, 1.4, .13); },
-  case() { noise(0, .05, 2600, 1.2, .5); noise(.03, .03, 5200, 2, .16); },
-  trayin() { noise(0, .05, 340, 3, .7); noise(.01, .03, 6500, .8, .12); motor(.05, .74); noise(.76, .07, 240, 2, .8); hum(.76, .13, 47, .2); noise(.78, .04, 1500, 1.5, .22); },
-  trayout() { noise(0, .06, 316, 3, .9); noise(.02, .04, 1200, 2, .24); motor(.06, .72); noise(.78, .035, 3900, 1.8, .55); noise(.785, .07, 420, 1.5, .4); hum(.78, .12, 60, .16); }, // the firm stop at the end
-  read() { noise(.24, .05, 420, 2, .5); noise(.42, .04, 950, 2.5, .26); hum(.3, 1.7, 26, .05, .3, 88, 'triangle'); noise(.3, 1.7, 700, .7, .016, .3, 2400); [.72, .78, 1.2, 1.31, 1.36].forEach((t, i) => noise(t, .035, 1900 + i * 160, 5, .24)); noise(2.02, .018, 6900, 1.2, .3); noise(2.025, .02, 1600, 2, .3); }, // clamp, spin-up, the laser finding its place, then the relay
-  brake() { hum(0, .85, 88, .045, .05, 24, 'triangle'); noise(0, .85, 2300, .8, .016, .05, 500); noise(.5, .04, 2100, 4, .16); },
-  lift() { noise(0, .03, 1800, 3, .3); hum(.002, .16, 2350, .016); }, seat() { noise(0, .04, 900, 1.6, .5); noise(.05, .025, 2400, 2, .16); hum(.002, .1, 1700, .012); },
-  slide() { noise(0, .16, 1500, .8, .05, .05, 2600); }
-};
-function motor(at, len) { hum(at, len, 105, .024, .06, 112, 'sawtooth'); hum(at, len, 246, .012, .06, 262, 'triangle'); noise(at, len, 5200, .5, .03, .06); for (let t = 0; t < len; t += .036) noise(at + t, .016, 2900, 4, .028); } // hum, gears and their teeth
-function sound(kind) { if (ac && !calm) MECH[kind](); }
-const trayTo = async v => { if (Math.abs(S.tray - v) < .01) return; st.open = v > 0; sound(v ? 'trayout' : 'trayin'); await tween('tray', v, 800); };
+/* The machine's own noises: recordings of real CD players, all in one file (see README). Where each one starts, and its length, in seconds.
+   They come straight from the player, not through the amplifier. */
+const MECH = {button: [.05, .075], case: [.245, .16], trayin: [.525, 1.22], trayout: [1.865, 1.2], read: [3.185, 2.45], brake: [5.755, .9], lift: [6.775, .14], seat: [7.035, .2], slide: [7.355, .28]};
+const mech = fetch('mech.mp3').then(r => { if (!r.ok) throw r.status; return r.arrayBuffer(); }).catch(e => console.warn('No machine sounds:', e)); let noises;
+async function sound(kind) {
+  if (!ac || calm) return; const b = await (noises ??= mech.then(f => f && ac.decodeAudioData(f))); if (!b) return;
+  const s = new AudioBufferSourceNode(ac, {buffer: b}); s.connect(live.on ? live.dst : ac.destination); s.start(0, ...MECH[kind]); // a shared tab is silent by itself, so then they go to the speaker window
+}
+const trayTo = async v => { if (Math.abs(S.tray - v) < .01) return; st.open = v > 0; sound(v ? 'trayout' : 'trayin'); await wait(calm ? 0 : 150); await tween('tray', v, 770); }; // the latch lets go first; the recorded end stop is heard as it arrives
 const lidTo = async v => { if (S.lid === v) return; if (S.flip) await tween('flip', 0, 450); if (v) sound('case'); await tween('lid', v, 650); if (!v) sound('case'); };
 async function run(fn) { if (st.busy) { say('One moment, still moving', 1500); return false; } st.busy = true; bar(); try { await fn(); } finally { st.busy = false; bar(); reflect(); } return true; }
 const pull = async d => { st.disc = d; st.i = 0; bag = null; await art(d); wear(d); S.slot = Math.min(discs.indexOf(d), deck.capacity - 2); S.pull = S.lid = S.fly = S.flip = S.spin = 0; S.out = true; if (d.yt) yt.cue(d.yt); panel(); open(true); await tween('pull', 1, 1300); st.loc = 'case'; };

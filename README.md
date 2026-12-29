@@ -30,9 +30,14 @@ The same folder works as a website on [Vercel](https://vercel.com). Import this 
 - `test/`: small checks, run with `node test/cards.mjs` (covers) and `node test/shelf.mjs` (the order of the CDs)
 - `scene.js`: the 3D hi-fi, CD box, disc and rooms
 - `covers.js`: optional and not included; a picture for the disc logo. The deck draws its own without it
+- `mech.mp3`: the sounds of the tray, the disc and the buttons
 - `speaker.html`: the small window that plays YouTube's sound after the equalizer
 - `server.py`: local server, YouTube video details
 - `deck.ico`: the app icon
+
+## Sounds
+
+`mech.mp3` is cut from recordings of real CD players, all released as [CC0](https://creativecommons.org/publicdomain/zero/1.0/) on Freesound: [505386](https://freesound.org/people/lartti/sounds/505386) and [505387](https://freesound.org/people/lartti/sounds/505387) by lartti, [109306](https://freesound.org/people/Ryding/sounds/109306) by Ryding, and [203108](https://freesound.org/people/thefirecrowd/sounds/203108) by thefirecrowd.
 
 ## Artwork
 
