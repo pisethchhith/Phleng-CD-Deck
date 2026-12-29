@@ -328,8 +328,11 @@ export function createScene(stage, on) {
      and follows the hand a little behind it. `now` is where it is, `goal` where the hand wants it. */
   const now = {yaw: 0, tip: 0, x: 0, y: 0, z: 1}, goal = {...now}, LEAN = {yaw: -.3, tip: .1}, RIGHT = new THREE.Vector3(1, 0, 0), arm = () => { const t = Math.tan(cam.fov * Math.PI / 360); return Math.max(CH / 2 / t / .7, CW / 2 / t / cam.aspect / .9); }; let stamp = 0;
   const veil = quiet(new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({color: '#050708', transparent: true, opacity: 0, depthFunc: THREE.AlwaysDepth, toneMapped: false}))); veil.renderOrder = 5; veil.frustumCulled = veil.visible = false; scene.add(veil); // drawn over the whole room, however near, and then the case over that: so its solid parts have to wait their turn with the clear ones
-  const edge = rim.clone(); edge.depthWrite = false; let turnNo = 7; // the clear parts always go in the same order: sorted by distance they swapped places while turning, and the side strip flickered
-  for (const g of [box, disc]) g.traverse(o => { if (!o.isMesh) return; if (o.material === rim) o.material = edge; o.renderOrder = o.userData.turn = o.material.transparent ? turnNo += .001 : 6; }); for (const m of [backM, frontM, spineM, inlayM, insideM, strip, discM, plainM, labelM, shinyM]) m.transparent = true;
+  /* The clear parts are drawn tray, disc, lid, or the other way round when seen from behind: the lid is always on the tray's front side, so the nearest layer comes last. Within a layer the
+     order never changes; sorted by distance, parts swapped places while turning and the side strip flickered. */
+  const edge = rim.clone(); edge.depthWrite = false; const parts = []; for (const g of [box, disc]) g.traverse(o => { if (!o.isMesh) return; if (o.material === rim) o.material = edge; let layer = g === disc ? 1 : 0; for (let p = o; p; p = p.parent) if (p === lid) layer = 2; parts.push({o, layer, clear: o.material.transparent, n: parts.length / 1000}); });
+  let drawn = ''; function layers() { const front = v1.setFromMatrixColumn(box.matrixWorld, 2).dot(v2.copy(cam.position).sub(box.position)) > 0, inCase = S.fly < .5, key = front + '' + inCase; if (key === drawn) return; drawn = key; // a disc left in the player stays in the room, and in the dark with it
+    for (const {o, layer, clear, n} of parts) o.renderOrder = layer === 1 && !inCase ? 0 : clear ? 7 + (front ? layer : 2 - layer) + n : 6; } for (const m of [backM, frontM, spineM, inlayM, insideM, strip, discM, plainM, labelM, shinyM]) m.transparent = true;
   let lit = true; const roomLight = on => { if (on !== lit) { lit = on; for (const g of [box, disc]) g.traverse(o => { o.receiveShadow = on; }); } }; // in the hand no shadow of the room falls on it
   const near2 = (a, b) => a + Math.round((b - a) / (Math.PI * 2)) * Math.PI * 2; // the same direction, the short way round
   function turn(x, y) { goal.yaw += x; goal.tip = Math.min(1.35, Math.max(-1.35, goal.tip + y)); wakeUp(90); }
@@ -351,8 +354,8 @@ export function createScene(stage, on) {
         const n = ease(S.near), t = Math.tan(cam.fov * Math.PI / 360), d = arm() / now.z; cam.updateMatrixWorld(); box.position.lerp(v2.set(now.x, now.y + d * t * .1, -d).applyMatrix4(cam.matrixWorld), n); box.quaternion.slerp(q2.copy(cam.quaternion).multiply(qs.setFromAxisAngle(RIGHT, now.tip)).multiply(q1.setFromAxisAngle(UP, now.yaw)), n);
         const far = 60; veil.position.set(0, 0, -far).applyMatrix4(cam.matrixWorld); veil.quaternion.copy(cam.quaternion); veil.scale.set(far * t * cam.aspect * 2.1, far * t * 2.1, 1); veil.material.opacity = .5 * n;
       }
-      veil.visible = S.near > 0; roomLight(!S.near); const o = S.near && S.fly < .5 ? 1 : 0; if (disc.userData.up !== o) { disc.userData.up = o; disc.traverse(m => { m.renderOrder = o && m.userData.turn; }); } // a disc left in the player stays in the dark with it
-      box.updateMatrixWorld(true); tray.updateWorldMatrix(true, true);
+      veil.visible = S.near > 0; roomLight(!S.near);
+      box.updateMatrixWorld(true); tray.updateWorldMatrix(true, true); layers();
       boxSock.getWorldPosition(v1); boxSock.getWorldQuaternion(q1); traySock.getWorldPosition(v2); traySock.getWorldQuaternion(q2);
       const e = ease(S.fly), h = Math.sin(Math.PI * e); disc.position.lerpVectors(v1, v2, e); disc.position.x = v1.x + (v2.x - v1.x) * e ** 1.4; disc.position.y += h * .7; disc.position.z += h * 1.5; disc.quaternion.slerpQuaternions(q1, q2, e).multiply(qs.setFromAxisAngle(Z, S.spin));
       if (S.grip) { disc.position.lerp(hand.p, S.grip); disc.quaternion.slerp(hand.q, S.grip); } // held between the fingers
