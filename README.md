@@ -37,7 +37,7 @@ The same folder works as a website on [Vercel](https://vercel.com). Import this 
 
 ## Sounds
 
-`mech.mp3` is cut from recordings of real CD players, all released as [CC0](https://creativecommons.org/publicdomain/zero/1.0/) on Freesound: [505382](https://freesound.org/people/lartti/sounds/505382), [505386](https://freesound.org/people/lartti/sounds/505386) and [505387](https://freesound.org/people/lartti/sounds/505387) by lartti, [109306](https://freesound.org/people/Ryding/sounds/109306) by Ryding, and [203108](https://freesound.org/people/thefirecrowd/sounds/203108) by thefirecrowd.
+`mech.mp3` is cut from recordings of real machines, all released as [CC0](https://creativecommons.org/publicdomain/zero/1.0/) on Freesound: [505386](https://freesound.org/people/lartti/sounds/505386) and [505387](https://freesound.org/people/lartti/sounds/505387) by lartti, [109306](https://freesound.org/people/Ryding/sounds/109306) by Ryding, [203108](https://freesound.org/people/thefirecrowd/sounds/203108) by thefirecrowd, [403247](https://freesound.org/people/Nekkowe/sounds/403247) by Nekkowe (the buttons of a Sony CFD-9) and [477510](https://freesound.org/people/Joao_Janz/sounds/477510) by Joao_Janz (a TEAC amplifier).
 
 ## Artwork
 

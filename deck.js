@@ -273,15 +273,17 @@ const deck = createScene($('stage'), {act: a => { amp(); act(a); }, press, knob,
 function tween(k, to, ms) { if (calm) ms = 1; const from = S[k], t0 = performance.now(); if (Math.abs(from - to) < .001) return Promise.resolve(); return new Promise(r => { const f = () => { const p = clamp((performance.now() - t0) / ms, 0, 1); S[k] = from + (to - from) * (k === 'fly' || k === 'pull' ? p : k === 'tray' ? .7 * p + .3 * p * p * (3 - 2 * p) : p * p * (3 - 2 * p)); p < 1 ? setTimeout(f, 12) : r(); }; f(); }); }
 /* The machine's own noises: recordings of real CD players, all in one file (see README). Where each one starts, and its length, in seconds.
    They come straight from the player, not through the amplifier. */
-const MECH = {press: [7.755, 0.055], press2: [7.93, 0.055], release: [8.105, 0.065], power: [8.29, 0.2], case: [.245, .16], trayin: [.525, 1.22], trayout: [1.865, 1.2], read: [3.185, 2.45], brake: [5.755, .9], lift: [6.775, .14], seat: [7.035, .2], slide: [7.355, .28]};
+const MECH = {hard1: [7.755, 0.12], hard2: [7.995, 0.13], hard3: [8.245, 0.13], up1: [8.495, 0.08], up2: [8.695, 0.09], soft1: [8.905, 0.09], soft2: [9.115, 0.08], snap: [9.315, 0.2], power: [9.635, 0.34], case: [.245, .16], trayin: [.525, 1.22], trayout: [1.865, 1.2], read: [3.185, 2.45], brake: [5.755, .9], lift: [6.775, .14], seat: [7.035, .2], slide: [7.355, .28]};
 const mech = fetch('mech.mp3').then(r => { if (!r.ok) throw r.status; return r.arrayBuffer(); }).catch(e => console.warn('No machine sounds:', e)); let noises;
 async function sound(kind) {
   if (!ac || calm) return; const b = await (noises ??= mech.then(f => f && ac.decodeAudioData(f))); if (!b) return;
   const s = new AudioBufferSourceNode(ac, {buffer: b}); s.connect(live.on ? live.dst : ac.destination); s.start(0, ...MECH[kind]); // a shared tab is silent by itself, so then they go to the speaker window
 }
-/* A button sounds twice, as on the machine: going down and coming back up. Two recordings take turns, so quick presses don't sound copied. */
-let turn = 0, isDown = false; function press(a) { amp(); isDown = a !== 'power'; sound(a === 'power' ? 'power' : (turn ^= 1) ? 'press' : 'press2'); } function release() { if (isDown) sound('release'); isDown = false; }
-addEventListener('pointerdown', e => { const b = e.target.closest?.('#keys button, .key, #bar button'); if (b && !b.disabled) press(); }, true); for (const t of ['pointerup', 'pointercancel', 'keyup']) addEventListener(t, release, true);
+/* A button sounds twice, as on the machine: going down and coming back up. Each kind has its own recording, and takes turns between them, so quick presses don't sound copied. */
+const FEEL = {hard: ['hard1', 'hard2', 'hard3'], soft: ['soft1', 'soft2'], snap: ['snap'], power: ['power'], up: ['up1', 'up2']}, OF = {power: 'power', input: 'snap', eqon: 'snap', eqprev: 'snap', eqnext: 'snap', eqflat: 'snap', rep: 'soft', time: 'soft', info: 'soft', rand: 'soft'};
+let isDown = false; const click = k => { const l = FEEL[k]; l.push(l.shift()); sound(l[0]); };
+function press(a = '') { amp(); const k = OF[a] || (TOG.includes(a) ? 'snap' : /^t\d+$/.test(a) ? 'soft' : 'hard'); isDown = k !== 'power'; click(k); } function release() { if (isDown) click('up'); isDown = false; } // the power switch has both in one recording
+addEventListener('pointerdown', e => { const b = e.target.closest?.('#keys button, .key, #bar button'); if (b && !b.disabled) press(b.matches('.key') ? 'mono' : ''); }, true); for (const t of ['pointerup', 'pointercancel', 'keyup']) addEventListener(t, release, true);
 const trayTo = async v => { if (Math.abs(S.tray - v) < .01) return; st.open = v > 0; sound(v ? 'trayout' : 'trayin'); await wait(calm ? 0 : 150); await tween('tray', v, 770); }; // the latch lets go first; the recorded end stop is heard as it arrives
 const lidTo = async v => { if (S.lid === v) return; if (S.flip) await tween('flip', 0, 450); if (v) sound('case'); await tween('lid', v, 650); if (!v) sound('case'); };
 async function run(fn) { if (st.busy) { say('One moment, still moving', 1500); return false; } st.busy = true; bar(); try { await fn(); } finally { st.busy = false; bar(); reflect(); } return true; }
@@ -409,7 +411,7 @@ function drawVfd() {
   chart(g, 1156, 222, half);
   g.textAlign = 'left'; g.fillStyle = '#7fdcff30'; g.fillRect(40, 396, 1408, 2); const T = D?.tracks[st.i], msg = performance.now() < st.msgT && st.msg;
   g.fillStyle = VW; fit(g, msg || (st.mode === 'read' && !st.toc ? 'Reading the disc' : lit ? T.title : D ? nameOf(D) : 'No disc'), 44, 446, 1400, 52, 600); const q = s === yt && lit ? (live.on ? 'YouTube, live' : 'YouTube') : D?.kind === 'file' ? T?.q || D.q || '' : ''; font(g, 30); g.textAlign = 'right'; g.fillStyle = VL; g.fillText(msg ? '' : q, 1444, 490); const w = g.measureText(q).width; g.textAlign = 'left'; if (!D) { g.fillStyle = VC; fit(g, msg ? '' : 'Insert a CD', 44, 498, 900, 34); return; }
-  [['ARTIST', lit && T.artist || singers(D) || D.artist], ['ALBUM', [nameOf(D), codeOf(D), singers(D)].filter(Boolean).join('  ·  ')]].forEach(([k, v], i) => { const y = i ? 531 : 490; g.fillStyle = VL; font(g, 28); g.fillText(k, 44, y); g.fillStyle = VC; fit(g, v || '', 160, y, i ? 1284 : 1240 - w, 34); });
+  [['ARTIST', lit && T.artist || singers(D) || D.artist], ['ALBUM', nameOf(D)]].forEach(([k, v], i) => { const y = i ? 531 : 490; g.fillStyle = VL; font(g, 28); g.fillText(k, 44, y); g.fillStyle = VC; fit(g, v || '', 160, y, i ? 1284 : 1240 - w, 34); });
 }
 
 /* equalizer: slider handles and spectrum side by side, as in a software player */
