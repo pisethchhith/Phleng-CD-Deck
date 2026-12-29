@@ -311,9 +311,9 @@ const setDown = () => S.near && (caption(false), setTimeout(() => sound('put'), 
 async function run(fn, keep) { if (st.busy) { say('One moment, still moving', 1500); return false; } st.busy = true; bar(); try { if (!keep) await setDown(); await fn(); } finally { st.busy = false; bar(); reflect(); } return true; }
 /* The CD in the player and the case that is out can be two different CDs: st.disc plays on while st.view, another one, is looked at. The playing CD's empty case makes room on top of the box, and takes its old place again afterwards. */
 const shownCD = () => st.view || st.disc;
-const lift = async d => { await art(d); wear(d); S.slot = Math.min(discs.indexOf(d), deck.capacity - 2); S.pull = S.lid = S.fly = S.flip = S.spin = 0; S.out = true; sound('pull'); setTimeout(() => sound('put'), calm ? 0 : 1180); await tween('pull', 1, 1300); };
+const lift = async d => { await art(d); wear(d); S.slot = spot(d); S.pull = S.lid = S.fly = S.flip = S.spin = 0; S.out = true; sound('pull'); setTimeout(() => sound('put'), calm ? 0 : 1180); await tween('pull', 1, 1300); };
 const stow = async () => { if (!S.out) return; await lidTo(0); if (S.flip) await tween('flip', 0, 450); sound('pull'); setTimeout(() => sound('put'), calm ? 0 : 900); await tween('pull', 0, 1100); S.out = false; };
-const leave = async () => { await stow(); st.view = null; panel(); const D = st.disc; await art(D); wear(D); sound('slide'); await tween('side', 0, 520); S.aside = null; S.slot = Math.min(discs.indexOf(D), deck.capacity - 2); S.lid = S.flip = S.spin = 0; S.pull = S.fly = 1; S.out = true; };
+const leave = async () => { await stow(); st.view = null; panel(); const D = st.disc; await art(D); wear(D); sound('slide'); await tween('side', 0, 520); S.aside = null; S.slot = spot(D); S.lid = S.flip = S.spin = 0; S.pull = S.fly = 1; S.out = true; };
 const bring = async () => { if (st.view) await leave(); };
 const browse = async d => { if (d === st.disc) return leave(); if (st.view) await stow(); else { await lidTo(0); if (S.flip) await tween('flip', 0, 450); S.side = 0; S.aside = st.disc.id; S.out = false; sound('slide'); await tween('side', 1, 520); } st.view = d; st.vi = -1; panel(); open(true); await lift(d); say('The other CD plays on. Click this case to look closer', 6000); };
 const pull = async d => { st.disc = d; st.i = 0; bag = null; if (d.yt) yt.cue(d.yt); panel(); open(true); await lift(d); st.loc = 'case'; };
@@ -353,7 +353,14 @@ async function letGo(onTray) {
 }
 const slide = () => { amp(); sound('slide'); };
 export const inOrder = (list, ids) => { const at = d => { const i = ids.indexOf(d.id); return i < 0 ? 1e9 : i; }; return [...list].sort((a, b) => at(a) - at(b)); }; // CDs not in the saved order, the newest, stay last
-function arrange(ids) { sound('case'); const l = inOrder(discs, ids); discs = l; store.set('order', l.map(d => d.id)); if (S.out && st.disc) S.slot = Math.min(l.indexOf(shownCD()), deck.capacity - 2); if ($('dlg').open) shelf(); }
+/* Where every CD stands: the storage box and the Modern room's cabinet each keep their own places, gaps included. A CD without a place gets the first free one */
+let placed = new Map(), blankAt = 0; const spot = d => placed.get(d.id) ?? deck.capacity - 1, shelfKey = () => deck.cabinet ? 'places-cabinet' : 'places-box', rank = p => deck.cabinet ? (p + 120) % 144 : p; // the cabinet fills first, then the box on top
+export function settle(ids, saved, cap, first) { const at = new Map(), used = new Set(); for (const id of ids) { const p = saved[id]; if (Number.isInteger(p) && p >= 0 && p < cap && !used.has(p)) { at.set(id, p); used.add(p); } } for (let k = 0, i = 0; i < ids.length; i++) { if (at.has(ids[i])) continue; while (k < cap && used.has((k + first) % cap)) k++; if (used.size >= cap - 1) break; const p = (k + first) % cap; at.set(ids[i], p); used.add(p); } return at; } // one place stays free for the blank CD
+function settleIn() { placed = settle(discs.map(d => d.id), store.get(shelfKey(), {}), deck.capacity, deck.cabinet ? 24 : 0); const used = new Set(placed.values()); blankAt = deck.cabinet ? 0 : Math.max(-1, ...used) + 1; if (blankAt >= deck.capacity || used.has(blankAt)) blankAt = [...Array(deck.capacity).keys()].find(i => !used.has(i)); store.set(shelfKey(), Object.fromEntries(placed)); }
+function arrange(p) { // places after a drag, or just the order from the list
+  sound('case'); if (Array.isArray(p)) { const ids = p.filter(id => placed.has(id)), at = ids.map(id => placed.get(id)).sort((a, b) => rank(a) - rank(b)); p = Object.fromEntries(ids.map((id, i) => [id, at[i]])); } for (const id in p) placed.set(id, p[id]); store.set(shelfKey(), Object.fromEntries(placed));
+  discs = [...discs].sort((a, b) => (placed.has(a.id) ? rank(placed.get(a.id)) : 1e9) - (placed.has(b.id) ? rank(placed.get(b.id)) : 1e9)); store.set('order', discs.map(d => d.id)); if (S.out && st.disc) S.slot = spot(shownCD()); if ($('dlg').open) shelf();
+}
 
 const caption = on => { const D = shownCD(); $('stage').classList.toggle('holding', on); $('held').hidden = !on; if (on && D) $('held').firstElementChild.replaceChildren(node('b', {textContent: nameOf(D)}), node('span', {textContent: [codeOf(D), singers(D) || D.artist].filter(Boolean).join('  ·  ')})); };
 const handle = back => run(async () => { await lidTo(0); S.flip = 0; deck.show(back, false, true); sound('pull'); caption(true); say('', 0); await tween('near', 1, 520); }, true); // the case is picked up, front or back first
@@ -681,7 +688,7 @@ function grade(g, crisp) {
   g.putImageData(im, 0, 0);
 }
 async function art(d, again) {
-  if (d.art && !again) return d.art; let fi, bi; const own = d.id === 'rhm257' && !!window.COVERS?.front && !d.cover;
+  if (d.art && !again) return d.art; if (again) d.mini = null; let fi, bi; const own = d.id === 'rhm257' && !!window.COVERS?.front && !d.cover;
   if (!d.cover && !d.looked) await renew(d).catch(e => console.warn(e)); // a new CD; saved ones are looked at again by freshen
   try { fi = own ? await img(COVERS.front) : d.cover ? await img(d.cover) : d.yt && WEB ? await ytPic(d.yt) : null; } catch { /* plain insert */ } try { bi = d.backPic ? await img(d.backPic) : own ? await img(COVERS.back) : null; } catch { /* list instead */ }
   const f = canvas(760, 750, true), b = canvas(880, 764, true), s = canvas(64, 768); f.fillStyle = b.fillStyle = '#fbfaf7'; f.fillRect(0, 0, 760, 750); b.fillRect(0, 0, 880, 764);
@@ -708,10 +715,16 @@ async function blank() {
 }
 async function takeBlank() {
   if (st.disc) { S.blank = true; return openAdd(true); }
-  await run(async () => { const a = await blank(); deck.setArt(a); S.slot = Math.min(discs.length, deck.capacity - 1); S.pull = S.lid = S.fly = S.flip = S.spin = 0; S.plain = S.out = held = true; sound('pull'); setTimeout(() => sound('put'), calm ? 0 : 980); await tween('pull', 1, 1100); await lidTo(1); }); if (held) openAdd(true);
+  await run(async () => { const a = await blank(); deck.setArt(a); S.slot = blankAt; S.pull = S.lid = S.fly = S.flip = S.spin = 0; S.plain = S.out = held = true; sound('pull'); setTimeout(() => sound('put'), calm ? 0 : 980); await tween('pull', 1, 1100); await lidTo(1); }); if (held) openAdd(true);
 }
 const tuck = () => { if (!held) return; held = false; return run(async () => { await lidTo(0); await tween('pull', 0, 1000); S.out = S.plain = false; }); };
-async function racks() { const l = discs.slice(0, deck.capacity - 1); const b = await blank(); await Promise.all(l.map(d => art(d))); deck.setRack(l.map(d => ({id: d.id, tip: [d.title, d.artist].filter(Boolean).join(' – '), ...d.art})).concat({id: 'blank', tip: 'Blank CD: add files, a folder or a YouTube link', ...b})); if (st.disc) S.slot = Math.max(0, Math.min(discs.indexOf(shownCD()), deck.capacity - 2)); shelf(); }
+/* A CD in the cabinet shows little more than its spine: small pictures do, and the big ones are made again when it is picked up. A hundred full sets would fill the memory */
+async function mini(d) { const a = await art(d), small = (c, w, h) => { const g = canvas(w, h); g.imageSmoothingQuality = 'high'; g.drawImage(c.canvas, 0, 0, w, h); return g; }; d.mini = {lite: true, front: small(a.front, 304, 300), back: small(a.back, 352, 306), spine: a.spine}; if (d !== st.disc && d !== st.view) d.art = null; return d.mini; }
+let racking = 0;
+async function racks() {
+  const me = ++racking; settleIn(); const b = await blank(), l = discs.filter(d => placed.has(d.id)), tip = d => [d.title, d.artist].filter(Boolean).join(' – '), sets = new Map(); await Promise.all(l.filter(d => spot(d) < 24).map(async d => sets.set(d, await art(d)))); for (const d of l) if (!sets.has(d)) sets.set(d, d.mini || await mini(d)); if (me !== racking) return;
+  deck.setRack(l.map(d => ({...sets.get(d), id: d.id, at: spot(d), tip: tip(d)})).concat({...b, id: 'blank', at: blankAt, tip: 'Blank CD: add files, a folder or a YouTube link'})); if (st.disc) S.slot = spot(shownCD()); shelf();
+}
 
 /* ---------- panel ---------- */
 const ICON = {prev: 'M4 4h3v16H4zM20 4v16L8 12z', play: 'M6 3v18l15-9z', pause: 'M5 4h5v16H5zM14 4h5v16h-5z', stop: 'M5 5h14v14H5z', next: 'M17 4h3v16h-3zM4 4v16l12-8z', open: 'M12 4l9 10H3zM3 17h18v3H3z', rand: 'M16 3l5 4-5 4V8h-2.5L7 18H3v-2h3l6.500-10H16zM3 6h4l2 3-1.300 2L6 8H3zM16 13l5 4-5 4v-3h-3.500l-2-3 1.300-2 1.700 3H16z', rep: 'M7 6h10V3l5 5-5 5v-3H7v4H3V6zM17 18H7v3l-5-5 5-5v3h10v-4h4v8z'};
@@ -729,7 +742,7 @@ $('wallpic').onchange = async e => {
 };
 if (window.caches) WALL().then(async c => { for (const i of [0, 1, 2]) { const r = await c.match('wall-' + i); if (r) deck.hang(i, await asPicture(await r.blob())); } }).catch(() => {});
 let roomId = store.get('room2', 'tiles'); if (roomId === 'evening') roomId = 'modern'; /* its name until version 1.1 */ if (!(roomId in ROOMS)) roomId = 'tiles';
-function paintRoom() { deck.setRoom(roomId); for (const b of $('rooms').children) b.setAttribute('aria-pressed', b.dataset.r === roomId); $('roomname').textContent = ROOMS[roomId].name; }
+let kind; function paintRoom() { deck.setRoom(roomId); if (kind !== undefined && kind !== deck.cabinet) racks(); kind = deck.cabinet; for (const b of $('rooms').children) b.setAttribute('aria-pressed', b.dataset.r === roomId); $('roomname').textContent = ROOMS[roomId].name; }
 $('rooms').innerHTML = Object.entries(ROOMS).map(([k, r]) => `<button type="button" data-r="${k}">${r.name}</button>`).join(''); for (const b of $('rooms').children) b.onclick = () => { roomId = b.dataset.r; store.set('room2', roomId); paintRoom(); $('rooms').hidePopover?.(); };
 function open(v) { vKey = sKey = ''; $('app').classList.toggle('closed', !v); bar(); }
 function panel() {
@@ -745,7 +758,7 @@ function bar() { // the few buttons under the hi-fi follow what is in your hands
   const B = S.near ? [['play1', 'Play this CD', 1], ['lid', S.lid > .5 ? 'Close the case' : 'Open the case'], ['look', 'Put it down']].slice(st.loc === 'in' && !st.view ? 1 : 0) : {none: [['insert', 'Insert CD', 1]], case: [['play1', 'Play this CD', 1], ['lid', S.lid > .5 ? 'Close the case' : 'Open the case'], ['back', 'Put it back']], tray: [['play1', 'Play this CD', 1], ['disc', 'Back in its case']], in: [['back', 'Eject CD', 1]]}[st.view ? 'case' : st.loc].concat(st.disc && st.loc !== 'none' && !S.near ? [['look', 'Read the back']] : []).concat(st.disc && !S.near ? [['info', $('app').classList.contains('closed') ? 'Show panel' : 'Hide panel']] : []);
   if (st.view) B.find(b => b[0] === 'play1')[1] = 'Play this instead'; $('bar').replaceChildren(...B.map(([a, l, m]) => node('button', {type: 'button', id: 'b-' + a, textContent: l, className: m ? 'main' : '', disabled: st.busy && a !== 'info', onclick: () => { if (a !== 'info') amp(); act(a); }})));
 }
-function shelf() { $('shelfbox').hidden = !discs.length; $('shelf').replaceChildren(...discs.map(d => { const a = node('span', {className: 'art'}); if (d.art) a.append(d.art.thumb ??= (() => { const g = canvas(184, 164); g.drawImage(d.art.front.canvas, 0, 0, 184, 164); return g.canvas; })()); return node('button', {type: 'button', title: 'Alt and an arrow key moves this CD on the shelf', onkeydown: e => { const n = e.altKey && {ArrowLeft: -1, ArrowRight: 1}[e.key], i = discs.indexOf(d); if (!n || !discs[i + n]) return; e.preventDefault(); const l = discs.map(x => x.id); l.splice(i + n, 0, l.splice(i, 1)[0]); arrange(l); racks(); $('shelf').children[i + n]?.focus(); }, onclick: async () => { amp(); $('dlg').close(); if (d.kind === 'yt') liveSound(d.yt); if (await choose(d, true)) playTrack(0); }}, a, node('b', {textContent: d.title})); })); }
+function shelf() { $('shelfbox').hidden = !discs.length; $('shelf').replaceChildren(...discs.map(d => { const a = node('span', {className: 'art'}); const f = d.art?.front || d.mini?.front; if (f) { const g = canvas(184, 164); g.drawImage(f.canvas, 0, 0, 184, 164); a.append(g.canvas); } return node('button', {type: 'button', title: 'Alt and an arrow key moves this CD on the shelf', onkeydown: e => { const n = e.altKey && {ArrowLeft: -1, ArrowRight: 1}[e.key], i = discs.indexOf(d); if (!n || !discs[i + n]) return; e.preventDefault(); const l = discs.map(x => x.id); l.splice(i + n, 0, l.splice(i, 1)[0]); arrange(l); racks(); $('shelf').children[i + n]?.focus(); }, onclick: async () => { amp(); $('dlg').close(); if (d.kind === 'yt') liveSound(d.yt); if (await choose(d, true)) playTrack(0); }}, a, node('b', {textContent: d.title})); })); }
 $('seek').oninput = e => { const p = src()?.pos(); if (p && (st.mode === 'play' || st.mode === 'pause')) src().seek(p.i, e.target.value / 1000 * p.d); };
 bind('vol', $('vol')); $('hide').onclick = () => open(false);
 $('apply').onclick = async () => { const D = shownCD(), t = parseTracks($('f-edit').value), c = parseCredits($('f-edit').value); if (!t.length) { $('editerr').textContent = 'No times found. Each line needs one, such as 03:59 Song name.'; return; } $('editerr').textContent = ''; D.tracks = t; delete D.guess; D.songs = 1; Object.assign(D, c); if (st.view) st.vi = -1; else st.i = 0; await save(D); panel(); };
@@ -787,7 +800,7 @@ const TAGS = 'https://cdn.jsdelivr.net/npm/music-metadata@11.9.0/+esm';
 function openAdd(blank) { import(TAGS).catch(() => {}); blank = blank === true; $('dlg').classList.toggle('side', blank); $('dh').textContent = blank ? 'Fill the blank CD' : 'Insert a CD'; $('shelfbox').hidden = blank; if (!blank) $('shelfbox').hidden = !discs.length; $('err').textContent = ''; $('ytform').hidden = true; $('pick').hidden = false; $('ytoff').hidden = yt.ok || !yt.checked; $('c-yt').disabled = !yt.ok && !!yt.checked; $('dlg').showModal(); }
 $('cancel').onclick = () => $('dlg').close(); $('c-file').onclick = () => $('files').click(); $('c-dir').onclick = () => $('folder').click(); $('c-dir').hidden = !('webkitdirectory' in $('folder')) || /Mobi/.test(navigator.userAgent); $('dlg').addEventListener('close', () => { S.blank = false; tuck(); }); $('c-yt').onclick = () => { $('pick').hidden = true; $('ytform').hidden = false; $('f-url').focus(); }; $('ytback').onclick = () => { $('pick').hidden = false; $('ytform').hidden = true; };
 async function addDisc(d) { navigator.storage?.persist?.().catch(() => {}); discs.push(d); const big = d.kind === 'file', saved = save(d), ok = big || await saved; if (big) saved.then(k => { if (!k) say('This CD plays now, but the browser had no room to remember it.', 9000); }); await racks();
-  if (held) { held = false; $('dlg').close(); await run(async () => { await lidTo(0); await art(d); wear(d); S.plain = false; st.disc = d; st.i = 0; bag = null; st.loc = 'case'; if (d.yt) yt.cue(d.yt); panel(); open(true); }); } // the blank in your hands is now this CD
+  if (held) { held = false; $('dlg').close(); await run(async () => { await lidTo(0); await art(d); wear(d); S.plain = false; S.slot = spot(d); st.disc = d; st.i = 0; bag = null; st.loc = 'case'; if (d.yt) yt.cue(d.yt); panel(); open(true); }); } // the blank in your hands is now this CD
   else { $('dlg').close(); if (!await choose(d, true)) return; }
   if (!ok) say('This CD plays now, but the browser had no room to remember it.', 7000); else readThenPlay(d); }
 async function readThenPlay(d) { const me = token; if (d.kind === 'yt' && !d.songs) songsFor(d).then(ok => ok && art(d, true).then(() => { if (shownCD() === d) { wear(d); panel(); } racks(); })).catch(e => console.warn(e)); if (d.kind === 'yt') { await live.wait; if (me === token) await study(); } if (me === token && st.disc === d) playTrack(0); }

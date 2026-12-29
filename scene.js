@@ -8,7 +8,7 @@ const LAB = '"Archivo Narrow","Arial Narrow",sans-serif', MARK = 'Michroma,"Aria
 export const BANDS = [31, 63, 87, 125, 175, 250, 350, 500, 700, 1000, 1400, 2000, 2800, 4000, 5600, 8000, 11200, 16000], RANGE = 15; // equalizer: hertz, and dB either way
 export const hz = f => f < 1000 ? String(f) : f / 1000 + 'k';
 const W = 4.3, F = 1.8, AMP = [.15, 1.6], EQ = [1.9, 1.3], CD = [3.35, 1.1];
-const RX = 3.52, RTOP = 2.98, PER = 12; // storage box: centre x, top surface, discs per tier
+const RX = 3.52, RTOP = 2.98, PER = 12, BOX = PER * 2, CELL = 15, CELLS = [-4.94, -2.897, 2.954, 4.997]; // storage box: centre x, top surface, discs per tier
 
 export function canvas(w, h, live) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c.getContext('2d', {willReadFrequently: !!live}); } // live: redrawn often, so kept in memory for a cheap upload
 function tex(g, srgb = true) { const t = new THREE.CanvasTexture(g.canvas); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; }
@@ -108,11 +108,17 @@ function shutterLight() { // what the sun looks like after louvred shutters and 
 }
 export const ROOMS = {
   tiles: {name: 'Tile house', built: true, bg: '#b9801f', top: plankArt, rep: [2, 1], edge: '#4a1d10', under: '#2c0f08', key: ['#fff0da', 1.55], lamp: ['#ffb870', 26], wash: .5},
-  modern: {name: 'Modern', built: true, bg: '#4a2411', edge: '#5b3218', under: '#1a0d07', key: ['#ffe6cb', 1.35], lamp: ['#ffb57a', 13], wash: .3, view: [13.6, 10.9, 3.35, 1.75], shade: 16},
+  modern: {name: 'Modern', built: true, bg: '#4a2411', edge: '#5b3218', under: '#1a0d07', key: ['#ffe6cb', 1.35], lamp: ['#ffb57a', 13], wash: .3, view: [13.6, 12.6, 2.5, 1.55], shade: 16, cabinet: true},
   shop: {name: 'CD shop', wall: shopWall, bg: '#0d7f78', top: krama, rep: [18, 4.2], edge: '#d8341a', under: '#8f1d10', key: ['#fff8ea', 2.7], lamp: ['#fff0cf', 26], wash: .7},
   market: {name: 'Night market', wall: marketWall, bg: '#14238f', edge: '#ffc21a', under: '#b6420d', key: ['#ffe9cf', 2.3], lamp: ['#ff6a3c', 80], wash: .45}
 };
 
+/* Room for a CD at place `to`: its row moves up towards the nearest gap; in a full row it changes places with the CD that stands there */
+export const rowOf = i => i < 24 ? i / 12 | 0 : 2 + ((i - 24) / 15 | 0);
+export function makeRoom(all, me, to) {
+  const from = me.at, there = new Map(all.filter(x => x !== me).map(x => [x.at, x])); me.at = to; if (!there.has(to)) return; let gap = -1; for (let i = 0; i < 144; i++) if (rowOf(i) === rowOf(to) && !there.has(i) && (gap < 0 || Math.abs(i - to) < Math.abs(gap - to) || (i === from && Math.abs(i - to) === Math.abs(gap - to)))) gap = i;
+  if (gap < 0) { there.get(to).at = from; return; } const d = gap < to ? 1 : -1; for (let i = gap + d; i !== to + d; i += d) there.get(i).at = i - d;
+}
 export function createScene(stage, on) {
   const renderer = new THREE.WebGLRenderer({antialias: true});
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -309,7 +315,8 @@ export function createScene(stage, on) {
   const rack = new THREE.Group(); scene.add(rack);
   for (const y of [.05, 1.49, 2.93]) mesh(rb(1.68, .1, 1.6, .03), oak, RX, y, .72, rack);
   const panes = []; for (const y of [.77, 2.21]) { for (const s of [-1, 1]) panes.push(quiet(mesh(new THREE.BoxGeometry(.025, 1.34, 1.5), acrylic, RX + s * .8, y, .72, rack))); panes.push(quiet(mesh(new THREE.BoxGeometry(1.6, 1.34, .025), acrylic, RX, y, -.03, rack))); }
-  const slotPos = i => new THREE.Vector3(RX - .69 + (i % PER) * .125, (i / PER | 0) % 2 ? .73 : 2.17, .74);
+  /* Places 0 to 23 are the storage box; in the Modern room 120 more follow in the cabinet: two rows of four compartments, 15 CDs in each */
+  let cabinet = false; const slotPos = i => { if (i < BOX) return new THREE.Vector3(RX - .69 + (i % PER) * .125, (i / PER | 0) % 2 ? .73 : 2.17, .74); const k = i - BOX, c = k / CELL | 0; return new THREE.Vector3(CELLS[c % 4] + .06 + k % CELL * .125, c < 4 ? -.9 : -2.365, 1.5); };
   let slots = [];
 
   /* ---------- the jewel case in your hands ---------- */
@@ -348,9 +355,9 @@ export function createScene(stage, on) {
   const frontG = new THREE.PlaneGeometry(1.205, 1.19).translate(.035, 0, .097), inlayG = new THREE.PlaneGeometry(1.38, 1.18).translate(0, 0, .006), backG = new THREE.PlaneGeometry(1.38, 1.18).rotateY(Math.PI).translate(0, 0, -.002), spineG = new THREE.PlaneGeometry(.09, 1.2).rotateY(-Math.PI / 2).translate(-CW / 2 - .002, 0, .05), touchG = new THREE.BoxGeometry(.11, CH, CW).translate(.052, 0, 0), touchM = new THREE.MeshBasicMaterial({colorWrite: false, depthWrite: false});
   function shelfCase(d, p) { // a see-through block takes the clicks, the case is what you see
     const o = quiet(mesh(touchG, touchM, p.x, p.y, p.z, rack)), c = new THREE.Group(); c.rotation.y = Math.PI / 2; o.add(c);
-    for (const [g, m] of shelfParts) { const q = mesh(g, m, 0, 0, 0, c); if (m === clear || m === glassM) quiet(q); }
-    o.userData.papers = [[frontG, d.front], [backG, d.back], [spineG, d.spine], [inlayG, d.inlay]].map(([g, pic]) => { const m = paper(.45, tex(pic)); mesh(g, m, 0, 0, 0, c); return m; });
-    return act(o, 'slot:' + d.id, d.tip);
+    for (const [g, m] of shelfParts) { if (d.lite && m !== rim) continue; const q = mesh(g, m, 0, 0, 0, c); if (m === clear || m === glassM) quiet(q); }
+    o.userData.papers = [[frontG, d.front], [backG, d.back], [spineG, d.spine], [inlayG, d.inlay]].filter(x => x[1]).map(([g, pic]) => { const m = paper(.45, tex(pic)); mesh(g, m, 0, 0, 0, c); return m; });
+    o.userData.at = d.at; o.userData.row = rowOf(d.at); return act(o, 'slot:' + d.id, d.tip);
   }
 
   /* ---------- pose: everything the app animates ---------- */
@@ -401,7 +408,7 @@ export function createScene(stage, on) {
       const e = ease(S.fly), h = Math.sin(Math.PI * e); disc.position.lerpVectors(v1, v2, e); disc.position.x = v1.x + (v2.x - v1.x) * e ** 1.4; disc.position.y += h * .7; disc.position.z += h * 1.5; disc.quaternion.slerpQuaternions(q1, q2, e).multiply(qs.setFromAxisAngle(Z, S.spin));
       if (S.grip) { disc.position.lerp(hand.p, S.grip); disc.quaternion.slerp(hand.q, S.grip); } // held between the fingers
     }
-    slots.forEach((s, i) => { s.visible = !(S.out && S.slot === i); }); besides(); tidy();
+    slots.forEach(s => { s.visible = !(S.out && S.slot === s.userData.at); }); besides(); tidy();
     caps.forEach((c, i) => { c.position.y = EY + S.eq[i] / RANGE * ET; });
     for (const n in lamps) lamps[n].emissiveIntensity = S.power && S.led[n] ? 3 : 0;
     for (const b of pressers) b.position.z += ((b.userData.z - (b.userData.t > performance.now() ? .03 : 0)) - b.position.z) * .35;
@@ -409,26 +416,28 @@ export function createScene(stage, on) {
 
   /* Real cases can't pass through each other. One on its way to another place comes right out of the row, goes along in front of the shelf and slides in where there is room;
      a step that would touch another case waits, and one that meets the case in your hand goes round in front of it. */
-  const FRONT = 2.35, CLEAR = 2.24, THICK = .112, TALL = 1.26, DEEP = 1.43;
+  let FRONT = 2.35, CLEAR = 2.24; const THICK = .112, TALL = 1.26, DEEP = 1.43;
   const free = (s, x, y, z) => !slots.some(o => { if (o === s || !o.visible) return false; const q = o.position, p = s.position, in3 = (x, y, z) => Math.abs(x - q.x) < THICK && Math.abs(y - q.y) < TALL && Math.abs(z - q.z) < DEEP; return in3(x, y, z) && !in3(p.x, p.y, p.z); });
   const lone = new THREE.Quaternion().setFromEuler(new THREE.Euler(-.12, -.1, 0, 'YXZ')), turned = new THREE.Quaternion().setFromAxisAngle(UP, -Math.PI / 2); let guest = null;
   function besides() { // the empty case of the playing CD makes room for another one: its shelf case stands in for it, in the same colours as when it is in use
-    const o = slots.find(s => s.userData.act === 'slot:' + S.aside) || null; if (guest !== o) { for (const [g, k] of [[guest, .45], [o, .8]]) g?.userData.papers.forEach(m => { m.color.setScalar(1 - k); m.emissive.setScalar(k); if (k === .8) m.map.needsUpdate = true; }); guest?.quaternion.identity(); guest?.position.copy(slotPos(Math.max(0, slots.indexOf(guest)))); guest = o; } if (!o) return;
+    const o = slots.find(s => s.userData.act === 'slot:' + S.aside) || null; if (guest !== o) { for (const [g, k] of [[guest, .45], [o, .8]]) g?.userData.papers.forEach(m => { m.color.setScalar(1 - k); m.emissive.setScalar(k); if (k === .8) m.map.needsUpdate = true; }); guest?.quaternion.identity(); guest?.position.copy(slotPos(guest.userData.at)); guest = o; } if (!o) return;
     const e = ease(S.side), [x, z, yaw] = PAIR.empty; o.position.set(REST.x + x * e, REST.y + Math.sin(Math.PI * e) * .05, REST.z + (z - REST.z) * e); o.quaternion.copy(lone).slerp(q2.setFromEuler(new THREE.Euler(-.12, yaw, 0, 'YXZ')), e).multiply(turned);
   }
-  function step(s, i) {
-    if (s === guest) return; const to = slotPos(i), q = s.position, held = carried === s; if (!s.visible) return q.copy(to); if (held) to.copy(slide); const dx = to.x - q.x, dy = to.y - q.y, floor = Math.abs(dy) > .03, out = q.z > to.z + .3;
+  function step(s) {
+    if (s === guest) return; const to = slotPos(s.userData.at), q = s.position, held = carried === s; if (!s.visible) return q.copy(to); if (held) to.copy(slide); const dx = to.x - q.x, dy = to.y - q.y; if (held) s.userData.row = -1; else if (Math.abs(dx) + Math.abs(dy) < .012) s.userData.row = rowOf(s.userData.at); const floor = Math.abs(dy) > .03 || s.userData.row !== rowOf(s.userData.at), out = q.z > to.z + .3;
     let z = held ? FRONT : to.z + (s.userData.act === 'slot:blank' && S.blank ? .95 : hover === s && !carried ? .2 : 0); if (!held && (floor || (out && Math.abs(dx) > .012))) z = FRONT;
     const k = held ? .5 : .2, go = (x, y, z) => free(s, x, y, z) && (q.set(x, y, z), true); let stuck = false;
     if (q.z > CLEAR || !(held || floor || out)) { stuck = !go(q.x + dx * k, q.y, q.z) | (!floor && !held ? !go(q.x, q.y + dy, q.z) : !go(q.x, q.y + dy * k, q.z)); }
     if (!held && out && (s.userData.round = stuck || (s.userData.round && !free(s, q.x, q.y, FRONT)))) z = FRONT + DEEP + .1; go(q.x, q.y, q.z + (z - q.z) * .2);
     if (Math.abs(dx) + Math.abs(dy) + Math.abs(z - q.z) > .004) { wakeUp(2); settle = Math.max(settle, 2); }
   }
-  function tidy() { const left = (s, i) => slotPos(i).x <= s.position.x; slots.forEach((s, i) => left(s, i) && step(s, i)); for (let i = slots.length; i--;) if (!left(slots[i], i)) step(slots[i], i); } // the front one of a row that moves goes first
+  function tidy() { const left = s => slotPos(s.userData.at).x <= s.position.x, l = [...slots].sort((a, b) => a.position.x - b.position.x); l.forEach(s => left(s) && step(s)); l.reverse().forEach(s => left(s) || step(s)); } // the front one of a row that moves goes first
 
+  let before = null; // the places as they were when the CD was taken, so that a row it only passed closes up again
   function shelve() { // the carried case follows the pointer, and the others make room for it
-    ray.setFromCamera(P, cam); const d = ray.ray, on = z => d.direction.clone().multiplyScalar((z - d.origin.z) / d.direction.z).add(d.origin), at = on(1.45); slide.copy(on(FRONT + .71)).setZ(FRONT); /* pointed at where the spines stand, held in front of them */ slide.x = Math.min(RX + 1.1, Math.max(RX - 1.1, slide.x)); slide.y = Math.min(2.6, Math.max(.65, slide.y));
-    const n = slots.length - (slots.at(-1)?.userData.act === 'slot:blank' ? 1 : 0), to = Math.min(n - 1, (at.y > 1.49 ? 0 : PER) + Math.min(PER - 1, Math.max(0, Math.round((at.x - (RX - .69)) / .125)))), from = slots.indexOf(carried); if (to !== from) { const out = slots[S.slot]; slots.splice(to, 0, slots.splice(from, 1)[0]); if (S.out && out) S.slot = slots.indexOf(out); }
+    ray.setFromCamera(P, cam); const d = ray.ray, on = z => d.direction.clone().multiplyScalar((z - d.origin.z) / d.direction.z).add(d.origin), at = on(1.45), low = on(2.21), near = (v, a, b) => Math.min(b, Math.max(a, v)); slide.copy(on(FRONT + .71)).setZ(FRONT); /* pointed at where the spines stand, held in front of them */ slide.x = cabinet ? near(slide.x, -5.1, 7.1) : near(slide.x, RX - 1.1, RX + 1.1); slide.y = near(slide.y, cabinet ? -2.5 : .65, 2.6);
+    let to = carried.userData.at; if (!cabinet || (at.y > 0 && Math.abs(at.x - RX) < 1.1)) to = (at.y > 1.49 ? 0 : PER) + near(Math.round((at.x - (RX - .69)) / .125), 0, PER - 1); else if (low.y < .1) { const c = CELLS.reduce((b, x, i) => Math.abs(low.x - x - .97) < Math.abs(low.x - CELLS[b] - .97) ? i : b, 0); to = BOX + (low.y > -1.6 ? 0 : CELL * 4) + c * CELL + near(Math.round((low.x - CELLS[c] - .11) / .125), 0, CELL - 1); }
+    before ??= {at: new Map(slots.map(s => [s, s.userData.at])), slot: S.slot}; if (to === carried.userData.at) return; const out = S.out && slots.find(s => before.at.get(s) === before.slot); before.at.forEach((a, s) => { s.userData.at = a; }); makeRoom(slots.map(s => s.userData), carried.userData, to); if (out) S.slot = out.userData.at;
   }
 
   /* Hundreds of small parts never move by themselves: feet, panels, screws, tiles. Those of one material are joined into one shape, so a picture takes far fewer drawings. */
@@ -464,7 +473,7 @@ export function createScene(stage, on) {
   });
   dom.addEventListener('pointerleave', () => { if (!down) picked = null; hover = null; on.tip(''); });
   const up = e => { if (!down) return; const d = down; down = null; orbit.enabled = !S.near; dom.style.cursor = 'grab'; if (d.hold === 'disc') return on.drop(e.type === 'pointerup' && hand.way);
-    if (d.hold === 'slot') { if (carried) { carried = null; wakeUp(60); on.arrange(slots.map(s => s.userData.act.slice(5)).filter(i => i !== 'blank')); } return; } if (e.type === 'pointerup' && d.moved < 7 && d.o && !d.o.userData.knob) { d.o.userData.t = performance.now() + 130; on.tip(''); on.act(d.o.userData.act); } };
+    if (d.hold === 'slot') { if (carried) { carried = before = null; wakeUp(60); on.arrange(Object.fromEntries(slots.map(s => [s.userData.act.slice(5), s.userData.at]).filter(x => x[0] !== 'blank'))); } return; } if (e.type === 'pointerup' && d.moved < 7 && d.o && !d.o.userData.knob) { d.o.userData.t = performance.now() + 130; on.tip(''); on.act(d.o.userData.act); } };
   dom.addEventListener('pointerup', up); dom.addEventListener('pointercancel', up);
   dom.addEventListener('dblclick', e => { const k = pick(e)?.userData.knob; if (k && k !== 'vol') on.knob(k, null); });
   dom.addEventListener('wheel', e => { const k = pick(e)?.userData.knob; if (k && k === picked) { e.preventDefault(); e.stopImmediatePropagation(); on.knob(k, -Math.sign(e.deltaY), true); } }, {capture: true, passive: false});
@@ -479,19 +488,20 @@ export function createScene(stage, on) {
   const stageSize = new ResizeObserver(() => { size(); if (ready) renderer.render(scene, cam); }); stageSize.observe(stage); size(); // drawn at once, as resizing empties the picture
 
   const setMap = (m, t) => { const old = m.map; if (old && old !== white) old.dispose(); if (!old !== !t) m.needsUpdate = true; m.map = t; if (m.emissiveMap) m.emissiveMap = t; };
-  /* Modern: a warm living room. The hi-fi stands on a walnut cabinet with records, between two plants, under three framed pictures */
+  /* Modern: a warm living room. The hi-fi stands on a walnut cabinet for CDs, between two plants, under three framed pictures */
   function buildModern() {
     const H = new THREE.Group(), Z = -3.1, FL = -4.75, MID = 1, R = Math.random, put = (g, m, x, y, z, p = H) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; p.add(o); return o; }, lathe = (pts, n = 48) => new THREE.LatheGeometry(pts.map(p => new THREE.Vector2(...p)), n); scene.add(H);
     const walnut = M({map: tex(grain('#7d4c29', '#3f2210', '#b0774a')), roughness: .46, clearcoat: .35}), inner = M({map: walnut.map, color: '#6d5444', roughness: .7}), black = M({color: '#141312', roughness: .5}), cream = M({color: '#d8cbb6', roughness: .95});
     put(new THREE.PlaneGeometry(44, 26), M({color: '#6e3a20', roughness: .96}), MID, FL + 13, Z).castShadow = false; put(new THREE.BoxGeometry(44, .42, .09), M({color: '#5f301a', roughness: .75}), MID, FL + .21, Z + .05);
     const floor = put(new THREE.PlaneGeometry(44, 26), M({map: wrapT(tex(boardsArt()), 3, 2.6), roughness: .4, clearcoat: .4}), MID, FL, Z + 13); floor.rotation.x = -Math.PI / 2; floor.castShadow = false; const rug = put(new RoundedBoxGeometry(13.2, .07, 5.4, 2, .03), M({map: tex(rugArt()), roughness: 1}), MID + .3, FL + .035, 5.9); rug.castShadow = false;
-    // the cabinet: 12 wide, open at both sides for records, an amplifier shelf and three drawers in the middle
+    // the cabinet: 12 wide, open at both sides for CDs, an amplifier shelf and three drawers in the middle
     const CWD = 12.2, CHT = 3.15, D0 = -2.35, D1 = 2.35, DP = D1 - D0, ZC = (D0 + D1) / 2, t = .16, bay = 4.05, plank = (w, h, d, x, y, z, m = walnut) => put(rb(w, h, d, .025), m, x, y, z);
     plank(CWD, t, DP, MID, -t / 2, ZC); plank(CWD, t, DP, MID, -CHT + t / 2, ZC); for (const s of [-1, 1]) { plank(t, CHT - t * 2, DP, MID + s * (CWD - t) / 2, -CHT / 2, ZC); plank(t * .8, CHT - t * 2, DP - .1, MID + s * (CWD / 2 - bay - t), -CHT / 2, ZC - .05); } put(new THREE.BoxGeometry(CWD - .2, CHT - .2, .06), inner, MID, -CHT / 2, D0 + .06);
     const DW = CWD - bay * 2 - t * 3; plank(DW, t * .7, DP - .1, MID, -.82, ZC - .05); put(rb(DW - .35, .42, 2.6, .03), black, MID, -.52, .55); for (let i = 0; i < 3; i++) { const h = (CHT - t * 2 - .74) / 3, y = -.88 - h * (i + .5); plank(DW - .05, h - .04, .12, MID, y, D1 - .1); put(rb(.62, .1, .05, .02), M({color: '#2a1508', roughness: .5}), MID, y, D1 - .02); }
     for (const s of [-1, 1]) { for (const z of [D0 + .5, D1 - .5]) { const l = put(new THREE.CylinderGeometry(.17, .095, -FL - CHT + .06, 20), walnut, MID + s * (CWD / 2 - 1.15), (FL - CHT) / 2, z); l.rotation.z = s * .13; } } plank(CWD - 1.9, .2, .16, MID, -CHT - .1, D1 - .5); plank(CWD - 1.9, .2, .16, MID, -CHT - .1, D0 + .5);
-    // records: thin sleeves side by side, the last few leaning
-    const tint = new THREE.Color(), q = new THREE.Object3D(), backs = ['#e8dfca', '#d9cdb4', '#f1ebdd', '#1d1b1a', '#2b2724', '#8d2f1f', '#b9862d', '#27463f', '#6b7d86', '#44302a', '#c8b592', '#383f55', '#a9562b', '#efe6d2']; for (const s of [-1, 1]) { const n = 62, o = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), M({roughness: .75}), n), x0 = MID + s * (CWD / 2 - bay / 2 - t) - bay / 2 + .06; let x = x0, k = 0; while (k < n) { const w = .035 + R() * .035, h = 2.42 + R() * .14, lean = k > n - 12 ? Math.min(.16, (k - n + 12) * .016) : 0; q.position.set(x + w / 2 + Math.sin(lean) * h / 2, -CHT + t + h / 2 * Math.cos(lean) + .01, D1 - 1.62 - R() * .09); q.rotation.set(0, 0, -lean); q.scale.set(w, h, 2.45); q.updateMatrix(); o.setMatrixAt(k, q.matrix); o.setColorAt(k, tint.set(backs[R() * backs.length | 0]).offsetHSL(0, 0, R() * .06 - .03)); x += w + .004 + lean * .02; k++; } o.castShadow = o.receiveShadow = true; H.add(o); }
+    // compartments for CDs on both sides: a shelf, a divider and a back just behind the cases
+    for (const s of [0, 2]) { const x = CELLS[s]; plank(3.99, .1, DP - .12, x + 1.993, -1.575, ZC - .06); plank(.1, CHT - t * 2, DP - .12, CELLS[s + 1] - .05, -CHT / 2, ZC - .06); put(new THREE.BoxGeometry(3.99, CHT - t * 2, .05), inner, x + 1.993, -CHT / 2, .72); }
+    const tint = new THREE.Color();
     // plants: heart-shaped leaves on arching stems, in matt black pots
     const heart = new THREE.Shape(); heart.moveTo(0, 0); heart.bezierCurveTo(-.16, -.2, -.56, -.12, -.5, .28); heart.bezierCurveTo(-.45, .62, -.14, .82, 0, 1.08); heart.bezierCurveTo(.14, .82, .45, .62, .5, .28); heart.bezierCurveTo(.56, -.12, .16, -.2, 0, 0); const leafG = new THREE.ShapeGeometry(heart, 10), LP = leafG.attributes.position, LU = leafG.attributes.uv; for (let i = 0; i < LP.count; i++) { const x = LP.getX(i), y = LP.getY(i); LU.setXY(i, x + .5, (y + .15) / 1.25); LP.setZ(i, Math.abs(x) * .32 - y * y * .3); } leafG.computeVertexNormals();
     const leafM = M({map: tex(leafArt()), roughness: .42, side: THREE.DoubleSide}), stem = M({color: '#3d5a2c', roughness: .7}), UPV = new THREE.Vector3(0, 0, 1);
@@ -541,16 +551,16 @@ export function createScene(stage, on) {
   function setRoom(id) {
     still = ''; wakeUp();
     const r = ROOMS[id] || ROOMS.tiles; if (r === ROOMS.tiles) house ??= buildHouse(); if (r === ROOMS.modern) modern ??= buildModern(); if (house) house.visible = r === ROOMS.tiles; if (modern) modern.visible = r === ROOMS.modern; board.visible = under.visible = r !== ROOMS.modern; bg.visible = !r.built; const rep = (t, x, y) => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(x, y); return t; }, w = r.wall && tex(r.wall()); if (w) setMap(bg.material, w); scene.background.set(r.bg);
-    cloth.visible = !!r.top; if (r.top) setMap(cloth.material, rep(tex(r.top()), ...r.rep)); board.material.color.set(r.edge); under.material.color.set(r.under); key.color.set(r.key[0]); key.intensity = r.key[1]; lampL.color.set(r.lamp[0]); lampL.intensity = r.lamp[1]; wash.intensity = r.wash; const b = r.shade || 7; Object.assign(key.shadow.camera, {left: -b, right: b, bottom: r.shade ? -9 : -5}); key.shadow.camera.updateProjectionMatrix(); if (size.room !== r) { size.room = r; size(); }
+    cloth.visible = !!r.top; if (r.top) setMap(cloth.material, rep(tex(r.top()), ...r.rep)); board.material.color.set(r.edge); under.material.color.set(r.under); key.color.set(r.key[0]); key.intensity = r.key[1]; lampL.color.set(r.lamp[0]); lampL.intensity = r.lamp[1]; wash.intensity = r.wash; const b = r.shade || 7; Object.assign(key.shadow.camera, {left: -b, right: b, bottom: r.shade ? -9 : -5}); key.shadow.camera.updateProjectionMatrix(); cabinet = !!r.cabinet; [FRONT, CLEAR] = cabinet ? [3.22, 3.08] : [2.35, 2.24]; if (size.room !== r) { size.room = r; size(); }
   }
   return {
     setRoom, S, K, vfd, spec, turn, zoom, show, cones, hang, paint() { A.paint(); E.paint(); C.paint(); tray.userData.paint(); },
     setArt(a) { setMap(frontM, tex(a.front)); setMap(backM, tex(a.back)); setMap(spineM, tex(a.spine)); setMap(inlayM, tex(a.inlay)); setMap(insideM, tex(a.inside)); S.label = !!a.label; setMap(labelM, a.label ? tex(a.label) : white); wakeUp(); },
-    setRack(list) { still = ''; carried = null; wakeUp(); // [{id, tip, front, spine}] in slot order
+    setRack(list) { still = ''; carried = before = null; wakeUp(); // [{id, tip, front, spine}] in slot order
       for (const s of slots) { rack.remove(s); hits.splice(hits.indexOf(s), 1); s.userData.papers.forEach(m => { m.map.dispose(); m.dispose(); }); }
-      slots = list.slice(0, PER * 2).map((d, i) => shelfCase(d, slotPos(i)));
+      slots = list.map(d => shelfCase(d, slotPos(d.at)));
     },
-    capacity: PER * 2, async prepare() { // gets every material ready in the background, once, with the room's own lights
+    get cabinet() { return cabinet; }, get capacity() { return cabinet ? BOX + CELL * 8 : BOX; }, async prepare() { // gets every material ready in the background, once, with the room's own lights
       const spare = [labelM, plainM].map(m => { const o = new THREE.Mesh(new THREE.PlaneGeometry(.01, .01), m); o.visible = false; scene.add(o); return o; }); try { await renderer.compileAsync(scene, cam); } catch { /* it is then done on the first frame */ } spare.forEach(o => scene.remove(o)); ready = true; wakeUp(60);
     },
     render(changed) {
