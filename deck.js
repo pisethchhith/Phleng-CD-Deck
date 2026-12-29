@@ -111,12 +111,16 @@ function amp() {
   const s2 = new ChannelSplitterNode(ac, {numberOfOutputs: 2}); N.clip.connect(s2); an = [0, 1].map(c => { const a = new AnalyserNode(ac, {fftSize: 2048}); s2.connect(a, c); return a; }); anS = new AnalyserNode(ac, {fftSize: 4096, smoothingTimeConstant: 0}); N.clip.connect(anS);
   el.addEventListener('ended', () => ended()); el.addEventListener('error', () => { if (el.getAttribute('src')) { st.mode = 'stop'; say('This browser can’t play that file.'); } });
   /* The loudspeakers get what the amplifier sends out, volume and balance included, split at 550 Hz and 3.8 kHz like the real ones */
-  const sp3 = N.speakers = new ChannelSplitterNode(ac, {numberOfOutputs: 2}); N.out.connect(sp3); N.ways = [0, 1].map(c => Object.fromEntries([['low', [['lowpass', 550]]], ['mid', [['highpass', 550], ['lowpass', 3800]]], ['top', [['highpass', 3800]]]].map(([k, f]) => { let n = sp3, from = c; for (const [type, frequency] of f) { const b = B({type, frequency}); n.connect(b, from); n = b; from = 0; } const a = new AnalyserNode(ac, {fftSize: 1024}); n.connect(a, from); return [k, a]; })));
+  const sp3 = N.speakers = new ChannelSplitterNode(ac, {numberOfOutputs: 2}); N.out.connect(sp3); N.ways = [0, 1].map(c => Object.fromEntries([['low', [['lowpass', 550], ['lowpass', 55]]], ['mid', [['highpass', 550], ['lowpass', 3800]]], ['top', [['highpass', 3800]]]].map(([k, f]) => { let n = sp3, from = c; for (const [type, frequency] of f) { const b = B({type, frequency}); n.connect(b, from); n = b; from = 0; } const a = new AnalyserNode(ac, {fftSize: k === 'low' ? 1024 : 256}); n.connect(a, from); return [k, a]; })));
   tone();
 }
-const wave = new Float32Array(1024), cone = [{low: 0, mid: 0, top: 0}, {low: 0, mid: 0, top: 0}];
-function push(dt) { // how far each cone stands out now: it swells with the loudness of its own band and trembles with the wave itself. A cone's own travel is too small and too fast to see, so quiet music is shown larger
-  if (!N?.ways || calm) return; N.ways.forEach((w, c) => { for (const k in w) { let v = 0; if (st.mode === 'play' || Math.abs(cone[c][k]) > .002) { w[k].getFloatTimeDomainData(wave); let e = 0; for (let i = 0; i < 1024; i++) e += wave[i] * wave[i]; v = Math.tanh(Math.sqrt(e / 1024) * 16) * .7 + Math.tanh(wave[1023] * 10) * .3; } cone[c][k] += (v - cone[c][k]) * Math.min(1, dt * (v > cone[c][k] ? 45 : 16)); } }); deck.cones(cone);
+/* Where each cone stands. A driver in a closed box moves with the wave itself up to its resonance, near 55 Hz, and four times less for every octave above it: the second low-pass does exactly that.
+   Bass cones get the five places they passed through in the last 20 ms, from deep to near, so that fast notes blur and slow ones don't. */
+const wave = new Float32Array(1024), still5 = [0, 0, 0, 0, 0], cone = [0, 1].map(() => ({low: still5, mid: 0, top: 0}));
+let pushed = 0;
+function push(now) { // some 30 pictures a second, as on film: every one means drawing the whole scene, and the blur fills the time between
+  if (!N?.ways || calm || now - pushed < 30) return; pushed = now; N.ways.forEach((w, c) => { for (const k in w) { w[k].getFloatTimeDomainData(wave); if (k !== 'low') { cone[c][k] = Math.tanh(wave[0] * 9); continue; }
+    const n = Math.min(1024, ac.sampleRate * .02 | 0), l = []; for (let i = 1024 - n; i < 1024; i += 8) l.push(wave[i]); l.sort((a, b) => a - b); cone[c].low = [.08, .29, .5, .71, .92].map(q => Math.tanh(l[l.length * q | 0] * 14)); } }); deck.cones(cone);
 }
 let fxT;
 function tone() {
@@ -821,7 +825,7 @@ setInterval(() => {
   if (performance.now() > st.msgT && $('say').textContent) $('say').textContent = '';
 }, 200);
 function frame(now) {
-  requestAnimationFrame(frame); const dt = Math.min(.05, (now - last) / 1000); last = now; const want = !calm && st.loc === 'in' && (st.mode === 'play' || st.mode === 'read') ? 9 : 0; spin += (want - spin) * Math.min(1, dt * (want ? 1.6 : 6)); if (!st.view) S.spin += spin * dt; push(dt);
+  requestAnimationFrame(frame); const dt = Math.min(.05, (now - last) / 1000); last = now; const want = !calm && st.loc === 'in' && (st.mode === 'play' || st.mode === 'read') ? 9 : 0; spin += (want - spin) * Math.min(1, dt * (want ? 1.6 : 6)); if (!st.view) S.spin += spin * dt; push(now);
   let changed = false; if (now - tick >= TICK - 2) { tick = now - tick > 200 ? now : tick + TICK; motion(); changed = showDisplays(now); } deck.render(changed); // the light displays run at 30 frames a second
 }
 if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) setInterval(() => fetch('api/ping').catch(() => {}), 60000); // keeps the local helper awake while the deck is open
