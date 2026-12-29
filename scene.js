@@ -269,7 +269,7 @@ export function createScene(stage, on) {
   /* ---------- CD storage box: two wooden tiers with clear sides ---------- */
   const rack = new THREE.Group(); scene.add(rack);
   for (const y of [.05, 1.49, 2.93]) mesh(rb(1.68, .1, 1.6, .03), oak, RX, y, .72, rack);
-  for (const y of [.77, 2.21]) { for (const s of [-1, 1]) quiet(mesh(new THREE.BoxGeometry(.025, 1.34, 1.5), acrylic, RX + s * .8, y, .72, rack)); quiet(mesh(new THREE.BoxGeometry(1.6, 1.34, .025), acrylic, RX, y, -.03, rack)); }
+  const panes = []; for (const y of [.77, 2.21]) { for (const s of [-1, 1]) panes.push(quiet(mesh(new THREE.BoxGeometry(.025, 1.34, 1.5), acrylic, RX + s * .8, y, .72, rack))); panes.push(quiet(mesh(new THREE.BoxGeometry(1.6, 1.34, .025), acrylic, RX, y, -.03, rack))); }
   const slotPos = i => new THREE.Vector3(RX - .69 + (i % PER) * .125, (i / PER | 0) % 2 ? .73 : 2.17, .74);
   let slots = [];
 
@@ -331,7 +331,8 @@ export function createScene(stage, on) {
   /* The clear parts are drawn tray, disc, lid, or the other way round when seen from behind: the lid is always on the tray's front side, so the nearest layer comes last. Within a layer the
      order never changes; sorted by distance, parts swapped places while turning and the side strip flickered. */
   const edge = rim.clone(); edge.depthWrite = false; const parts = []; for (const g of [box, disc]) g.traverse(o => { if (!o.isMesh) return; if (o.material === rim) o.material = edge; let layer = g === disc ? 1 : 0; for (let p = o; p; p = p.parent) if (p === lid) layer = 2; parts.push({o, layer, clear: o.material.transparent, n: parts.length / 1000}); });
-  let drawn = ''; function layers() { const front = v1.setFromMatrixColumn(box.matrixWorld, 2).dot(v2.copy(cam.position).sub(box.position)) > 0, inCase = S.fly < .5, key = front + '' + inCase; if (key === drawn) return; drawn = key; // a disc left in the player stays in the room, and in the dark with it
+  let drawn = ''; function layers() { const front = v1.setFromMatrixColumn(box.matrixWorld, 2).dot(v2.copy(cam.position).sub(box.position)) > 0, inCase = S.fly < .5, held = S.near > 0, key = [front, inCase, held].join(); if (key === drawn) return; drawn = key; for (const o of panes) o.renderOrder = held ? 0 : 20; // the storage box's glass goes over a case behind it, but stays in the dark room when one is in your hand
+    // a disc left in the player stays in the room, and in the dark with it
     for (const {o, layer, clear, n} of parts) o.renderOrder = layer === 1 && !inCase ? 0 : clear ? 7 + (front ? layer : 2 - layer) + n : 6; } for (const m of [backM, frontM, spineM, inlayM, insideM, strip, discM, plainM, labelM, shinyM]) m.transparent = true;
   let lit = true; const roomLight = on => { if (on !== lit) { lit = on; for (const g of [box, disc]) g.traverse(o => { o.receiveShadow = on; }); } }; // in the hand no shadow of the room falls on it
   const near2 = (a, b) => a + Math.round((b - a) / (Math.PI * 2)) * Math.PI * 2; // the same direction, the short way round
