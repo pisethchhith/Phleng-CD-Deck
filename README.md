@@ -40,6 +40,7 @@ The same folder works as a website on [Vercel](https://vercel.com). Import this 
 - `mech.mp3`: the sounds of the tray, the disc and the buttons
 - `speaker.html`: the small window that plays YouTube's sound on the website, where there is no desktop program to do it
 - `api/yt.js`: the website's helper for YouTube video and playlist details. Song lists of one-video albums need a free YouTube Data API v3 key, kept only in Vercel as the environment variable `YOUTUBE_API_KEY`
+- `vercel.json`: the website's safety rules (which places the page may load from). After changing a script written inside a page, or adding an outside service, update them; `node test/rules.mjs` tells what is missing. The request limit is a firewall rule in Vercel itself
 - `server.py`: local server, YouTube video details, and the desktop version's own sound output
 - `deck.ico`: the app icon
 
