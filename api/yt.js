@@ -19,7 +19,24 @@ function find(o, key) { // the first value under this name, however deep
   return null;
 }
 
+function all(o, key, out = []) { // every value under this name
+  if (o && typeof o === 'object') for (const [k, v] of Object.entries(o)) { if (k === key) out.push(v); all(v, key, out); }
+  return out;
+}
+
+async function playlist(id) { // its first 100 videos, as server.py does
+  const page = await (await fetch(`https://www.youtube.com/playlist?list=${id}&hl=en`, {headers: {'User-Agent': 'Mozilla/5.0', 'Accept-Language': 'en'}, signal: AbortSignal.timeout(8000)})).text(), data = objectAfter(page, /ytInitialData\s*=\s*(?=\{)/) || {};
+  const songs = all(data, 'lockupViewModel').map(v => ({v: v.contentId, title: v.metadata?.lockupMetadataViewModel?.title?.content || '', author: all(v, 'metadataParts').flat().find(x => x.text)?.text.content || '', ok: v.contentType === 'LOCKUP_CONTENT_TYPE_VIDEO', len: (all(v, 'thumbnailBadgeViewModel').map(b => b.text).find(t => /^[\d:]+$/.test(t)) || '').split(':').reduce((a, n) => a * 60 + +n, 0)}));
+  const owner = all(data.header, 'avatarStackViewModel').find(s => s.text)?.text.content || '';
+  return {title: all(data, 'playlistMetadataRenderer')[0]?.title || '', author: owner.replace(/^by /, ''), songs: songs.filter(s => s.ok && s.len).map(({ok, ...s}) => s)};
+}
+
 module.exports = async (req, res) => {
+  const list = String(req.query.list || '');
+  if (list) {
+    if (!/^[\w-]{12,64}$/.test(list)) return res.status(400).json({error: 'Not a playlist id'});
+    const p = await playlist(list).catch(() => ({songs: []})); res.setHeader('Cache-Control', p.songs.length ? 's-maxage=3600' : 'no-store'); return res.status(p.songs.length ? 200 : 502).json(p);
+  }
   const id = String(req.query.id || '');
   if (!/^[\w-]{11}$/.test(id)) return res.status(400).json({error: 'Not a video id'});
   const info = {title: '', author: '', length: 0, description: '', date: ''};

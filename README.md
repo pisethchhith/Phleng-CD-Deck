@@ -16,7 +16,7 @@ The same folder works as a website on [Vercel](https://vercel.com). Import this 
 
 ## Use it
 
-- **Insert CD**: choose audio files, a folder, or a YouTube link. The blank CD in the box does the same.
+- **Insert CD**: choose audio files, a folder, or a YouTube link. A playlist link becomes one CD, each video a song (up to 100; public or unlisted). The blank CD in the box does the same.
 - **Look through your albums while one plays**: click any other CD in the box. The music goes on while you read its songs, turn it and open it. **Play this instead** changes the CD; the eject button brings back the one in the player.
 - **By hand**: click a CD in the box, press **Open the case**, drag the disc onto the tray (or click it), then press the tray. Drag it back the same way after pressing the eject button.
 - **Look at a CD**: click its case to pick it up. Drag to turn it, scroll or pinch to zoom, right-drag (or two fingers) to move it, click it to open or close it, R to straighten it, Esc to put it down. In the open case, click the disc to play it. **Read the back** (or B) starts with the back.
@@ -26,7 +26,7 @@ The same folder works as a website on [Vercel](https://vercel.com). Import this 
 - **The loudspeakers**: a pair after the Spendor Classic 200. Each cone moves with its own part of the sound (woofers below 550 Hz, mid-range, tweeter above 3.8 kHz), after the volume, balance and equalizer. With YouTube they move once live sound is on.
 - **YouTube**: press **Share** once when the browser asks. That turns on the displays, the equalizer and the disc for the whole visit. In the desktop version the sound then comes straight out of your PC. On the website it comes out of a small sound window; keep that open. If you say no, YouTube simply plays on its own.
 - **Equalizer in the side panel**: click it once to unlock it, then drag or scroll a band.
-- **Covers and disc**: read live from each YouTube video. If the video shows a turning disc behind the covers, the deck films one turn while you add the CD (about 20 seconds, silent, after you press Share) and rebuilds the whole disc. Then the album plays. Add the same link again to retry. When there is no back cover, one is designed from the front. You can also use photos of your own front, back and disc.
+- **Covers and disc**: read live from each YouTube video. A cover that stands alone in the picture is cut out along its own edges; a wide photo stays whole under the album's name. If the video shows a turning disc behind the covers, the deck films one turn while you add the CD (about 20 seconds, silent, after you press Share) and rebuilds the whole disc. Then the album plays. Add the same link again to retry. When there is no back cover, one is designed from the front. You can also use photos of your own front, back and disc.
 
 ## Files
 

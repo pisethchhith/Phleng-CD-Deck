@@ -28,10 +28,26 @@ export function parseTracks(text) {
   const out = [];
   for (const line of String(text || '').split('\n')) {
     const m = line.match(/(?:(\d{1,2}):)?(\d{1,3}):(\d{2})(?!\d)/); if (!m) continue;
-    const t = line.replace(m[0], ' ').replace(/[\u200b\ufeff]/g, '').replace(/^[\s|()[\]\-–—•.:▶►]+|[\s|\-–—•:▶►]+$/g, '').replace(/^[\d០-៩]{1,3}[.)\s:-]+/, '').trim(), a = t.match(/^(.+?)\s*\(([^()]+)\)$/);
+    const t = line.replace(m[0], ' ').replace(/^\s*[-–—~]\s*(?:\d{1,2}:)?\d{1,3}:\d{2}/, '').replace(/[\u200b\ufeff]/g, '').replace(/^[\s|()[\]\-–—•.:▶►]+|[\s|\-–—•:▶►]+$/g, '').replace(/^[\d០-៩]{1,3}[.)\s:-]+/, '').replace(/^[\s|•·\-–—]+/, '').trim(), a = t.match(/^(.+?)\s*\(([^()]+)\)$/);
     out.push({s: (+m[1] || 0) * 3600 + +m[2] * 60 + +m[3], title: (a ? a[1] : t) || `Track ${out.length + 1}`, artist: a ? a[2] : ''});
   }
+  if (!/[\u1780-\u17ff]/.test(out.map(t => t.title).join('')) && out.filter(t => t.artist).length <= out.length / 2) for (const t of out) if (t.artist) { t.title += ` (${t.artist})`; t.artist = ''; } // foreign lists: "So Easy (To Fall In Love)" is all title, unless most lines name a singer
   return out.sort((a, b) => a.s - b.s).filter((t, i, l) => !i || t.s > l[i - 1].s);
+}
+/* The album and the singer in a foreign video's or playlist's title, without "full album", "playlist", years, signs and the like */
+export function albumName(raw, channel = '') {
+  const same = x => x.toLowerCase().replace(/\s*-\s*topic$|official|vevo|[^\p{L}\d]/gu, ''), tidy = x => x.replace(/["“”]/g, '').replace(/^[\s\-–—~|•:,.+]+|[\s\-–—~|•:,+]+$|\s\.+$/g, '').replace(/\s+/g, ' ');
+  const NOISE = /\b(?:full|complete|entire)\s+(?:\w+\s+)?(?:album|playlist|collection|concert|lp)s?\b(?:\s*#?\d{1,4}\b)?|\b[áa]lbum completo\b|^\W*playlists?\b|\bplaylists?\b(?:\s+(?:song|updated))*(?:\s+(?:19|20)\d\d)?\W*$|\s[-–]\s*(?:19|20)\d\d\W*$|\b(?:HD|HQ|4K)(?:\s+quality)?\b|\bnon[- ]?stop\b|\bofficial\s+(?:music\s+)?(?:video|audio)\b|\b(?:full\s+)?lyrics?(?:\s+video)?\b|\bvisuali[sz]er\b|[#@]\S+/gi;
+  const t = raw.replace(/[˚⋆ツ♡]/g, ' ').normalize('NFKD').replace(/[\u0323-\u0333\u200b-\u200f\ufe0f\ufeff]/g, '').normalize('NFC').replace(/[\p{Extended_Pictographic}\u2600-\u27bf♩-♯｡]/gu, ' ').replace(/[([【{][^()[\]【】{}]*[)\]】}](?:\s*(?:19|20)\d\d\b)?/g, m => m.search(NOISE) > 0 || /playlist/i.test(m) || /\b(?:19|20)\d\d\b/.test(m) ? ' ' : m);
+  let p = t.replace(NOISE, ' ').split(/\s+[-–—~•]+\s+|\s*[|│ㅣ]\s*|\s+II\s+/).map(x => tidy(x.replace(NOISE, ' '))).filter(x => /[\p{L}\d]/u.test(x)); if (p.length > 1 && /^album$/i.test(p[0])) p.shift(); if (p.length === 1 && /^[^:]{3,40}:\s/.test(p[0])) p = p[0].split(/:\s+(.*)/).slice(0, 2); if (!p.length) return {title: raw.trim(), artist: ''};
+  const HITS = /\b(?:greatest|best|top|all[- ]time)\b/i, [a, b] = p; if (p.some(x => HITS.test(x))) { // a collection: the singer stands after "the best of" or before "greatest hits", else in the other part
+    const lean = x => tidy((x || '').replace(/\b(?:19|20)\d\d\b(?:\s+mix\b)?|\bplaylist\b|^the$/gi, '')), of = x => lean(x.match(/^(?:the\s+)?(?:very\s+)?best\b(?:\s+\w+)?\s+of\s+(?!all\b)(.{2,40})$/i)?.[1]), front = x => /^(?:the\s+)?(?:very\s+)?best\b/i.test(x) ? '' : lean(x.match(/^(.{2,40}?)\s+(?:the\s+)?(?:very\s+)?(?:greatest|best|top|all[- ]time)\b/i)?.[1]);
+    const n = p.map(of).find(Boolean) || p.map(front).find(Boolean) || lean(p.find(x => !HITS.test(x))); return n ? {title: /hits/i.test(raw) ? 'Greatest Hits' : 'Best Songs', artist: n} : {title: a, artist: ''}; }
+  if (!b) { const q = t.match(/^\s*([^"“]{3,40}?)\s*["“]([^"”]+)["”]/); return q ? {title: tidy(q[2]), artist: tidy(q[1])} : {title: a, artist: ''}; }
+  return channel && same(channel) === same(b) ? {title: a, artist: b} : {title: b, artist: a};
+}
+/* One song's name from its own video's title: without the singer in front and the "(Official Video)" behind */
+export function songName(raw, who = '') { const t = raw.replace(/\s*[([](?:[^()[\]]*\b(?:official|lyrics?|audio|video|visuali[sz]er|HD|HQ|4K)\b[^()[\]]*)[)\]]/gi, '').trim(), cut = t.search(/\s[-–—|]\s/); return (who && cut > 0 && t.slice(0, cut).toLowerCase().includes(who.toLowerCase()) ? t.slice(cut + 3) : t).trim() || raw;
 }
 function parseCredits(text) { // "Composer: name" lines, in English or Khmer
   const c = {}; for (const l of String(text || '').replace(/[\u200b\ufeff]/g, '').split('\n')) { const f = l.match(/^\s*ផលិតកម្ម\s*(?!ទាំង)([^:៖]{2,50})$/); if (f) c.label ||= f[1].trim(); const m = l.match(/^\s*([^:៖]{2,40}?)\s*[:៖]\s*(\S.*)$/); if (!m) continue; if (/^\s*album\s*$/i.test(m[1])) c.album ||= m[2].replace(/^#|\s*\([^()]*\)\s*$/g, '').trim(); else if (!c.composer && /និពន្ធ|compos|written by|lyric|songwriter/i.test(m[1])) c.composer = m[2].trim(); else if (!c.arranger && /សម្រួល|arrang/i.test(m[1])) c.arranger = m[2].trim(); } return c;
@@ -44,7 +60,7 @@ function fmtDate(d) {
 /* ---------- reading audio files ---------- */
 const img = u => new Promise((ok, no) => { const i = new Image(); if (/^http/.test(u)) i.crossOrigin = 'anonymous'; i.onload = () => ok(i); i.onerror = no; i.src = u; });
 const cover = (g, i, w, h) => { const k = Math.max(w / i.width, h / i.height); g.drawImage(i, (w - i.width * k) / 2, (h - i.height * k) / 2, i.width * k, i.height * k); };
-async function shrink(blob) { const u = URL.createObjectURL(blob); try { const g = canvas(700, 700); g.fillStyle = '#fff'; g.fillRect(0, 0, 700, 700); cover(g, await img(u), 700, 700); return g.canvas.toDataURL('image/jpeg', .86); } catch { return null; } finally { URL.revokeObjectURL(u); } }
+async function shrink(blob) { const u = URL.createObjectURL(blob); try { const i = await img(u), k = Math.min(1, 760 / Math.min(i.width, i.height)), g = canvas(Math.round(i.width * k), Math.round(i.height * k)); g.fillStyle = '#fff'; g.fillRect(0, 0, g.canvas.width, g.canvas.height); g.imageSmoothingQuality = 'high'; g.drawImage(i, 0, 0, g.canvas.width, g.canvas.height); return g.canvas.toDataURL('image/jpeg', .86); } catch { return null; } finally { URL.revokeObjectURL(u); } }
 const duration = f => new Promise(r => { const a = new Audio(), u = URL.createObjectURL(f), end = v => { clearTimeout(t); a.removeAttribute('src'); URL.revokeObjectURL(u); r(Number.isFinite(v) ? v : 0); }, t = setTimeout(() => end(0), 6000); a.preload = 'metadata'; a.onloadedmetadata = () => end(a.duration); a.onerror = () => end(0); a.src = u; }); // some broken files never answer, so it gives up
 const KINDS = {mp3: 'audio/mpeg', flac: 'audio/flac', m4a: 'audio/mp4', aac: 'audio/aac', wav: 'audio/wav', ogg: 'audio/ogg', oga: 'audio/ogg', opus: 'audio/ogg; codecs="opus"', aif: 'audio/aiff', aiff: 'audio/aiff', wma: 'audio/x-ms-wma'}, player = new Audio();
 const playable = (f, codec) => { const k = KINDS[f.name.split('.').pop().toLowerCase()]; return !(k && !player.canPlayType(k)) && !(/alac/i.test(codec || '') && !player.canPlayType('audio/mp4; codecs="alac"')); };
@@ -79,7 +95,7 @@ async function readFiles(all, folder = '') { // a folder becomes one CD: every s
   let tracks = rows.map(r => ({s: 0, d: r.d, title: r.c.title || name(r), artist: list(r.c.artist), composer: list(r.c.composer), date: r.c.date || r.c.year || '', q: quality(r.fm)}));
   const D = {id: 'd' + Date.now(), kind: 'file', title: (folder && mixed ? folder : g('album')) || (one ? tracks[0].title : folder || 'My CD'), artist: g('albumartist') || (new Set(tracks.map(t => t.artist)).size < 3 ? most(tracks.map(t => t.artist)) : 'Various artists'), date: String(most(rows.map(r => r.c.date || r.c.year))), genre: g('genre'), label: g('label'), composer: g('composer'), arranger: g('arranger'), q: most(tracks.map(t => t.q)), len: rows.reduce((a, r) => a + r.d, 0), files: rows.map(r => r.f)};
   if (one) { // one long file: chapters, a tracklist in its description, or a disc we already know with the same length
-    const ch = (rows[0].fm.chapters || []).map(x => ({s: x.timeScale ? x.start / x.timeScale : (x.sampleOffset || 0) / (rows[0].fm.sampleRate || 1), title: x.title, artist: ''})), p = parseTracks(text), k = discs.find(d => d.tracks.length > 1 && d.kind === 'yt' && Math.abs(d.len - rows[0].d) < 3);
+    const ch = (rows[0].fm.chapters || []).map(x => ({s: x.timeScale ? x.start / x.timeScale : (x.sampleOffset || 0) / (rows[0].fm.sampleRate || 1), title: x.title, artist: ''})), p = parseTracks(text), k = discs.find(d => d.tracks.length > 1 && d.kind === 'yt' && !d.list && Math.abs(d.len - rows[0].d) < 3);
     const t = ch.length > 1 ? ch : p.length > 1 ? p : k ? k.tracks : null; if (t) tracks = t.map(x => ({...x})); const cr = parseCredits(text); D.composer ||= cr.composer || k?.composer || ''; D.arranger ||= cr.arranger || k?.arranger || ''; if (k && !c0.album) D.artist ||= k.artist;
   }
   D.tracks = tracks; Object.defineProperty(D, 'missed', {value: missed}); const art = named || (() => { const p = rows.map(r => r.c.picture?.[0]).find(Boolean); return p && new Blob([p.data], {type: p.format}); })() || pics[0];
@@ -169,7 +185,7 @@ function toggle(k) { fx[k] = !fx[k]; eqSay(`${NAMES[k]} ${fx[k] ? 'on' : 'off'}`
 function preset(n) { if (!(n in PRESETS)) return; fx.preset = n; fx.eq = [...PRESETS[n]]; fx.eqon = true; eqSay(`Preset: ${n}`); ytNote(); reflect(); }
 
 /* ---------- sources ---------- */
-function chapter(t, len) { const T = st.disc.tracks; let i = 0; T.forEach((x, k) => { if (t >= x.s - .05) i = k; }); return {i, t: t - T[i].s, d: (T[i + 1]?.s ?? (len || st.disc.len)) - T[i].s}; }
+function chapter(t, len) { const T = st.disc.tracks; let i = 0; if (st.disc.list) { i = Math.max(0, T.findIndex(x => x.v === yt.id)); return {i, t, d: len || T[i].d}; } /* a playlist: every song is its own video */ T.forEach((x, k) => { if (t >= x.s - .05) i = k; }); return {i, t: t - T[i].s, d: (T[i + 1]?.s ?? (len || st.disc.len)) - T[i].s}; }
 const fileSrc = {
   name: 'File', cur: -1, get many() { return st.disc.files.length > 1; },
   async go(i, off = 0) {
@@ -222,7 +238,7 @@ let follow = 0;
    tab is filmed for one turn, and the parts that pass through the gaps are put together into the whole disc. Done while a CD is being
    added, with the video silent and the CD still in its case; playing never starts it. */
 async function study() {
-  const D = st.disc; if (!D || D.kind !== 'yt' || D.discPic || (D.studied || 0) > 1 || live.study || !live.s || src() !== yt || !yt.ready || st.loc !== 'case' || st.busy) return; const track = live.s.getVideoTracks()[0]; if (!track || track.readyState !== 'live') return;
+  const D = st.disc; if (!D || D.kind !== 'yt' || D.list || D.discPic || (D.studied || 0) > 1 || live.study || !live.s || src() !== yt || !yt.ready || st.loc !== 'case' || st.busy) return; const track = live.s.getVideoTracks()[0]; if (!track || track.readyState !== 'live') return;
   live.study = true; const calmDown = () => track.applyConstraints({width: 320, frameRate: 1}).catch(() => {}), here = () => live.study && st.disc === D && track.readyState === 'live';
   let seen = null; try { seen = findCards(await ytPic(D.yt)); } catch { /* no picture */ } if (!seen || !here()) { if (!seen) { D.studied = 9; save(D); calmDown(); } live.study = false; return; }
   const box = $('study'), v = document.createElement('video'); v.muted = true; v.srcObject = new MediaStream([track]); let msg = 'Something interrupted it, so the front cover is used. Add the link again to retry.', ok = false;
@@ -275,16 +291,16 @@ const yt = {
     this.p = new YT.Player('yt', {width: '100%', height: '100%', videoId: id, playerVars: {playsinline: 1, rel: 0}, events: {
       onReady: () => { this.ready = true; if (this.id !== id) this.p.cueVideoById(this.id); tone(); },
       // Play pressed on the video itself while the CD is out: it is held, the CD goes in, and then the song starts.
-      onStateChange: e => { if (this.waking && e.data === 1) { this.waking = false; if (st.mode !== 'play') { this.p.pauseVideo(); return; } } if (src() !== yt) return; if (live.study) { if (e.data === 1) learn(); return; } if (e.data === 0) ended(); if (e.data === 1) { $('app').classList.remove('needyt'); learn(); if (st.loc !== 'in' || st.mode === 'read') { this.p.pauseVideo(); if (!st.busy) playTrack(chapter(this.p.getCurrentTime()).i); return; } if (st.busy) return; bar(); st.mode = 'play'; } if (e.data === 2 && st.mode === 'play' && !st.busy) st.mode = 'pause'; if (e.data === 5) learn(); },
-      onError: e => { st.mode = 'stop'; say([101, 150, 153].includes(e.data) ? 'The owner of this video doesn’t allow it to play outside YouTube.' : 'YouTube can’t play this video.', 9000); }
+      onStateChange: e => { if (this.waking && e.data === 1) { this.waking = false; if (st.mode !== 'play') { this.p.pauseVideo(); return; } } if (src() !== yt) return; if (live.study) { if (e.data === 1) learn(); return; } if (e.data === 0) ended(); if (e.data === 1) { $('app').classList.remove('needyt'); learn(); if (st.loc !== 'in' || st.mode === 'read') { this.p.pauseVideo(); if (!st.busy) playTrack(chapter(this.p.getCurrentTime()).i); return; } if (st.busy) return; bar(); st.mode = 'play'; } if (e.data === 2 && st.mode === 'play' && !st.busy && !(performance.now() < this.quiet)) st.mode = 'pause'; if (e.data === 5) learn(); },
+      onError: e => { const D = st.disc; if (D?.list && src() === yt && st.mode === 'play' && st.i < D.tracks.length - 1) { const t = D.tracks[st.i].title; playTrack(st.i + 1).then(() => say(`“${t}” isn’t allowed to play outside YouTube, so it was skipped`, 6000)); return; } st.mode = 'stop'; say([101, 150, 153].includes(e.data) ? 'The owner of this video doesn’t allow it to play outside YouTube.' : 'YouTube can’t play this video.', 9000); }
     }});
   },
-  async go(i, off = 0) { this.waking = false; follow = performance.now() + 9000; for (let n = 0; !this.ready && n < 80; n++) await wait(100); if (!this.ready) throw 0; tone(); this.p.seekTo(st.disc.tracks[i].s + off, true); this.p.playVideo(); follow = performance.now() + 1200; setTimeout(() => { if (src() === yt && st.mode === 'play' && !st.busy && [-1, 5].includes(this.p.getPlayerState?.())) { $('app').classList.add('needyt'); say('Press the play button on the video once to start it', 9000); } }, 4000); },
+  async go(i, off = 0) { this.waking = false; follow = performance.now() + 9000; for (let n = 0; !this.ready && n < 80; n++) await wait(100); if (!this.ready) throw 0; tone(); const v = st.disc.tracks[i].v; if (v && v !== this.id) { this.id = v; this.quiet = performance.now() + 4000; this.p.loadVideoById(v, off); } else { this.p.seekTo(st.disc.tracks[i].s + off, true); this.p.playVideo(); } follow = performance.now() + 1200; setTimeout(() => { if (src() === yt && st.mode === 'play' && !st.busy && [-1, 5].includes(this.p.getPlayerState?.())) { $('app').classList.add('needyt'); say('Press the play button on the video once to start it', 9000); } }, 4000); },
   play() { this.p.playVideo(); }, pause() { if (this.ready) this.p.pauseVideo(); }, stop() { if (this.ready) this.p.pauseVideo(); }, seek(i, t) { this.p.seekTo(st.disc.tracks[i].s + t, true); },
   pos() { return this.ready && this.p.getCurrentTime && st.disc ? chapter(this.p.getCurrentTime() || 0, this.p.getDuration()) : null; }
 };
 function learn() { // details the player itself can tell us
-  const D = st.disc, n = yt.p.getVideoData?.(), d = yt.p.getDuration?.(); if (!D || n?.video_id !== D.yt) return; let ch = false;
+  const D = st.disc, n = yt.p.getVideoData?.(), d = yt.p.getDuration?.(); if (!D || D.list || n?.video_id !== D.yt) return; let ch = false;
   if (d && Math.abs(d - D.len) > 2) { D.len = d; ch = true; } if (D.auto && n.title) { D.title = n.title; D.artist = D.channel = n.author || ''; if (D.tracks.length === 1) D.tracks[0].title = n.title; delete D.auto; ch = true; art(D, true).then(() => { racks(); if (shownCD() === D) wear(D); }); } if (ch) { save(D); panel(); }
 }
 const src = () => !st.disc ? null : st.disc.kind === 'file' ? fileSrc : yt.ok ? yt : null;
@@ -337,7 +353,7 @@ async function playTrack(i, off = 0) {
 let bag = null; // tracks shuffle has still to play
 function draw() { const all = st.disc.tracks.map((_, i) => i).filter(i => i !== st.i); bag ??= all; bag = bag.filter(i => i !== st.i); if (!bag.length) { bag = null; if (st.rep !== 1) return -1; bag = all; } return bag.length ? bag[Math.random() * bag.length | 0] : st.i; }
 function finish() { src()?.stop(); st.mode = 'stop'; st.i = 0; bag = null; say('End of disc', 3000); }
-function ended() { if (!st.disc) return; if (st.rep === 2) return playTrack(st.i); if (st.rand) { const n = draw(); return n < 0 ? finish() : playTrack(n); } if (src() === fileSrc && fileSrc.many && st.i < st.disc.tracks.length - 1) return playTrack(st.i + 1); if (st.rep === 1) return playTrack(0); finish(); }
+function ended() { if (!st.disc) return; if (st.rep === 2) return playTrack(st.i); if (st.rand) { const n = draw(); return n < 0 ? finish() : playTrack(n); } if ((st.disc.list || (src() === fileSrc && fileSrc.many)) && st.i < st.disc.tracks.length - 1) return playTrack(st.i + 1); if (st.rep === 1) return playTrack(0); finish(); }
 function power() { st.power = !st.power; S.power = +st.power; if (!st.power) { token++; src()?.stop(); st.mode = 'stop'; } reflect(); }
 function step(n) { if (!st.disc) return; if (st.rand && n > 0) { const r = draw(); return r < 0 ? say('Shuffle has played every track', 2500) : st.mode === 'stop' ? st.i = r : playTrack(r); } const l = st.disc.tracks.length, k = st.i + n, i = k < 0 ? 0 : k >= l ? (st.rep === 1 ? 0 : l - 1) : k; if (st.mode === 'play' || st.mode === 'pause') playTrack(i); else st.i = i; }
 
@@ -512,6 +528,31 @@ function findCards(im, sure) { // sure: only an unmistakable pair will do
   }
   return null;
 }
+/* One cover standing in a picture of any shape: between bars, on a plain or blurred background, or beside a song list. Gives its place [x, y, w, h] and
+   whether it is a cover (square: true); else the picture itself without its black bars. */
+function findFront(im) {
+  const W = 640, H = Math.round(640 * im.height / im.width), g = canvas(W, H, true); g.drawImage(im, 0, 0, W, H); const d = g.getImageData(0, 0, W, H).data, at = (x, y) => (y * W + x) * 4, k = im.width / W, out = (l, t, r, b, square) => ({square, box: [l * k, t * k, (r - l) * k, (b - t) * k]});
+  const flat = (n, p, dark) => { let lo = [255, 255, 255], hi = [0, 0, 0]; for (let i = 2; i < n - 2; i += 2) { const o = p(i); for (let m = 0; m < 3; m++) { lo[m] = Math.min(lo[m], d[o + m]); hi[m] = Math.max(hi[m], d[o + m]); } } return hi.every((h, m) => h - lo[m] < 20 && (!dark || h < 34)); };
+  const trim = dark => { let l = 0, r = W, t = 0, b = H; while (l < W * .4 && flat(H, i => at(l, i), dark)) l++; while (r > W * .6 && flat(H, i => at(r - 1, i), dark)) r--; while (t < H * .4 && flat(W, i => at(i, t), dark)) t++; while (b > H * .6 && flat(W, i => at(i, b - 1), dark)) b--; return [l, t, r, b]; };
+  for (const dark of [true, false]) { const [l, t, r, b] = trim(dark), q = (r - l) / (b - t); if (q > .9 && q < 1.12 && b - t > H * .5) return out(l + (l > 0), t + (t > 0), r - (r < W), b - (b < H), true); }
+  const far = (a, b) => Math.abs(d[a] - d[b]) + Math.abs(d[a + 1] - d[b + 1]) + Math.abs(d[a + 2] - d[b + 2]) > 42, V = new Uint16Array((H + 1) * W), U = new Uint16Array(H * (W + 1)); // running counts of edge pixels, as in findCards
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { V[(y + 1) * W + x] = V[y * W + x] + (x > 1 && x < W - 1 && far(at(x - 2, y), at(x + 1, y))); U[y * (W + 1) + x + 1] = U[y * (W + 1) + x] + (y > 1 && y < H - 1 && far(at(x, y - 2), at(x, y + 1))); }
+  const v = (x, t, b) => x < 1 || x > W - 1 ? .7 : (V[b * W + x] - V[t * W + x]) / (b - t), u = (y, l, r) => y < 1 || y > H - 1 ? .7 : (U[y * (W + 1) + r] - U[y * (W + 1) + l]) / (r - l); let best = null; // the picture's own rim counts for something, but proves little
+  const lines = (f, n, len) => { const q = [0, 0]; for (let p = 2; p < n - 1; p++) { let m = 0; for (let i = 0; i + 90 <= len; i += 30) m = Math.max(m, f(p, i, i + 90)); q[p] = m; } const o = [0, n]; for (let p = 2; p < n - 1; p++) if (q[p] > .6 && q[p] >= (q[p - 1] || 0) && q[p] > (q[p + 1] || 0)) o.push([p, q[p]]); return [0, n, ...o.slice(2).sort((a, b) => b[1] - a[1]).slice(0, 60).map(x => x[0])]; }, posts = lines(v, W, H), rows = lines(u, H, W); // the clearest straight edges
+  for (const l of posts) for (const r of posts) { const w = r - l; if (w < H * .55 || w > H * 1.07) continue; for (const t of rows) if (H - t > w * .9) for (const b of rows) { const h = b - t; if (h < H * .55 || w / h < .94 || w / h > 1.07 || v(l, t, b) < .5 || v(r, t, b) < .5) continue; const e = [v(l, t, b), v(r, t, b), u(t, l, r), u(b, l, r)], rim = [l < 6, r > W - 6, t < 6, b > H - 6], real = e.filter((_, i) => !rim[i]);
+    if (!real.length || real.reduce((a, x) => a + x, 0) / real.length < [1, .985, .88, .9, .86][real.length]) continue; /* one side may hardly show, white on white; the fewer it has of its own, the clearer they have to be */ const s = e[0] + e[1] + e[2] + e[3] + h / H * .5 - Math.abs(w / h - 1) * 2; if (s > 2.75 && !(best?.s > s)) best = {s, l, t, r, b}; } }
+  if (best) return out(best.l + 1.5 * (best.l > 0), best.t + 1.5 * (best.t > 0), best.r - 1.5 * (best.r < W), best.b - 1.5 * (best.b < H), true);
+  const [l, t, r, b] = trim(true); return r - l > W * .3 && b - t > H * .3 ? out(l, t, r, b, false) : out(0, 0, W, H, false);
+}
+/* A front from a picture of any shape. A cover is used as it is; a wide photo stays whole, under the album's name in its own colours */
+function layFront(g, im, d, {box: [x, y, w, h]}) {
+  const q = w / h; g.imageSmoothingQuality = 'high'; if (q > .94 && q < 1.075) { g.drawImage(im, x, y, w, h, 0, 0, 760, 750); return; } // as good as square: nothing is cut off
+  if (q < 1.3) { const k = Math.min(760 / w, 750 / h), z = Math.max(760 / w, 750 / h) * 1.1; g.save(); g.filter = 'blur(26px) brightness(.8)'; g.drawImage(im, x, y, w, h, 380 - w * z / 2, 375 - h * z / 2, w * z, h * z); g.restore(); g.drawImage(im, x, y, w, h, 380 - w * k / 2, 375 - h * k / 2, w * k, h * k); return; }
+  const ph = Math.round(760 / q), top = 750 - ph, pic = canvas(760, ph, true); pic.imageSmoothingQuality = 'high'; pic.drawImage(im, x, y, w, h, 0, 0, 760, ph); const T = tones(pic.canvas), L = LOOKS[lookOf(d, pic.canvas)], name = nameOf(d), who = singers(d), kh = KHM.test(name), M = 44, room = top - 2 * 38 - (who ? 50 : 0);
+  g.fillStyle = rgb(T.base); g.fillRect(0, 0, 760, 750); grain(g, 0, 0, 760, top, .05); g.drawImage(pic.canvas, 0, top); g.fillStyle = rgb(T.ink); g.textAlign = 'left'; g.textBaseline = 'alphabetic'; const font2 = z => kh ? moul(g, z * .8) : set(g, z, L.head, 700);
+  let z = 132, rows = []; for (; z > 26; z -= 4) { font2(z); rows = []; let l = ''; for (const t of name.split(/(?<=\s)/)) { if (l && g.measureText((l + t).trim()).width > 760 - 2 * M) { rows.push(l.trim()); l = ''; } l += t; } rows.push(l.trim()); if (rows.length * z * 1.04 <= room && rows.every(t => g.measureText(t).width <= 760 - 2 * M)) break; }
+  let base = 38; if (who) { set(g, 34, L.head, 500); g.globalAlpha = .82; fitLine(g, who, M, base + 28, 760 - 2 * M); g.globalAlpha = 1; base += 50; } font2(z); const off = (room - rows.length * z * 1.04) / 2; rows.forEach((t, i) => fitLine(g, t, M, base + off + z * (.84 + i * 1.04), 760 - 2 * M));
+}
 const ytPic = async id => { for (const n of ['maxresdefault', 'hqdefault']) { try { const i = await img(`https://i.ytimg.com/vi/${id}/${n}.jpg`); if (i.width > 200) return i; } catch { /* try the smaller one */ } } throw 0; };
 const pairs2 = d => /mak\s*sophal/i.test(String(d.channel || d.artist || '').normalize('NFKC')); // the channel whose pictures nearly always hold front and back; elsewhere the pair has to be unmistakable
 /* The real covers, wherever the video shows them: in its picture, or in the three still frames YouTube keeps from inside the video */
@@ -633,9 +674,10 @@ function designSpine(s, d, c, L) {
   s.save(); s.translate(32, 26); s.rotate(Math.PI / 2); s.textBaseline = 'middle'; s.fillStyle = ink(c.ground); put1(s, name, 0, 1, 530, 27, L.head, L.w); s.fillStyle = ink(c.end); s.textAlign = 'center'; put1(s, vol ? 'CD Vol. ' + vol : singers(d) || 'Audio CD', 653, 1, 154, 23, vol ? L.num : L.body, 400); s.restore();
 }
 /* What a printer would put on the CD: the album's name without the rest of a video title, and its singers rather than the channel */
-const nameOf = d => { const t = d.title.trim(); if (!/\b(?:CD|VOL)\b/i.test(t)) return t; const p = t.match(/\(([^()]{2,60})\)\s*$/)?.[1], q = t.split(/\s*[|•·]\s*/).filter(x => !/\b(?:CD|VOL)\b/i.test(x)); return (p || (q.length && t.split(/\s*[|•·]\s*/).length > 1 ? q[q.length - 1] : '') || t.replace(/\s*[-–|]?\s*(?:\b[A-Z]{1,8}\s+)?\bCD\s*vol\w*\.?\s*\d+\s*$/i, '') || t).trim(); };
+const foreign = d => d.kind === 'yt' && !KHM.test(d.title + (d.tracks[0]?.title || '')) && !/\bRHM\b|\bCD\s*vol/i.test(d.title) ? albumName(d.title, d.channel) : null, shortName = d => foreign(d)?.title || d.title;
+const nameOf = d => { const t = d.title.trim(), f = foreign(d); if (f) return f.title; if (!/\b(?:CD|VOL)\b/i.test(t)) return t; const p = t.match(/\(([^()]{2,60})\)\s*$/)?.[1], q = t.split(/\s*[|•·]\s*/).filter(x => !/\b(?:CD|VOL)\b/i.test(x)); return (p || (q.length && t.split(/\s*[|•·]\s*/).length > 1 ? q[q.length - 1] : '') || t.replace(/\s*[-–|]?\s*(?:\b[A-Z]{1,8}\s+)?\bCD\s*vol\w*\.?\s*\d+\s*$/i, '') || t).trim(); };
 const codeOf = d => d.album || (volOf(d) ? 'CD Vol ' + volOf(d) : ''); // such as RHM CD Vol 199
-const singers = d => { if (d.artist && d.artist !== d.channel) return d.artist; const n = {}; for (const t of d.tracks) if (t.artist !== d.channel) for (const a of String(t.artist || '').split(/\s*[+&,]\s*/)) if (a) n[a] = (n[a] || 0) + 1; const k = Object.keys(n); return k.filter(a => !k.some(b => b !== a && b.endsWith(a))).sort((a, b) => n[b] - n[a]).slice(0, 3).join(', '); };
+const singers = d => { if (d.artist && d.artist !== d.channel) return d.artist; const f = foreign(d); if (f?.artist) return f.artist; const n = {}; for (const t of d.tracks) if (t.artist !== d.channel) for (const a of String(t.artist || '').split(/\s*[+&,]\s*/)) if (a) n[a] = (n[a] || 0) + 1; const k = Object.keys(n); return k.filter(a => !k.some(b => b !== a && b.endsWith(a))).sort((a, b) => n[b] - n[a]).slice(0, 3).join(', '); };
 /* The parts inside the case, after two real Rasmey Hang Meas CDs. They all share the album's own colour. */
 const tones = c => { const P = palette(c), live = P.slice(1).filter(x => x.lum > 45 && x.lum < 225).sort((a, b) => b.sat - a.sat)[0], raw = P[0].lum > 236 || P[0].lum < 22 || (P[0].sat < .3 && live?.sat > .42) ? live || P[0] : P[0], base = raw.q[0] > 175 && raw.q[1] > 160 && raw.q[2] < 125 ? blend(raw.q, [246, 190, 16], .6) : raw.sat > .55 ? deep(raw.q, 190) : raw.q, light = lumOf(base) > 128, pop = [...P].sort((a, b) => Math.hypot(...b.q.map((v, i) => v - base[i])) * (b.sat + .2) - Math.hypot(...a.q.map((v, i) => v - base[i])) * (a.sat + .2))[0].q; return {base, light, pop, ghost: blend(base, light ? BLK : WHT, .17), ink: light ? deep(base, 58) : pale(base, 214)}; };
 /* the inside of the tray card, 138 x 118 mm: the title up the hinge strip, and the album's name running on behind the disc */
@@ -656,10 +698,11 @@ async function renew(d) { // fetches the real covers; true when something change
   d.looked = LOOKED; if (discs.includes(d)) save(d); return changed;
 }
 const lookup = async id => { for (let i = 0; i < 2; i++) { try { const r = await fetch('api/yt?id=' + id); if (r.ok) { const n = await r.json(); if (n.description) return n; if (i) return n; } } catch { /* offline, or no helper */ } if (!i) await wait(1200); } return {}; };
+const bareSongs = (t, who) => { if (who) for (const x of t) x.title = songName(x.title, who); return t; }; // "Chet Baker - My Buddy" on a CD by Chet Baker is just "My Buddy"
 async function songsFor(d) { // the list from the video's description, for a CD that has none or was read with the singers stuck to the titles; else from its back cover
   if (!WEB || d.kind !== 'yt' || d.songs || d.id === 'rhm257') return false; const bare = d.tracks.length === 1, stuck = d.tracks.some(t => /[▶►]/.test(t.title)), n = await lookup(d.yt); if (!n.title) return false;
   const c = parseCredits(n.description), t = parseTracks(n.description); for (const k in c) d[k] ||= c[k]; if (d.auto) { d.title = n.title; d.artist = d.channel = n.author; delete d.auto; }
-  if ((bare || stuck) && t.length > 1) { d.tracks = t; delete d.guess; } else if (bare && n.description && d.backPic) { const l = await readBack(d).catch(e => console.warn(e)); if (l) { d.guess = true; d.tracks = l.map((x, i) => ({...x, s: Math.round((d.len || n.length || l.length * 240) / l.length * i)})); } }
+  if ((bare || stuck) && t.length > 1) { d.tracks = bareSongs(t, foreign(d)?.artist); delete d.guess; } else if (bare && n.description && d.backPic) { const l = await readBack(d).catch(e => console.warn(e)); if (l) { d.guess = true; d.tracks = l.map((x, i) => ({...x, s: Math.round((d.len || n.length || l.length * 240) / l.length * i)})); } }
   if (!n.description) return false; d.songs = 1; if (discs.includes(d)) save(d); return true;
 }
 /* The songs as printed on the back cover, for the few videos that don't list them. Read on this computer; Khmer in small print comes out with some mistakes. */
@@ -688,11 +731,11 @@ function grade(g, crisp) {
   g.putImageData(im, 0, 0);
 }
 async function art(d, again) {
-  if (d.art && !again) return d.art; if (again) d.mini = null; let fi, bi; const own = d.id === 'rhm257' && !!window.COVERS?.front && !d.cover;
+  if (d.art && !again) return d.art; if (again) d.mini = null; let fi, bi, place; const own = d.id === 'rhm257' && !!window.COVERS?.front && !d.cover;
   if (!d.cover && !d.looked) await renew(d).catch(e => console.warn(e)); // a new CD; saved ones are looked at again by freshen
-  try { fi = own ? await img(COVERS.front) : d.cover ? await img(d.cover) : d.yt && WEB ? await ytPic(d.yt) : null; } catch { /* plain insert */ } try { bi = d.backPic ? await img(d.backPic) : own ? await img(COVERS.back) : null; } catch { /* list instead */ }
+  try { fi = own ? await img(COVERS.front) : d.cover ? await img(d.cover) : d.yt && WEB ? await ytPic(d.yt) : null; if (fi) place = findFront(fi); if (d.list && !d.cover && !place?.square) for (const t of d.tracks.slice(1, 5)) { const i = await ytPic(t.v).catch(() => null), p = i && findFront(i); if (p?.square) { fi = i; place = p; break; } } } catch { /* plain insert */ } try { bi = d.backPic ? await img(d.backPic) : own ? await img(COVERS.back) : null; } catch { /* list instead */ }
   const f = canvas(760, 750, true), b = canvas(880, 764, true), s = canvas(64, 768); f.fillStyle = b.fillStyle = '#fbfaf7'; f.fillRect(0, 0, 760, 750); b.fillRect(0, 0, 880, 764);
-  if (fi) { if (fi.width / fi.height > 1.2) { const k = 750 / (fi.height * .75); f.drawImage(fi, (760 - fi.width * k) / 2, -fi.height * .125 * k, fi.width * k, fi.height * k); } else cover(f, fi, 760, 750); } else { await document.fonts.load('40px Moul', d.title).catch(() => {}); designFront(f, d); }
+  if (fi) { if (own || (d.cover && Math.abs(fi.width / fi.height - 1) < .07)) cover(f, fi, 760, 750); else { await loadLetters(); await Promise.race([Promise.allSettled([document.fonts.load('40px Moul', d.title), ...Object.values(LOOKS).map(l => document.fonts.load(`700 40px ${l.head}`, d.title + d.artist))]), wait(2500)]); layFront(f, fi, d, place); } } else { await document.fonts.load('40px Moul', d.title).catch(() => {}); designFront(f, d); }
   const L = LOOKS[lookOf(d, f.canvas)], all = d.title + singers(d) + d.tracks.map(t => t.title + (t.artist || '')).join('') + known(d).flat().join('') + 'CDVol.0123456789/'; await loadLetters(); await Promise.race([Promise.allSettled([document.fonts.load('40px Moul', d.title + singers(d)), ...[L.head, L.body, L.num].flatMap(f => [400, 600].map(w => document.fonts.load(`${w} 20px ${f}`, all)))]), wait(2500)]);
   if (bi) b.drawImage(bi, 0, 0, 880, 764); else designBack(b, d, f.canvas); designSpine(s, d, strip(f.canvas), L);
   const look = bi ? b.canvas : f.canvas; return d.art = {photos: [fi && [f], bi && [b, true]], front: f, back: b, spine: s, inlay: designInlay(d, look, L), inside: designInside(d, look), label: await print(d, f.canvas)};
@@ -722,8 +765,8 @@ const tuck = () => { if (!held) return; held = false; return run(async () => { a
 async function mini(d) { const a = await art(d), small = (c, w, h) => { const g = canvas(w, h); g.imageSmoothingQuality = 'high'; g.drawImage(c.canvas, 0, 0, w, h); return g; }; d.mini = {lite: true, front: small(a.front, 304, 300), back: small(a.back, 352, 306), spine: a.spine}; if (d !== st.disc && d !== st.view) d.art = null; return d.mini; }
 let racking = 0;
 async function racks() {
-  const me = ++racking; settleIn(); const b = await blank(), l = discs.filter(d => placed.has(d.id)), tip = d => [d.title, d.artist].filter(Boolean).join(' – '), sets = new Map(); await Promise.all(l.filter(d => spot(d) < 24).map(async d => sets.set(d, await art(d)))); for (const d of l) if (!sets.has(d)) sets.set(d, d.mini || await mini(d)); if (me !== racking) return;
-  deck.setRack(l.map(d => ({...sets.get(d), id: d.id, at: spot(d), tip: tip(d)})).concat({...b, id: 'blank', at: blankAt, tip: 'Blank CD: add files, a folder or a YouTube link'})); if (st.disc) S.slot = spot(shownCD()); shelf();
+  const me = ++racking; settleIn(); const b = await blank(), l = discs.filter(d => placed.has(d.id)), tip = d => [shortName(d), foreign(d) ? singers(d) : d.artist].filter(Boolean).join(' – '), sets = new Map(); await Promise.all(l.filter(d => spot(d) < 24).map(async d => sets.set(d, await art(d)))); for (const d of l) if (!sets.has(d)) sets.set(d, d.mini || await mini(d)); if (me !== racking) return;
+  deck.setRack(l.map(d => ({...sets.get(d), id: d.id, at: spot(d), tip: tip(d)})).concat({...b, id: 'blank', at: blankAt, tip: 'Blank CD: add files, a folder, a YouTube video or playlist'})); if (st.disc) S.slot = spot(shownCD()); shelf();
 }
 
 /* ---------- panel ---------- */
@@ -748,11 +791,11 @@ function open(v) { vKey = sKey = ''; $('app').classList.toggle('closed', !v); ba
 function panel() {
   const D = shownCD(); $('monitor').hidden = !(D && src() === yt); if (!D) return; $('title').textContent = nameOf(D); $('sub').textContent = [codeOf(D), singers(D) || D.artist].filter(Boolean).join('  ·  ');
   $('list').replaceChildren(...D.tracks.map((t, i) => { const len = t.d || (D.tracks[i + 1]?.s ?? D.len) - t.s; return node('li', {}, node('button', {type: 'button', onclick: () => { if (!st.view) return playTrack(i); st.vi = i; facts(); say('Press Play this instead to change to this song', 5000); }}, node('i', {textContent: i + 1}), node('span', {}, t.title, ...(t.artist && t.artist !== D.artist ? [node('small', {textContent: t.artist})] : [])), node('i', {textContent: len > 0 ? mmss(len) : ''}))); }));
-  $('guess').hidden = !D.guess; $('ytlink').hidden = !D.yt; $('edit').hidden = D.kind === 'file' && D.files.length > 1; $('fxnote').textContent = st.disc.kind === 'yt' ? (live.on ? 'YouTube’s sound is running through these controls. ' + (live.win.desk ? 'It comes out of this PC directly.' : 'Keep the small sound window open.') : live.can ? 'YouTube is playing on its own. Press Share when a CD starts to use these controls on it.' : 'YouTube only allows volume here. The rest works with your audio files.') : 'Everything here changes the sound of your files as they play. The files themselves stay as they are.'; $('del').textContent = 'Remove from the box'; $('f-edit').value = D.guess ? D.tracks.map(t => `${mmss(t.s)} ${t.title}${t.artist ? ` (${t.artist})` : ''}`).join('\n') : ''; facts();
+  $('guess').hidden = !D.guess; $('ytlink').hidden = !D.yt; $('edit').hidden = !!D.list || (D.kind === 'file' && D.files.length > 1); $('fxnote').textContent = st.disc.kind === 'yt' ? (live.on ? 'YouTube’s sound is running through these controls. ' + (live.win.desk ? 'It comes out of this PC directly.' : 'Keep the small sound window open.') : live.can ? 'YouTube is playing on its own. Press Share when a CD starts to use these controls on it.' : 'YouTube only allows volume here. The rest works with your audio files.') : 'Everything here changes the sound of your files as they play. The files themselves stay as they are.'; $('del').textContent = 'Remove from the box'; $('f-edit').value = D.guess ? D.tracks.map(t => `${mmss(t.s)} ${t.title}${t.artist ? ` (${t.artist})` : ''}`).join('\n') : ''; facts();
 }
 function facts() {
   const D = shownCD(), v = st.view, at = v ? st.vi : st.i; if (!D) return; $('now').hidden = !v; if (v) $('now').textContent = `${st.mode === 'pause' ? 'Paused' : st.mode === 'play' ? 'Now playing' : 'In the player'}: ${[...new Set([st.disc.tracks[st.i]?.title, nameOf(st.disc)])].filter(Boolean).join('  ·  ')}`; const t = D.tracks[Math.max(0, at)] || {}, rows = [['Composer', t.composer || D.composer], ['Arranger', D.arranger], [D.kind === 'yt' ? 'Uploaded' : 'Date', fmtDate(D.kind === 'yt' ? D.date : t.date || D.date)], ['Genre', D.genre], ['Label', D.label], ['Channel', D.channel], ['Quality', D.kind === 'yt' ? 'YouTube stream' : t.q || D.q], ['Length', D.len ? `${D.tracks.length} ${D.tracks.length === 1 ? 'track' : 'tracks'}, ${mmss(D.len)}` : '']].filter(r => r[1]);
-  $('facts').replaceChildren(...rows.flatMap(([k, v]) => [node('dt', {textContent: k}), node('dd', {textContent: v})])); [...$('list').children].forEach((li, i) => li.firstChild.setAttribute('aria-current', i === at && st.loc === 'in')); if (D.yt) $('ytlink').href = `https://www.youtube.com/watch?v=${D.yt}&t=${Math.floor(t.s || 0)}s`;
+  $('facts').replaceChildren(...rows.flatMap(([k, v]) => [node('dt', {textContent: k}), node('dd', {textContent: v})])); [...$('list').children].forEach((li, i) => li.firstChild.setAttribute('aria-current', i === at && st.loc === 'in')); if (D.yt) $('ytlink').href = D.list ? `https://www.youtube.com/watch?v=${t.v || D.yt}&list=${D.list}` : `https://www.youtube.com/watch?v=${D.yt}&t=${Math.floor(t.s || 0)}s`;
 }
 function bar() { // the few buttons under the hi-fi follow what is in your hands
   const B = S.near ? [['play1', 'Play this CD', 1], ['lid', S.lid > .5 ? 'Close the case' : 'Open the case'], ['look', 'Put it down']].slice(st.loc === 'in' && !st.view ? 1 : 0) : {none: [['insert', 'Insert CD', 1]], case: [['play1', 'Play this CD', 1], ['lid', S.lid > .5 ? 'Close the case' : 'Open the case'], ['back', 'Put it back']], tray: [['play1', 'Play this CD', 1], ['disc', 'Back in its case']], in: [['back', 'Eject CD', 1]]}[st.view ? 'case' : st.loc].concat(st.disc && st.loc !== 'none' && !S.near ? [['look', 'Read the back']] : []).concat(st.disc && !S.near ? [['info', $('app').classList.contains('closed') ? 'Show panel' : 'Hide panel']] : []);
@@ -820,12 +863,19 @@ addEventListener('dragover', e => e.preventDefault()); addEventListener('drop', 
   const all = [], walk = async d => { const r = d.createReader(); for (;;) { const l = await new Promise((ok, no) => r.readEntries(ok, no)); if (!l.length) return; for (const x of l) if (x.isDirectory) await walk(x); else { const f = await new Promise((ok, no) => x.file(ok, no)); f.at = x.fullPath; all.push(f); } } };
   try { await walk(dir); addFiles(all, dir.name); } catch { say('That folder couldn’t be read. Try the blank CD in the box.'); }
 });
+const lookList = async id => { try { const r = await fetch('api/yt?list=' + id); return r.ok ? await r.json() : null; } catch { return null; } };
+async function addList(list, first) { // a playlist: one CD, every video a song
+  const had = discs.find(d => d.list === list); if (had) { liveSound(had.yt); $('dlg').close(); await tuck(); if (await choose(had, true)) readThenPlay(had); return true; }
+  liveSound(first || yt.id); $('ytgo').disabled = true; $('ytgo').textContent = 'Reading the playlist…'; const n = await lookList(list); $('ytgo').disabled = false; $('ytgo').textContent = 'Insert this CD'; if (!n?.songs?.length) return false; if (!live.on) live.asked = n.songs[0].v;
+  const by = {}; for (const s of n.songs) { const a = s.author.replace(/\s*-\s*Topic$/, ''); by[a] = (by[a] || 0) + 1; } const most = Object.keys(by).sort((a, b) => by[b] - by[a])[0], one = by[most] > n.songs.length * .6 ? most : '', kh = KHM.test(n.title + n.songs[0].title), who = kh ? '' : albumName(n.title, one).artist || one;
+  $('f-url').value = $('f-tracks').value = ''; await addDisc({id: 'd' + Date.now(), kind: 'yt', yt: n.songs[0].v, list, title: n.title || 'YouTube playlist', artist: who || n.author, channel: who ? one : n.author, date: '', len: n.songs.reduce((a, s) => a + s.len, 0), songs: 1, tracks: n.songs.map(s => ({s: 0, v: s.v, d: s.len, title: kh ? s.title : songName(s.title, who), artist: !who && !kh ? s.author.replace(/\s*-\s*Topic$/, '') : ''}))}); return true;
+}
 $('ytform').onsubmit = async e => {
-  e.preventDefault(); const u = $('f-url').value.trim(), id = u.match(/(?:v=|youtu\.be\/|embed\/|shorts\/|live\/)([\w-]{11})/)?.[1] || u.match(/^[\w-]{11}$/)?.[0]; if (!id) { $('err').textContent = 'That isn’t a YouTube video link. Copy it from the video’s address bar or Share button.'; return; }
-  if (st.busy) { $('err').textContent = 'The machine is still moving. Try again in a moment.'; return; } amp(); const had = discs.find(d => d.yt === id); if (had) { liveSound(id); $('dlg').close(); await tuck(); if (await choose(had, true)) readThenPlay(had); return; }
+  e.preventDefault(); const u = $('f-url').value.trim(), list = u.match(/[?&]list=((?!RD|WL|LL)[\w-]{12,64})/)?.[1], id = u.match(/(?:v=|youtu\.be\/|embed\/|shorts\/|live\/)([\w-]{11})/)?.[1] || u.match(/^[\w-]{11}$/)?.[0]; if (!id && !list) { $('err').textContent = 'That isn’t a YouTube video or playlist link. Copy it from the address bar or the Share button.'; return; }
+  if (st.busy) { $('err').textContent = 'The machine is still moving. Try again in a moment.'; return; } amp(); $('err').textContent = ''; if (list && await addList(list, id)) return; if (!id) { $('err').textContent = 'That playlist couldn’t be read. It has to be public or unlisted, not private.'; return; } const had = discs.find(d => d.yt === id && !d.list); if (had) { liveSound(id); $('dlg').close(); await tuck(); if (await choose(had, true)) readThenPlay(had); return; }
   liveSound(id); $('err').textContent = ''; $('ytgo').disabled = true; const n = await lookup(id); $('ytgo').disabled = false;
-  const text = $('f-tracks').value.trim() || n.description || '', t = parseTracks(text), c = parseCredits(text); $('f-url').value = $('f-tracks').value = '';
-  addDisc({id: 'd' + Date.now(), kind: 'yt', yt: id, title: n.title || 'YouTube disc', auto: !n.title, artist: n.author || '', channel: n.author || '', date: n.date || '', len: n.length || 0, ...c, ...(t.length > 1 && {songs: 1}), tracks: t.length > 1 ? t : [{s: 0, title: n.title || 'Full set', artist: ''}]});
+  const text = $('f-tracks').value.trim() || n.description || '', t = parseTracks(text), c = parseCredits(text), f = foreign({kind: 'yt', title: n.title || '', channel: n.author, tracks: t}); bareSongs(t, f?.artist); $('f-url').value = $('f-tracks').value = '';
+  addDisc({id: 'd' + Date.now(), kind: 'yt', yt: id, title: n.title || 'YouTube disc', auto: !n.title, artist: n.author || '', channel: n.author || '', date: n.date || '', len: n.length || 0, ...c, ...(t.length > 1 && {songs: 1}), tracks: t.length > 1 ? t : [{s: 0, title: f?.title || n.title || 'Full set', artist: ''}]});
 };
 const FIELDS = ['f-url', 'f-tracks', 'f-edit'];
 window.claude?.hot?.snapshot?.(() => FIELDS.map(i => $(i).value)); window.claude?.hot?.ready?.(d => { if (Array.isArray(d)) FIELDS.forEach((i, k) => { $(i).value = d[k] || ''; }); });
@@ -845,7 +895,7 @@ function showDisplays(now) { // a display is redrawn, and sent to the graphics c
 }
 let last = 0, tick = 0, spin = 0, seen = '';
 setInterval(() => {
-  const p = st.mode === 'play' && !st.busy ? src()?.pos() : null, one = src() === yt || (src() === fileSrc && !fileSrc.many);
+  const p = st.mode === 'play' && !st.busy ? src()?.pos() : null, one = (src() === yt && !st.disc.list) || (src() === fileSrc && !fileSrc.many);
   if (p && performance.now() > follow) { if ((st.rep === 2 || st.rand) && one && p.i === st.i + 1 && p.t < 1.5) return ended(); st.i = p.i; }
   if (yt.ready && st.loc !== 'in' && !yt.p.isMuted?.()) tone();
   const q = st.mode === 'play' || st.mode === 'pause' ? src()?.pos() : null; if (!$('seek').matches(':active')) $('seek').value = q?.d ? q.t / q.d * 1000 : 0; $('tout').textContent = mmss(q?.t); lit();

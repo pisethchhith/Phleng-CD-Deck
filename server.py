@@ -25,6 +25,41 @@ def lookup(vid):
             "description": v.get("shortDescription", ""), "date": date.group(1)[:10] if date else ""}
 
 
+def finds(o, key):  # every value under this name, however deep
+    if isinstance(o, dict):
+        for k, v in o.items():
+            if k == key:
+                yield v
+            yield from finds(v, key)
+    elif isinstance(o, list):
+        for v in o:
+            yield from finds(v, key)
+
+
+def playlist(pid):  # shortcut: YouTube's first page, 100 videos; follow its "continuation" if anyone needs a longer CD
+    req = urllib.request.Request(f"https://www.youtube.com/playlist?list={pid}&hl=en",
+                                 headers={"User-Agent": "Mozilla/5.0", "Accept-Language": "en"})
+    page = urllib.request.urlopen(req, timeout=12).read().decode("utf-8", "replace")
+    start = re.search(r"ytInitialData\s*=\s*(?=\{)", page)
+    data = json.JSONDecoder().raw_decode(page, start.end())[0] if start else {}
+    songs = []
+    for v in finds(data, "lockupViewModel"):
+        time_ = next((t for b in finds(v, "thumbnailBadgeViewModel") if re.fullmatch(r"[\d:]+", t := b.get("text", ""))), "")
+        if v.get("contentType") != "LOCKUP_CONTENT_TYPE_VIDEO" or not time_:  # deleted and private videos have no length
+            continue
+        seconds = 0
+        for part in time_.split(":"):
+            seconds = seconds * 60 + int(part)
+        by = next((x["text"]["content"] for r in finds(v, "metadataParts") for x in r if x.get("text")), "")
+        songs.append({"v": v["contentId"], "title": v["metadata"]["lockupMetadataViewModel"]["title"]["content"], "author": by, "len": seconds})
+    if not songs:
+        raise ValueError("YouTube sent no videos for this playlist")
+    head = next(finds(data, "playlistMetadataRenderer"), {})
+    by = next((x["text"]["content"] for r in finds(data.get("header", {}), "metadataParts") for x in r if x.get("avatarStack") is None and x.get("text")), "")
+    owner = next((s["avatarStackViewModel"]["text"]["content"] for s in finds(data.get("header", {}), "avatarStack") if "text" in s.get("avatarStackViewModel", {})), by)
+    return {"title": head.get("title", ""), "author": re.sub(r"^by ", "", owner), "songs": songs}
+
+
 class Speaker:
     """Windows' own sound output. A browser tab that shares its sound is silent, so the deck sends what its amplifier puts out here."""
     LATE = 14  # pieces of 20 ms waiting to be heard; more would only add delay
@@ -82,10 +117,10 @@ class Handler(http.server.SimpleHTTPRequestHandler):
     def do_GET(self):
         Handler.seen = time.time()
         path = self.path.split("?")[0]
-        m = re.fullmatch(r"/api/yt\?id=([\w-]{11})", self.path)
+        m = re.fullmatch(r"/api/yt\?(?:id=([\w-]{11})|list=([\w-]{12,64}))", self.path)
         if m:
             try:
-                info, code = lookup(m.group(1)), 200
+                info, code = lookup(m[1]) if m[1] else playlist(m[2]), 200
             except Exception as e:
                 info, code = {"error": str(e)}, 502
             body = json.dumps(info).encode()
