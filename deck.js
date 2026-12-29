@@ -194,19 +194,19 @@ function liveSound(again, id) { // must be called straight from a click
 }
 function cutYT() { if (!live.on) return; live.on = false; live.node.disconnect(); live.node = null; live.s.getTracks().forEach(t => t.stop()); live.win?.close(); route(); tone(); bar(); panel(); say('Live sound is off. YouTube plays on its own.', 4000); }
 addEventListener('pagehide', () => live.win?.close()); setInterval(() => { if (live.on && live.win.closed) cutYT(); }, 1000);
-const offerYT = () => { bar(); setTimeout(study, 2500); };
 let follow = 0;
 
 /* ---------- studying the video ---------- */
 /* Front and back covers are read from the video's picture (see art). In many album videos the disc turns behind the covers: the shared
-   tab is filmed for one turn, and the parts that pass through the gaps are put together into the whole disc. Done once for each CD. */
+   tab is filmed for one turn, and the parts that pass through the gaps are put together into the whole disc. Done while a CD is being
+   added, with the video silent and the CD still in its case; playing never starts it. */
 async function study() {
-  const D = st.disc; if (!D || D.kind !== 'yt' || D.discPic || (D.studied || 0) > 1 || live.study || !live.s || src() !== yt || st.mode !== 'play' || st.busy) return; const track = live.s.getVideoTracks()[0]; if (!track || track.readyState !== 'live') return;
-  live.study = true; const calmDown = () => track.applyConstraints({width: 320, frameRate: 1}).catch(() => {}), here = () => live.study && st.disc === D && st.mode === 'play' && track.readyState === 'live';
+  const D = st.disc; if (!D || D.kind !== 'yt' || D.discPic || (D.studied || 0) > 1 || live.study || !live.s || src() !== yt || !yt.ready || st.loc !== 'case' || st.busy) return; const track = live.s.getVideoTracks()[0]; if (!track || track.readyState !== 'live') return;
+  live.study = true; const calmDown = () => track.applyConstraints({width: 320, frameRate: 1}).catch(() => {}), here = () => live.study && st.disc === D && track.readyState === 'live';
   let seen = null; try { seen = findCards(await ytPic(D.yt)); } catch { /* no picture */ } if (!seen || !here()) { if (!seen) { D.studied = 9; save(D); calmDown(); } live.study = false; return; }
-  const box = $('study'), v = document.createElement('video'); v.muted = true; v.srcObject = new MediaStream([track]); let msg = 'Something interrupted it. It will try again next time.', ok = false;
+  const box = $('study'), v = document.createElement('video'); v.muted = true; v.srcObject = new MediaStream([track]); let msg = 'Something interrupted it, so the front cover is used. Add the link again to retry.', ok = false;
   try {
-    await track.applyConstraints({width: {ideal: 1920}, height: {ideal: 1200}, frameRate: 15}).catch(() => {}); $('studypics').replaceChildren(...[[D.cover, 'Front cover'], [D.backPic, D.backPic ? 'Back cover' : 'Back designed']].filter(x => x[0]).map(([u, t]) => node('figure', {}, node('img', {src: u, alt: ''}), node('figcaption', {textContent: t})))); $('studymsg').textContent = 'Looking for the disc behind the covers'; $('app').classList.add('studying'); box.hidden = false; await v.play(); await wait(3200);
+    await track.applyConstraints({width: {ideal: 1920}, height: {ideal: 1200}, frameRate: 15}).catch(() => {}); $('studypics').replaceChildren(...[[D.cover, 'Front cover'], [D.backPic, D.backPic ? 'Back cover' : 'Back designed']].filter(x => x[0]).map(([u, t]) => node('figure', {}, node('img', {src: u, alt: ''}), node('figcaption', {textContent: t})))); $('studymsg').textContent = 'Looking for the disc behind the covers'; $('app').classList.add('studying'); box.hidden = false; await v.play(); yt.waking = false; tone(); yt.play(); for (let i = 0; i < 80 && here() && yt.p.getPlayerState() !== 1; i++) await wait(100); await wait(4500); // YouTube's own title and buttons fade first
     const K = 1024, H = 576, N = 544, X0 = 240, Y0 = 16, whole = canvas(K, H, true), g = canvas(N, N, true), grab = () => { const r = $('monitor').getBoundingClientRect(), k = v.videoWidth / innerWidth; return [r.x * k, r.y * k, r.width * k, r.height * k]; };
     let c = null; for (let i = 0; i < 5 && !c && here(); i++) { whole.drawImage(v, ...grab(), 0, 0, K, H); c = findCards(whole.canvas); if (!c) await wait(700); } if (!here()) throw 0; if (!c) { D.studied = (D.studied || 0) + 1; msg = 'No disc is visible in this video, so the front cover is used.'; throw 0; }
     const F = [], T0 = performance.now(), TURN = 13600; await new Promise(done => { let lt = -1e9; const f = (now, m) => { const t = m.captureTime ?? now; if (t - lt > 105) { lt = t; const [x, y, w, h] = grab(); g.drawImage(v, x + X0 / K * w, y + Y0 / H * h, N / K * w, N / H * h, 0, 0, N, N); F.push({t: t / 1000, d: g.getImageData(0, 0, N, N).data.buffer}); } const p = Math.min(1, (performance.now() - T0) / TURN); $('studybar').value = p * .85; $('studymsg').textContent = `Filming one turn of the disc, ${Math.round(p * 100)}%`; p < 1 && here() ? v.requestVideoFrameCallback(f) : done(); }; v.requestVideoFrameCallback(f); setTimeout(done, TURN + 3000); });
@@ -216,7 +216,7 @@ async function study() {
     const raw = canvas(r.S, r.S); raw.putImageData(new ImageData(new Uint8ClampedArray(r.px), r.S, r.S), 0, 0); const o = canvas(640, 640), a = await upright(raw.canvas, D.yt); o.imageSmoothingQuality = 'high'; o.fillStyle = '#e6e6e6'; o.fillRect(0, 0, 640, 640); o.translate(320, 320); o.rotate(a); o.drawImage(raw.canvas, -322, -322, 644, 644);
     D.discPic = o.canvas.toDataURL('image/jpeg', .9); ok = true; $('studypics').append(node('figure', {className: 'round'}, node('img', {src: D.discPic, alt: ''}), node('figcaption', {textContent: 'Disc'}))); $('studymsg').textContent = 'The real disc is ready'; $('studybar').value = 1; await art(D, true); if (st.disc === D) wear(D); racks();
   } catch (e) { if (e && e.message) msg = 'The disc couldn’t be read this time.'; if (live.study) $('studymsg').textContent = msg; }
-  save(D); $('app').classList.remove('studying'); v.srcObject = null; calmDown(); $('studyskip').hidden = true; await wait(live.study ? (ok ? 3500 : 2500) : 0); $('studyskip').hidden = false; box.hidden = true; box.classList.remove('done'); $('studybar').value = 0; live.study = false;
+  yt.pause(); save(D); $('app').classList.remove('studying'); v.srcObject = null; calmDown(); $('studyskip').hidden = true; await wait(live.study ? (ok ? 3500 : 2500) : 0); $('studyskip').hidden = false; box.hidden = true; box.classList.remove('done'); $('studybar').value = 0; live.study = false;
 }
 async function upright(disc, id) { // turn it the way the video's own picture shows it
   const th = await ytPic(id), W = 640, g = canvas(W, 360, true), cd = findCards(th), k = W / th.width; g.drawImage(th, 0, 0, W, 360); const t = g.getImageData(0, 0, W, 360).data, e = canvas(340, 340, true); e.drawImage(disc, 0, 0, 340, 340); const s = e.getImageData(0, 0, 340, 340).data, P = [], on = (q, x, y) => x > q[0] * k - 7 && x < (q[0] + q[2]) * k + 7 && y > q[1] * k - 7 && y < (q[1] + q[3]) * k + 7;
@@ -254,7 +254,7 @@ const yt = {
     this.p = new YT.Player('yt', {width: '100%', height: '100%', videoId: id, playerVars: {playsinline: 1, rel: 0}, events: {
       onReady: () => { this.ready = true; if (this.id !== id) this.p.cueVideoById(this.id); tone(); },
       // Play pressed on the video itself while the CD is out: it is held, the CD goes in, and then the song starts.
-      onStateChange: e => { if (this.waking && e.data === 1) { this.waking = false; if (st.mode !== 'play') { this.p.pauseVideo(); return; } } if (src() !== yt) return; if (e.data === 0) ended(); if (e.data === 1) { learn(); if (st.loc !== 'in' || st.mode === 'read') { this.p.pauseVideo(); if (!st.busy) playTrack(chapter(this.p.getCurrentTime()).i); return; } if (st.busy) return; offerYT(); st.mode = 'play'; } if (e.data === 2 && st.mode === 'play' && !st.busy) st.mode = 'pause'; if (e.data === 5) learn(); },
+      onStateChange: e => { if (this.waking && e.data === 1) { this.waking = false; if (st.mode !== 'play') { this.p.pauseVideo(); return; } } if (src() !== yt) return; if (live.study) { if (e.data === 1) learn(); return; } if (e.data === 0) ended(); if (e.data === 1) { learn(); if (st.loc !== 'in' || st.mode === 'read') { this.p.pauseVideo(); if (!st.busy) playTrack(chapter(this.p.getCurrentTime()).i); return; } if (st.busy) return; bar(); st.mode = 'play'; } if (e.data === 2 && st.mode === 'play' && !st.busy) st.mode = 'pause'; if (e.data === 5) learn(); },
       onError: e => { st.mode = 'stop'; say([101, 150, 153].includes(e.data) ? 'The owner of this video doesn’t allow it to play outside YouTube.' : 'YouTube can’t play this video.', 9000); }
     }});
   },
@@ -307,7 +307,7 @@ async function act(a) {
   if (a.startsWith('slot:')) return choose(discs.find(d => d.id === a.slice(5)));
   if (a === 'case') { if (st.loc !== 'case') return run(() => tween('flip', S.flip > .5 ? 0 : 1, 650)); return run(async () => { const o = S.lid < .5; await lidTo(o ? 1 : 0); if (o) say('Click the disc to put it in the player', 6000); }); }
   if (a === 'insert' || a === 'input') return openAdd(); if (a === 'info') return st.disc ? open($('app').classList.contains('closed')) : say('Pull a CD from the box first');
-  if (a === 'ytsound') return liveSound(true)?.then(() => { if (live.on && src() === yt && st.mode === 'play') { yt.play(); setTimeout(study, 2500); } });
+  if (a === 'ytsound') return liveSound(true)?.then(() => { if (live.on && src() === yt && st.mode === 'play') yt.play(); });
   if (a === 'play1') return playTrack(st.i); if (a === 'back') { token++; return run(putBack); }
   if (a === 'power') return power(); if (!st.power) return say('The power is off. Press Power first.');
   if (TOG.includes(a)) return toggle(a); if (a === 'eqflat') return preset('Flat');
@@ -666,7 +666,8 @@ $('cancel').onclick = () => $('dlg').close(); $('c-file').onclick = () => $('fil
 async function addDisc(d) { navigator.storage?.persist?.().catch(() => {}); discs.push(d); const big = d.kind === 'file', saved = save(d), ok = big || await saved; if (big) saved.then(k => { if (!k) say('This CD plays now, but the browser had no room to remember it.', 9000); }); await racks();
   if (held) { held = false; $('dlg').close(); await run(async () => { await lidTo(0); await art(d); wear(d); S.plain = false; st.disc = d; st.i = 0; bag = null; st.loc = 'case'; if (d.yt) yt.cue(d.yt); panel(); open(true); }); } // the blank in your hands is now this CD
   else { $('dlg').close(); if (!await choose(d)) return; }
-  if (!ok) say('This CD plays now, but the browser had no room to remember it.', 7000); else playTrack(0); }
+  if (!ok) say('This CD plays now, but the browser had no room to remember it.', 7000); else readThenPlay(d); }
+async function readThenPlay(d) { const me = token; if (d.kind === 'yt') { await live.wait; if (me === token) await study(); } if (me === token && st.disc === d) playTrack(0); }
 let taking = false;
 async function addFiles(l, folder = '') {
   if (!l.length || taking) return; if (st.busy) return say('One moment, still moving', 1500); amp(); taking = true; $('err').textContent = ''; for (const b of $('pick').querySelectorAll('button')) b.disabled = true;
@@ -685,7 +686,7 @@ addEventListener('dragover', e => e.preventDefault()); addEventListener('drop', 
 });
 $('ytform').onsubmit = async e => {
   e.preventDefault(); const u = $('f-url').value.trim(), id = u.match(/(?:v=|youtu\.be\/|embed\/|shorts\/|live\/)([\w-]{11})/)?.[1] || u.match(/^[\w-]{11}$/)?.[0]; if (!id) { $('err').textContent = 'That isn’t a YouTube video link. Copy it from the video’s address bar or Share button.'; return; }
-  if (st.busy) { $('err').textContent = 'The machine is still moving. Try again in a moment.'; return; } amp(); const had = discs.find(d => d.yt === id); if (had) { $('dlg').close(); await tuck(); if (await choose(had)) playTrack(0); return; }
+  if (st.busy) { $('err').textContent = 'The machine is still moving. Try again in a moment.'; return; } amp(); const had = discs.find(d => d.yt === id); if (had) { liveSound(false, id); $('dlg').close(); await tuck(); if (await choose(had)) readThenPlay(had); return; }
   liveSound(false, id); $('err').textContent = ''; $('ytgo').disabled = true; let n = {}; try { const r = await fetch('api/yt?id=' + id); if (r.ok) n = await r.json(); } catch { /* the player fills in the basics */ } $('ytgo').disabled = false;
   const text = $('f-tracks').value.trim() || n.description || '', t = parseTracks(text), c = parseCredits(text); $('f-url').value = $('f-tracks').value = '';
   addDisc({id: 'd' + Date.now(), kind: 'yt', yt: id, title: n.title || 'YouTube disc', auto: !n.title, artist: n.author || '', channel: n.author || '', date: n.date || '', len: n.length || 0, ...c, tracks: t.length > 1 ? t : [{s: 0, title: n.title || 'Full set', artist: ''}]});
@@ -695,7 +696,7 @@ window.claude?.hot?.snapshot?.(() => FIELDS.map(i => $(i).value)); window.claude
 
 /* ---------- keyboard and frame loop ---------- */
 addEventListener('keydown', e => {
-  if (document.querySelector('dialog[open]') || e.ctrlKey || e.metaKey || e.altKey || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || (e.key === ' ' && /^(BUTTON|A|SUMMARY)$/.test(e.target.tagName))) return;
+  if (live.study || document.querySelector('dialog[open]') || e.ctrlKey || e.metaKey || e.altKey || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || (e.key === ' ' && /^(BUTTON|A|SUMMARY)$/.test(e.target.tagName))) return;
   const f = {' ': () => act('toggle'), ArrowRight: () => act('next'), ArrowLeft: () => act('prev'), ArrowUp: () => knob('vol', 1, true), ArrowDown: () => knob('vol', -1, true), e: () => act('open'), i: () => act('insert'), r: () => act('rep'), s: () => act('stop'), m: () => act('mute'), z: () => act('rand')}[e.key.length === 1 ? e.key.toLowerCase() : e.key]; if (f) { e.preventDefault(); f(); }
 });
 let vKey = '', sKey = '';
