@@ -269,20 +269,33 @@ function learn() { // details the player itself can tell us
 const src = () => !st.disc ? null : st.disc.kind === 'file' ? fileSrc : yt.ok ? yt : null;
 
 /* ---------- handling the disc ---------- */
-const deck = createScene($('stage'), {act, knob, tip(t, e) { const p = $('tip'); p.hidden = !t; if (t) { p.textContent = t; const r = $('stage').getBoundingClientRect(); p.style.left = clamp(e.clientX - r.left, 126, r.width - 126) + 'px'; p.style.top = e.clientY - r.top + 'px'; } }}), S = deck.S;
-function tween(k, to, ms) { if (calm) ms = 1; const from = S[k], t0 = performance.now(); if (Math.abs(from - to) < .001) return Promise.resolve(); return new Promise(r => { const f = () => { const p = clamp((performance.now() - t0) / ms, 0, 1); S[k] = from + (to - from) * (k === 'fly' || k === 'pull' ? p : p * p * (3 - 2 * p)); p < 1 ? setTimeout(f, 12) : r(); }; f(); }); }
-function sound(kind) { // tray motor, and the click of a plastic case
-  if (!ac || calm) return; const g = new GainNode(ac, {gain: 0}), t = ac.currentTime; g.connect(ac.destination);
-  if (kind === 'tray') { const o = new OscillatorNode(ac, {type: 'triangle', frequency: 92}); o.connect(g); g.gain.linearRampToValueAtTime(.03, t + .05); g.gain.setValueAtTime(.03, t + 1); g.gain.linearRampToValueAtTime(0, t + 1.1); o.start(); o.stop(t + 1.1); }
-  else { const n = ac.sampleRate * .05 | 0, b = ac.createBuffer(1, n, ac.sampleRate), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / n * 9); const s = new AudioBufferSourceNode(ac, {buffer: b}), f = new BiquadFilterNode(ac, {type: 'bandpass', frequency: 2600, Q: 1.2}); s.connect(f).connect(g); g.gain.value = .22; s.start(); }
-}
-const trayTo = async v => { if (Math.abs(S.tray - v) < .01) return; sound('tray'); await tween('tray', v, 1100); };
+const deck = createScene($('stage'), {act: a => { amp(); if (!/^(slot:|case$|disc$)/.test(a)) sound('button'); act(a); }, knob, hold: pickUp, drop: letGo, arrange, slide: () => slide(), tip(t, e) { const p = $('tip'); p.hidden = !t; if (t) { p.textContent = t; const r = $('stage').getBoundingClientRect(); p.style.left = clamp(e.clientX - r.left, 126, r.width - 126) + 'px'; p.style.top = e.clientY - r.top + 'px'; } }}), S = deck.S;
+function tween(k, to, ms) { if (calm) ms = 1; const from = S[k], t0 = performance.now(); if (Math.abs(from - to) < .001) return Promise.resolve(); return new Promise(r => { const f = () => { const p = clamp((performance.now() - t0) / ms, 0, 1); S[k] = from + (to - from) * (k === 'fly' || k === 'pull' ? p : k === 'tray' ? .7 * p + .3 * p * p * (3 - 2 * p) : p * p * (3 - 2 * p)); p < 1 ? setTimeout(f, 12) : r(); }; f(); }); }
+/* The machine's own noises, made here from the timing and pitch of a Sony CDP-557ESD loading a disc. They come straight from the player, not through the amplifier. */
+let hiss; const outlet = () => live.on ? live.dst : ac.destination; // a shared tab is silent by itself, so then they go to the speaker window
+function wire(node, at, len, v, soft) { const g = new GainNode(ac, {gain: 0}), t = ac.currentTime + at; if (soft) { g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + soft); g.gain.setValueAtTime(v, t + len - soft); g.gain.linearRampToValueAtTime(0, t + len); } else { g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(v / 500, t + len); } node.connect(g).connect(outlet()); return t; }
+function noise(at, len, f, q, v, soft, to = f) { if (!hiss) { hiss = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate); const d = hiss.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; } const n = new AudioBufferSourceNode(ac, {buffer: hiss, loop: true}), b = new BiquadFilterNode(ac, {type: 'bandpass', frequency: f, Q: q}), t = wire(b, at, len, v, soft); b.frequency.setValueAtTime(f, t); b.frequency.linearRampToValueAtTime(to, t + len); n.connect(b); n.start(t, Math.random()); n.stop(t + len + .02); }
+function hum(at, len, f, v, soft, to = f, type = 'sine') { const o = new OscillatorNode(ac, {type, frequency: f}), t = wire(o, at, len, v, soft); o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(to, t + len); o.start(t); o.stop(t + len + .02); }
+const MECH = {
+  button() { noise(0, .02, 3400, 1, .3); noise(.055, .015, 5200, 1.4, .13); },
+  case() { noise(0, .05, 2600, 1.2, .5); noise(.03, .03, 5200, 2, .16); },
+  trayin() { noise(0, .05, 340, 3, .7); noise(.01, .03, 6500, .8, .12); motor(.05, .74); noise(.76, .07, 240, 2, .8); hum(.76, .13, 47, .2); noise(.78, .04, 1500, 1.5, .22); },
+  trayout() { noise(0, .06, 316, 3, .9); noise(.02, .04, 1200, 2, .24); motor(.06, .72); noise(.78, .035, 3900, 1.8, .55); noise(.785, .07, 420, 1.5, .4); hum(.78, .12, 60, .16); }, // the firm stop at the end
+  read() { noise(.24, .05, 420, 2, .5); noise(.42, .04, 950, 2.5, .26); hum(.3, 1.7, 26, .05, .3, 88, 'triangle'); noise(.3, 1.7, 700, .7, .016, .3, 2400); [.72, .78, 1.2, 1.31, 1.36].forEach((t, i) => noise(t, .035, 1900 + i * 160, 5, .24)); noise(2.02, .018, 6900, 1.2, .3); noise(2.025, .02, 1600, 2, .3); }, // clamp, spin-up, the laser finding its place, then the relay
+  brake() { hum(0, .85, 88, .045, .05, 24, 'triangle'); noise(0, .85, 2300, .8, .016, .05, 500); noise(.5, .04, 2100, 4, .16); },
+  lift() { noise(0, .03, 1800, 3, .3); hum(.002, .16, 2350, .016); }, seat() { noise(0, .04, 900, 1.6, .5); noise(.05, .025, 2400, 2, .16); hum(.002, .1, 1700, .012); },
+  slide() { noise(0, .16, 1500, .8, .05, .05, 2600); }
+};
+function motor(at, len) { hum(at, len, 105, .024, .06, 112, 'sawtooth'); hum(at, len, 246, .012, .06, 262, 'triangle'); noise(at, len, 5200, .5, .03, .06); for (let t = 0; t < len; t += .036) noise(at + t, .016, 2900, 4, .028); } // hum, gears and their teeth
+function sound(kind) { if (ac && !calm) MECH[kind](); }
+const trayTo = async v => { if (Math.abs(S.tray - v) < .01) return; st.open = v > 0; sound(v ? 'trayout' : 'trayin'); await tween('tray', v, 800); };
 const lidTo = async v => { if (S.lid === v) return; if (S.flip) await tween('flip', 0, 450); if (v) sound('case'); await tween('lid', v, 650); if (!v) sound('case'); };
 async function run(fn) { if (st.busy) { say('One moment, still moving', 1500); return false; } st.busy = true; bar(); try { await fn(); } finally { st.busy = false; bar(); reflect(); } return true; }
 const pull = async d => { st.disc = d; st.i = 0; bag = null; await art(d); wear(d); S.slot = Math.min(discs.indexOf(d), deck.capacity - 2); S.pull = S.lid = S.fly = S.flip = S.spin = 0; S.out = true; if (d.yt) yt.cue(d.yt); panel(); open(true); await tween('pull', 1, 1300); st.loc = 'case'; };
 const toTray = async () => { await Promise.all([lidTo(1), trayTo(1)]); await tween('fly', 1, 1150); st.loc = 'tray'; lidTo(0); };
-const shut = async () => { await trayTo(0); st.loc = 'in'; st.mode = 'read'; await wait(calm ? 10 : 700); st.mode = 'stop'; };
-const unload = async () => { src()?.stop(); st.mode = 'stop'; st.i = 0; if (st.loc === 'case') return; await Promise.all([trayTo(1), lidTo(1)]); st.loc = 'tray'; await tween('fly', 0, 1150); st.loc = 'case'; await Promise.all([lidTo(0), trayTo(0)]); };
+const shut = async () => { st.toc = false; if (!live.wait) say('', 0); await trayTo(0); st.loc = 'in'; st.mode = 'read'; sound('read'); await wait(calm ? 10 : 2030); st.toc = true; await wait(calm ? 10 : 420); st.mode = 'stop'; }; // clamped, spun up and its contents read; then the track chart appears
+const eject = async () => { src()?.stop(); st.mode = 'stop'; if (st.loc === 'in') { st.open = true; st.toc = false; sound('brake'); await wait(calm ? 10 : 950); } await trayTo(1); }; // the disc is braked before the tray moves
+const unload = async () => { src()?.stop(); st.mode = 'stop'; st.i = 0; if (st.loc === 'case') return; await Promise.all([eject(), lidTo(1)]); st.loc = 'tray'; await tween('fly', 0, 1150); st.loc = 'case'; await Promise.all([lidTo(0), trayTo(0)]); };
 const putBack = async () => { await unload(); await lidTo(0); if (S.flip) await tween('flip', 0, 450); await tween('pull', 0, 1100); S.out = false; st.disc = null; route(); st.loc = 'none'; open(false); panel(); };
 let token = 0;
 async function choose(d) { if (d === st.disc) return true; token++; return run(async () => { if (st.disc) await putBack(); await pull(d); if (!live.wait) say('Click the case to open it', 6000); }); }
@@ -302,10 +315,24 @@ function ended() { if (!st.disc) return; if (st.rep === 2) return playTrack(st.i
 function power() { st.power = !st.power; S.power = +st.power; if (!st.power) { token++; src()?.stop(); st.mode = 'stop'; } reflect(); }
 function step(n) { if (!st.disc) return; if (st.rand && n > 0) { const r = draw(); return r < 0 ? say('Shuffle has played every track', 2500) : st.mode === 'stop' ? st.i = r : playTrack(r); } const l = st.disc.tracks.length, k = st.i + n, i = k < 0 ? 0 : k >= l ? (st.rep === 1 ? 0 : l - 1) : k; if (st.mode === 'play' || st.mode === 'pause') playTrack(i); else st.i = i; }
 
+/* By hand: the disc is carried between its case and the tray, and the cases can be put in any order */
+let hands = null;
+function pickUp() { // the disc is picked up; the other end gets ready for it
+  if (st.busy || !st.disc || !st.power || (st.loc !== 'case' && st.loc !== 'tray')) return false; amp(); token++; st.busy = true; bar(); sound('lift'); say(st.loc === 'case' ? 'Drop it on the tray' : 'Drop it in its case', 9000);
+  hands = {from: st.loc, ready: Promise.all([tween('grip', 1, 110), lidTo(1), st.loc === 'case' && trayTo(1)])}; return true;
+}
+async function letGo(onTray) {
+  const h = hands; if (!h) return; hands = null; const to = onTray === false ? h.from : onTray ? 'tray' : 'case';
+  try { await h.ready; sound('seat'); S.fly = to === 'tray' ? 1 : 0; await tween('grip', 0, 260); st.loc = to; if (to === 'tray') { lidTo(0); say('Press the tray or Play to load the disc', 6000); } else { say('', 0); await Promise.all([trayTo(0), h.from === 'tray' && lidTo(0)]); } } finally { st.busy = false; bar(); reflect(); }
+}
+const slide = () => { amp(); sound('slide'); };
+export const inOrder = (list, ids) => { const at = d => { const i = ids.indexOf(d.id); return i < 0 ? 1e9 : i; }; return [...list].sort((a, b) => at(a) - at(b)); }; // CDs not in the saved order, the newest, stay last
+function arrange(ids) { sound('case'); const l = inOrder(discs, ids); discs = l; store.set('order', l.map(d => d.id)); if (S.out && st.disc) S.slot = Math.min(l.indexOf(st.disc), deck.capacity - 2); if ($('dlg').open) shelf(); }
+
 async function act(a) {
   if (a === 'slot:blank') return takeBlank();
   if (a.startsWith('slot:')) return choose(discs.find(d => d.id === a.slice(5)));
-  if (a === 'case') { if (st.loc !== 'case') return run(() => tween('flip', S.flip > .5 ? 0 : 1, 650)); return run(async () => { const o = S.lid < .5; await lidTo(o ? 1 : 0); if (o) say('Click the disc to put it in the player', 6000); }); }
+  if (a === 'case') { if (st.loc !== 'case') return run(() => tween('flip', S.flip > .5 ? 0 : 1, 650)); return run(async () => { const o = S.lid < .5; await lidTo(o ? 1 : 0); if (o) say('Drag the disc to the player, or click it', 6000); }); }
   if (a === 'insert' || a === 'input') return openAdd(); if (a === 'info') return st.disc ? open($('app').classList.contains('closed')) : say('Pull a CD from the box first');
   if (a === 'ytsound') return liveSound(true)?.then(() => { if (live.on && src() === yt && st.mode === 'play') yt.play(); });
   if (a === 'play1') return playTrack(st.i); if (a === 'back') { token++; return run(putBack); }
@@ -316,7 +343,7 @@ async function act(a) {
   const s = src(), p = s?.pos();
   switch (a) {
     case 'disc': if (st.loc === 'case') return run(async () => { await toTray(); say('Press the tray or Play to load the disc', 6000); }); if (st.loc === 'tray') { token++; return run(unload); } break;
-    case 'open': if (!st.disc) return run(async () => { const o = S.tray < .5; await trayTo(o ? 1 : 0); if (o) say('Pull a CD from the box, or press Insert CD', 6000); }); if (st.loc === 'tray') return playTrack(st.i); if (st.loc === 'case') return run(() => trayTo(S.tray < .5 ? 1 : 0)); token++; return run(async () => { s?.stop(); st.mode = 'stop'; await trayTo(1); st.loc = 'tray'; say('Click the disc to put it back in its case', 6000); });
+    case 'open': if (!st.disc) return run(async () => { const o = S.tray < .5; await trayTo(o ? 1 : 0); if (o) say('Pull a CD from the box, or press Insert CD', 6000); }); if (st.loc === 'tray') return playTrack(st.i); if (st.loc === 'case') return run(() => trayTo(S.tray < .5 ? 1 : 0)); token++; return run(async () => { await eject(); st.loc = 'tray'; say('Drag the disc back to its case, or click it', 6000); });
     case 'play': if (st.mode === 'pause' && s) { st.mode = 'play'; s.play(); } else if (st.mode !== 'play') playTrack(st.i); break;
     case 'pause': if (st.mode === 'play') { st.mode = 'pause'; s.pause(); } else if (st.mode === 'pause') { st.mode = 'play'; s.play(); } break;
     case 'toggle': return act(st.mode === 'play' ? 'pause' : 'play');
@@ -327,14 +354,14 @@ async function act(a) {
 
 /* ---------- displays ---------- */
 const VW = '#9deaff', VC = '#5cc4e6', VD = '#7fdcff17', VL = '#4d8396', VR = '#ff3d2e';
-const SEG = ['1110111', '0010010', '1011101', '1011011', '0111010', '1101011', '1101111', '1010010', '1111111', '1111011'];
+const SEG = ['1110111', '0010010', '1011101', '1011011', '0111010', '1101011', '1101111', '1010010', '1111111', '1111011']; Object.assign(SEG, {O: '1110111', P: '1111100', E: '1101101', N: '1110110'});
 function digit(g, ch, x, y, w, h) {
   const t = w * .13, m = SEG[ch] || '0000000'; g.save(); g.transform(1, 0, -.1, 1, h * .1 + x, y);
   [[0, 0, 1], [0, 0, 0], [1, 0, 0], [0, 1, 1], [0, 1, 0], [1, 1, 0], [0, 2, 1]].forEach(([cx, cy, hz], i) => { g.fillStyle = m[i] === '1' ? VW : VD; g.beginPath();
     if (hz) { const Y = cy * (h - t) / 2; g.moveTo(t * .6, Y + t / 2); g.lineTo(t * 1.1, Y); g.lineTo(w - t * 1.1, Y); g.lineTo(w - t * .6, Y + t / 2); g.lineTo(w - t * 1.1, Y + t); g.lineTo(t * 1.1, Y + t); }
     else { const X = cx * (w - t), a = cy * (h - t) / 2 + t * .7, b = a + (h - t) / 2 - t * .4; g.moveTo(X + t / 2, a); g.lineTo(X + t, a + t * .5); g.lineTo(X + t, b - t * .5); g.lineTo(X + t / 2, b); g.lineTo(X, b - t * .5); g.lineTo(X, a + t * .5); } g.fill(); }); g.restore();
 }
-const num = (g, s, x, y, w, h) => { for (const c of s) { if (c === ':') { g.fillStyle = VW; g.fillRect(x + 9, y + h * .28, 13, 13); g.fillRect(x + 3, y + h * .66, 13, 13); x += 36; } else { digit(g, c === ' ' ? -1 : +c, x, y, w, h); x += w + 16; } } };
+const num = (g, s, x, y, w, h) => { for (const c of s) { if (c === ':') { g.fillStyle = VW; g.fillRect(x + 9, y + h * .28, 13, 13); g.fillRect(x + 3, y + h * .66, 13, 13); x += 36; } else { digit(g, c, x, y, w, h); x += w + 16; } } };
 for (const x of [deck.vfd, deck.spec]) x.g.dots = true; // both light displays use the panel's dot font; it has one weight and no Khmer, which falls back to the Khmer font
 const font = (g, s, w = 600) => { g.font = g.dots ? `500 ${s * 1.06}px "DotGothic16",${KH}` : `${w} ${s}px ${KH}`; };
 function fit(g, s, x, y, max, size, w = 500) { font(g, size, w); const m = g.measureText(s).width; if (m > max) font(g, Math.max(size * .72, size * max / m), w); if (g.measureText(s).width > max) { while (s.length > 1 && g.measureText(s + '…').width > max) s = s.slice(0, -1); s += '…'; } g.fillText(s, x, y); }
@@ -367,6 +394,12 @@ function levels() { // left and right peaks since the last tick
   an.forEach((x, c) => { x.getFloatTimeDomainData(TB); let m = 0; for (const s of TB) m = Math.max(m, Math.abs(s)); pk[c] = 20 * Math.log10(m || 1e-5); });
 }
 
+/* The track chart: twenty numbers while the disc is being read, then only the ones this album has. The one playing blinks, and those already played go out. */
+function chart(g, x, y, half) {
+  const D = st.disc, n = D?.tracks.length || 0, lit = st.loc === 'in', known = lit && st.toc, page = known ? Math.floor(st.i / 20) * 20 : 0, on = st.mode === 'play' || st.mode === 'pause', w = 58, h = 40; g.strokeStyle = known || st.mode === 'read' || st.open ? VC : '#24434f'; g.lineWidth = 2; g.beginPath(); for (let i = 0; i <= 5; i++) { g.moveTo(x + i * w, y); g.lineTo(x + i * w, y + 4 * h); } for (let i = 0; i <= 4; i++) { g.moveTo(x, y + i * h); g.lineTo(x + 5 * w, y + i * h); } g.stroke();
+  g.textAlign = 'center'; font(g, 30); for (let c = 0; c < 20; c++) { const k = page + c, here = known && k === st.i && on, left = st.rand ? k === st.i || !bag || bag.includes(k) : k >= st.i, show = !known ? st.mode === 'read' || st.open : k < n && (here ? half || st.mode === 'pause' : left); if (here && show) { g.fillStyle = VC; g.fillRect(x + c % 5 * w + 3, y + (c / 5 | 0) * h + 3, w - 6, h - 6); } g.fillStyle = here && show ? '#04161d' : show ? VW : VD; if (show || !known) g.fillText(k + 1, x + (c % 5 + .5) * w, y + (c / 5 | 0) * h + 31); } g.textAlign = 'left';
+}
+
 /* CD player: level meter, modes, time and title */
 const SCALE = [[-60, 0], [-40, .08], [-30, .19], [-20, .31], [-10, .47], [-5, .59], [0, .71], [2, .79], [4, .87], [6, .95], [7, 1]]; // 0 on the scale is -6 dBFS, so +6 is full scale
 const along = d => { d = clamp(d + 6, -60, 7); let i = 0; while (i < SCALE.length - 2 && SCALE[i + 1][0] < d) i++; const [a, p] = SCALE[i], [b, q] = SCALE[i + 1]; return p + (q - p) * (d - a) / (b - a); };
@@ -376,11 +409,12 @@ function drawVfd() {
   ['L', 'R'].forEach((c, i) => { const y = i ? 156 : 34; g.fillStyle = VW; font(g, 42); g.fillText(c, 44, y + 28); const v = meter[i].at, h = meter[i].cap - 1; for (let k = 0; k < 44; k++) { const o = k < v || k === h; g.fillStyle = o ? (k > 31 ? VR : VW) : VD; g.fillRect(X + k * L / 44, y + 4, L / 44 - 7, 20); } });
   g.textAlign = 'center'; font(g, 40); g.fillStyle = VW; g.fillText('-dB', 62, 122); for (const [d, q] of SCALE.slice(1, -1)) { g.fillStyle = d >= 0 ? VR : VW; g.fillText(Math.abs(d), X + q * L, 122); } g.fillStyle = VR; g.fillText('+dB', 1432, 122);
   chip(g, st.rep === 2 ? 'LOOP 1' : 'LOOP', 40, 236, 150, 62, st.rep > 0); chip(g, 'RAND', 206, 236, 150, 62, st.rand); chip(g, 'DIRECT', 40, 312, 150, 62, fx.direct); chip(g, 'MUTE', 206, 312, 150, 62, fx.mute);
-  g.fillStyle = st.mode === 'play' ? VW : VD; g.beginPath(); g.moveTo(412, 260); g.lineTo(486, 305); g.lineTo(412, 350); g.fill(); if (st.mode === 'pause') { g.fillStyle = VW; g.fillRect(414, 262, 24, 86); g.fillRect(454, 262, 24, 86); }
-  font(g, 30); g.fillStyle = VL; g.fillText('TRACK', 640, 256); num(g, lit ? String(st.i + 1).padStart(2, '0') : '  ', 556, 272, 60, 104); g.textAlign = 'left'; g.fillStyle = VL; font(g, 40); g.fillText(lit ? `/ ${n}` : '', 716, 374);
-  g.textAlign = 'right'; font(g, 30); g.fillText(st.rem ? 'REMAINING' : 'TIME', 1440, 228 + 6); const blink = st.mode === 'pause' && performance.now() % 1000 > 550; num(g, lit && !blink ? mmss(p ? (st.rem ? p.d - p.t : p.t) : 0).padStart(5, '0') : '  :  ', 990, 250, 88, 126);
+  g.fillStyle = st.mode === 'play' ? VW : VD; g.beginPath(); g.moveTo(396, 270); g.lineTo(454, 306); g.lineTo(396, 342); g.fill(); if (st.mode === 'pause') { g.fillStyle = VW; g.fillRect(396, 270, 20, 72); g.fillRect(432, 270, 20, 72); }
+  const half = performance.now() % 1000 > 550, blink = st.mode === 'pause' && half, known = lit && st.toc; font(g, 30); g.fillStyle = VL; g.fillText('TRACK', 498, 256); num(g, lit ? String(st.i + 1).padStart(2, '0') : '  ', 498, 272, 56, 104); g.fillStyle = VL; font(g, 36); g.fillText(known ? `/${n}` : '', 648, 374);
+  g.textAlign = 'right'; font(g, 30); g.fillText(st.open ? '' : st.rem ? 'REMAINING' : 'TIME', 1112, 256); g.textAlign = 'left'; num(g, st.open ? 'OPEN' : known && !blink ? mmss(p ? (st.rem ? p.d - p.t : p.t) : 0).padStart(5, '0') : '  :  ', st.open ? 776 : 748, 272, 66, 104);
+  chart(g, 1156, 222, half);
   g.textAlign = 'left'; g.fillStyle = '#7fdcff30'; g.fillRect(40, 396, 1408, 2); const T = D?.tracks[st.i], msg = performance.now() < st.msgT && st.msg;
-  g.fillStyle = VW; fit(g, msg || (lit ? T.title : D ? D.title : 'No disc'), 44, 464, 1400, 62, 600); g.fillStyle = VC; const q = s === yt && lit ? (live.on ? 'YouTube, live' : 'YouTube') : D?.kind === 'file' ? T?.q || D.q || '' : ''; font(g, 32); g.textAlign = 'right'; g.fillText(q, 1444, 522); const w = g.measureText(q).width; g.textAlign = 'left'; fit(g, msg ? '' : lit ? [T.artist || D.artist, D.title !== T.title && D.title].filter(Boolean).join('  ·  ') : D ? D.artist || '' : 'Insert a CD', 44, 524, 1370 - w, 42);
+  g.fillStyle = VW; fit(g, msg || (st.mode === 'read' && !st.toc ? 'Reading the disc' : lit ? T.title : D ? D.title : 'No disc'), 44, 464, 1400, 62, 600); g.fillStyle = VC; const q = s === yt && lit ? (live.on ? 'YouTube, live' : 'YouTube') : D?.kind === 'file' ? T?.q || D.q || '' : ''; font(g, 32); g.textAlign = 'right'; g.fillText(q, 1444, 522); const w = g.measureText(q).width; g.textAlign = 'left'; fit(g, msg ? '' : lit ? [T.artist || D.artist, D.title !== T.title && D.title].filter(Boolean).join('  ·  ') : D ? D.artist || '' : 'Insert a CD', 44, 524, 1370 - w, 42);
 }
 
 /* equalizer: slider handles and spectrum side by side, as in a software player */
@@ -643,7 +677,7 @@ function bar() { // the few buttons under the hi-fi follow what is in your hands
   const B = {none: [['insert', 'Insert CD', 1]], case: [['play1', 'Play this CD', 1], ['back', 'Put it back']], tray: [['play1', 'Play this CD', 1], ['disc', 'Back in its case']], in: [['back', 'Eject CD', 1]]}[st.loc].concat(st.disc?.kind === 'yt' && live.can && live.asked && !live.on && !live.wait ? [['ytsound', 'Turn on live sound']] : []).concat(st.disc ? [['info', $('app').classList.contains('closed') ? 'Show panel' : 'Hide panel']] : []);
   $('bar').replaceChildren(...B.map(([a, l, m]) => node('button', {type: 'button', id: 'b-' + a, textContent: l, className: m ? 'main' : '', disabled: st.busy && a !== 'info', onclick: () => { if (a !== 'info') amp(); act(a); }})));
 }
-function shelf() { $('shelfbox').hidden = !discs.length; $('shelf').replaceChildren(...discs.map(d => { const a = node('span', {className: 'art'}); if (d.art) a.append(d.art.thumb ??= (() => { const g = canvas(184, 164); g.drawImage(d.art.front.canvas, 0, 0, 184, 164); return g.canvas; })()); return node('button', {type: 'button', onclick: async () => { amp(); $('dlg').close(); if (d.kind === 'yt') liveSound(false, d.yt); if (await choose(d)) playTrack(0); }}, a, node('b', {textContent: d.title})); })); }
+function shelf() { $('shelfbox').hidden = !discs.length; $('shelf').replaceChildren(...discs.map(d => { const a = node('span', {className: 'art'}); if (d.art) a.append(d.art.thumb ??= (() => { const g = canvas(184, 164); g.drawImage(d.art.front.canvas, 0, 0, 184, 164); return g.canvas; })()); return node('button', {type: 'button', title: 'Alt and an arrow key moves this CD on the shelf', onkeydown: e => { const n = e.altKey && {ArrowLeft: -1, ArrowRight: 1}[e.key], i = discs.indexOf(d); if (!n || !discs[i + n]) return; e.preventDefault(); const l = discs.map(x => x.id); l.splice(i + n, 0, l.splice(i, 1)[0]); arrange(l); racks(); $('shelf').children[i + n]?.focus(); }, onclick: async () => { amp(); $('dlg').close(); if (d.kind === 'yt') liveSound(false, d.yt); if (await choose(d)) playTrack(0); }}, a, node('b', {textContent: d.title})); })); }
 $('seek').oninput = e => { const p = src()?.pos(); if (p && (st.mode === 'play' || st.mode === 'pause')) src().seek(p.i, e.target.value / 1000 * p.d); };
 bind('vol', $('vol')); $('hide').onclick = () => open(false);
 $('apply').onclick = async () => { const D = st.disc, t = parseTracks($('f-edit').value), c = parseCredits($('f-edit').value); if (!t.length) { $('editerr').textContent = 'No times found. Each line needs one, such as 03:59 Song name.'; return; } $('editerr').textContent = ''; D.tracks = t; Object.assign(D, c); st.i = 0; await save(D); panel(); };
@@ -723,7 +757,7 @@ addEventListener('keydown', e => {
 let vKey = '', sKey = '';
 function showDisplays(now) { // a display is redrawn, and sent to the graphics card, only when what it shows has changed
   const D = st.disc, s = src(), p = st.mode === 'play' || st.mode === 'pause' ? s?.pos() : null, msg = now < st.msgT && st.msg, eqm = now < st.eqT && st.eqMsg;
-  const v = [st.power, st.mode, st.loc, st.i, st.rep, st.rand, st.rem, fx.direct, fx.mute, msg, D?.id, D?.title, D?.tracks.length, p && Math.floor(st.rem ? p.d - p.t : p.t), st.mode === 'pause' && now % 1000 > 550, live.on, s?.name, ...meter.map(b => b.at + '/' + b.cap)].join();
+  const v = [st.power, st.mode, st.loc, st.i, st.rep, st.rand, st.rem, fx.direct, fx.mute, msg, D?.id, D?.title, D?.tracks.length, p && Math.floor(st.rem ? p.d - p.t : p.t), (st.mode === 'pause' || st.mode === 'play') && now % 1000 > 550, st.open, st.toc, bag?.length, live.on, s?.name, ...meter.map(b => b.at + '/' + b.cap)].join();
   const q = [st.power, fx.eq, fx.pre, fx.bal, fx.preset, fx.eqon, fx.direct, eqm, live.on, live.asked, !!live.wait, s?.name, p && N && (s === fileSrc || live.on) ? N2().toFixed(1) : 0, ...cells.map(b => b.at + '/' + b.cap)].join();
   const a = v !== vKey, b = q !== sKey; if (a) { vKey = v; drawVfd(); } if (a || b) { sKey = q; drawSpec(b); } return a || b;
 }
@@ -746,7 +780,7 @@ const fonts = Promise.all(['600 20px "Kantumruy Pro"', '500 20px "Kantumruy Pro"
 (async () => {
   try { discs = (await db.all()).sort((a, b) => a.id < b.id ? -1 : 1); } catch { /* start fresh */ }
   if (!store.get('moved', false)) { for (const o of store.get('discs', [])) if (!discs.some(d => d.id === o.id)) { const d = {kind: 'yt', artist: o.sub || '', ...o}; discs.push(d); await save(d); } store.set('moved', true); }
-  if (!store.get('nofather', false) && !discs.some(d => d.id === FATHER.id)) discs.unshift(FATHER);
+  if (!store.get('nofather', false) && !discs.some(d => d.id === FATHER.id)) discs.unshift(FATHER); discs = inOrder(discs, store.get('order', []));
   await Promise.race([fonts, wait(2500)]); deck.paint(); paintRoom(); shown(); await deck.prepare(); $('wait').remove(); await racks(); freshen(); fonts.then(() => { deck.paint(); vKey = sKey = ''; });
 })();
 const shownYet = new Promise(r => { shown = r; }); shownYet.then(() => yt.boot()).then(ok => { if (ok) yt.cue(st.disc?.yt || discs.find(d => d.yt)?.yt || FATHER.yt); panel(); }).catch(() => {}); // the player is made ready ahead of the first CD
