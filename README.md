@@ -16,8 +16,9 @@ The same folder works as a website on [Vercel](https://vercel.com). Import this 
 
 ## Use it
 
-- **First visit**: a welcome and a short tour in ten steps, only for somebody who was never here before; each step waits until you have done it in the room. The **?** button shows it again.
+- **First visit**: a welcome and a short tour in eleven steps, only for somebody who was never here before; each step waits until you have done it in the room. The **?** button shows it again.
 - **Insert CD**: choose audio files, a folder, or a YouTube link. A playlist link becomes one CD, each video a song (up to 100; public or unlisted). The blank CD in the box does the same.
+- **Save songs you love**: ♡ Save under the hi-fi, or the heart beside a song in the list (or F). They go onto your own CD, **My favourites**, which is made with the first one; out of a long album video only that song is played. Press the heart again to take a song off. Songs from your own files can't be saved there yet.
 - **Mixtape**: in Insert CD, paste YouTube songs one after another, put them in order and burn them onto one CD. **Add songs to this CD** in the panel does the same for a CD with one song or a playlist. The songs keep playing from YouTube; nothing is downloaded.
 - **Look through your albums while one plays**: click any other CD in the box. The music goes on while you read its songs, turn it and open it. **Play this instead** changes the CD; the eject button brings back the one in the player.
 - **By hand**: click a CD in the box, press **Open the case**, drag the disc onto the tray (or click it), then press the tray. Drag it back the same way after pressing the eject button.
