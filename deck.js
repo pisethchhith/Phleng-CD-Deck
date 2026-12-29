@@ -94,7 +94,8 @@ const TEN = [31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
 const spread = v => BANDS.map(f => { let i = 0; while (i < 8 && TEN[i + 1] < f) i++; const p = clamp(Math.log(f / TEN[i]) / Math.log(TEN[i + 1] / TEN[i]), 0, 1); return Math.round((v[i] + (v[i + 1] - v[i]) * p) * 10) / 10; });
 if (fx.eq.length === 10) fx.eq = spread(fx.eq); if (fx.eq.length !== BANDS.length) fx.eq = BANDS.map(() => 0);
 const PRESETS = {Flat: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0], 'Bass lift': [6, 5, 4, 2, 0, 0, 0, 0, 0, 0], Vocal: [-3, -2, -1, 0, 1, 3, 4, 3, 1, 0], Warm: [2, 3, 3, 2, 1, 0, -1, -2, -3, -3], Bright: [0, 0, -1, -1, 0, 1, 2, 4, 5, 5], 'Live hall': [4, 3, 1, 0, -1, 0, 1, 2, 4, 4], 'Old recording': [-6, -3, 0, 1, 2, 2, 3, 1, -3, -6], 'Late night': [-4, -2, 0, 2, 3, 3, 2, 0, -2, -4]}; for (const n in PRESETS) PRESETS[n] = spread(PRESETS[n]);
-const say = (t, ms = 5000) => { $('say').textContent = t; st.msg = t; st.msgT = performance.now() + ms; };
+const FINGER = matchMedia('(pointer:coarse)').matches;
+const say = (t, ms = 5000) => { if (FINGER) t = t.replace(/\b(c)lick/gi, (_, c) => c === 'C' ? 'Tap' : 'tap'); $('say').textContent = t; st.msg = t; st.msgT = performance.now() + ms; };
 
 /* ---------- the signal chain ---------- */
 let ac, el, N = null, an = [], anS;
@@ -469,7 +470,7 @@ function drawSpec(fresh = true) {
 }
 const N2 = () => N.comp.reduction + N.lim.reduction; // gain reduction, in dB
 { // the copy in the panel can be dragged: each column is a slider. It stays locked until clicked, so scrolling past never changes the sound
-  const c = $('eqview'); let k = null, armed = false, since = 0; const arm = v => { armed = v; since = performance.now(); c.parentElement.classList.toggle('armed', v); $('eqhint').textContent = v ? 'Unlocked: drag or scroll a band. Move the mouse away to lock it.' : 'Locked: click the display to adjust it.'; }; arm(false);
+  const c = $('eqview'); let k = null, armed = false, since = 0; const arm = v => { armed = v; since = performance.now(); c.parentElement.classList.toggle('armed', v); $('eqhint').textContent = v ? 'Unlocked: drag or scroll a band. Move the mouse away to lock it.' : 'Locked: press the display to adjust it.'; }; arm(false);
   addEventListener('pointerdown', e => { if (armed && e.target !== c) arm(false); }); addEventListener('keydown', e => { if (armed && e.key === 'Escape') arm(false); }); c.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse' && !k) arm(false); }); const at = e => { const r = c.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * 1400, y = (e.clientY - r.top) / r.height * 660; return {x, y, v: (EQT + EQH / 2 - y) / (EQH / 2) * RANGE}; }, set = p => put(k, k === 'pre' ? p.v / 12 : p.v), col = x => { const i = Math.floor((x - EQX) / EQW); return x > 1260 ? 'pre' : i >= 0 && i < BANDS.length ? 'eq' + i : null; };
   c.onclick = () => { if (!armed && !moved) arm(true); }; let moved = false;
   c.onpointerdown = e => { moved = armed; if (!armed || performance.now() - since < 400) return; const p = at(e); if (p.y < 80 || p.y > EQT + EQH + 20) return; k = col(p.x); if (k) { c.setPointerCapture(e.pointerId); set(p); } }; c.onpointermove = e => { if (k) set(at(e)); }; c.onpointerup = c.onpointercancel = e => { k = null; const r = c.getBoundingClientRect(); if (e.pointerType === 'mouse' && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) arm(false); };

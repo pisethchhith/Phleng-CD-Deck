@@ -122,7 +122,7 @@ export const ROOMS = {
 export function createScene(stage, on) {
   const renderer = new THREE.WebGLRenderer({antialias: true});
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.12;
+  renderer.debug.checkShaderErrors = !!window.PHLENG_DEBUG; /* asking after each one makes the first picture wait for the graphics card */ renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.12;
   const dom = renderer.domElement; dom.tabIndex = 0; dom.setAttribute('role', 'img');
   dom.setAttribute('aria-label', '3D CD player, equalizer, amplifier and CD storage box. Every control is also available as a button on the page.'); stage.prepend(dom);
 
@@ -154,7 +154,7 @@ export function createScene(stage, on) {
   const bg = new THREE.Mesh(new THREE.PlaneGeometry(30, 15), new THREE.MeshBasicMaterial({map: tex(room()), toneMapped: false})); bg.position.set(1, 4.4, -5.5); scene.add(bg);
   const board = new THREE.Mesh(new RoundedBoxGeometry(30, .34, 7, 3, .03), M({color: '#e9e2da', roughness: .35, clearcoat: .6})); board.position.set(0, -.17, -.9); board.receiveShadow = true; scene.add(board);
   const cloth = new THREE.Mesh(new THREE.PlaneGeometry(30, 7), M({roughness: .9})); cloth.rotation.x = -Math.PI / 2; cloth.position.set(0, .004, -.9); cloth.receiveShadow = true; scene.add(cloth);
-  const under = new THREE.Mesh(new THREE.PlaneGeometry(30, 8), M({color: '#3a2519', roughness: 1})); under.position.set(0, -4.3, 2.2); scene.add(under);
+  const under = new THREE.Mesh(new THREE.PlaneGeometry(40, 24), M({color: '#3a2519', roughness: 1})); under.position.set(0, -12.3, 2.2); scene.add(under);
 
   const hits = [], pressers = [], lamps = {}, caps = [];
   const mesh = (g, m, x, y, z, p) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; p.add(o); return o; };
@@ -302,7 +302,7 @@ export function createScene(stage, on) {
       quiet(mesh(new THREE.BoxGeometry(.27, .17, .012), [bolt, bolt, bolt, bolt, M({map: plate, metalness: .55, roughness: .38}), bolt], -SW / 2 + .23, up(.225), bz + .007, cab));
       const w = new THREE.CatmullRomCurve3([[side < 0 ? -1.6 : 1.6, .5, -1.75], [side < 0 ? -2.1 : 2.2, .06, -1.95], [side < 0 ? -2.7 : 4.4, .04, -1.7], [side < 0 ? -3.3 : 5.2, .3, -.62]].map(p => new THREE.Vector3(...p))); mesh(new THREE.TubeGeometry(w, 40, .032, 8), rubber, 0, 0, 0, scene);
       for (const m of moving) if (m.band === 'low') m.layers = [m, ...ghosts.map((q, i) => { const o = mesh(blurred ??= whole(m), q, 0, 0, 0, m.c.parent); o.castShadow = false; o.renderOrder = .1 + i / 100; return {edge: o}; })];
-      spk.push({moving});
+      spk.push({moving, u});
     }
   }
   /* Measured from film of a bass unit playing 15 to 95 Hz: the cone swings equally far in and out, about 0.07 of its radius at full drive, and from some 30 Hz on the eye sees it at both ends of its
@@ -437,6 +437,17 @@ export function createScene(stage, on) {
     const n = slots.length - (slots.at(-1)?.userData.act === 'slot:blank' ? 1 : 0), to = Math.min(n - 1, (at.y > 1.49 ? 0 : PER) + Math.min(PER - 1, Math.max(0, Math.round((at.x - (RX - .69)) / .125)))), from = slots.indexOf(carried); if (to !== from) { const out = slots[S.slot]; slots.splice(to, 0, slots.splice(from, 1)[0]); if (S.out && out) S.slot = slots.indexOf(out); }
   }
 
+  /* Hundreds of small parts never move by themselves: feet, panels, screws, tiles. Those of one material are joined into one shape, so a picture takes far fewer drawings. */
+  function still2one(root) {
+    const moves = new Set([...hits, ...pressers, ...caps, ...Object.values(K), tray, ...panes, ...spk.flatMap(k => k.moving.flatMap(m => [m.c, ...(m.layers || [m]).map(l => l.edge)])).filter(Boolean)]), by = new Map(), inv = new THREE.Matrix4(); root.updateMatrixWorld(true); inv.copy(root.matrixWorld).invert();
+    const walk = o => { if (moves.has(o)) return; if (o.isMesh && !o.isInstancedMesh && !Array.isArray(o.material) && !o.material.transparent && o.visible && o.geometry.attributes.uv && !o.geometry.morphAttributes.position) { const k = [o.material.uuid, o.castShadow, o.receiveShadow, o.renderOrder].join(); by.has(k) ? by.get(k).push(o) : by.set(k, [o]); } o.children.forEach(walk); }; walk(root);
+    for (const l of by.values()) { if (l.length < 2 || l.includes(root) || l.some(o => o.children.length)) continue; const g = new THREE.BufferGeometry(), shapes = l.map(o => (o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone()).applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld)));
+      for (const [k, n] of [['position', 3], ['normal', 3], ['uv', 2]]) { const a = new Float32Array(shapes.reduce((t, x) => t + x.attributes[k].array.length, 0)); let at = 0; for (const x of shapes) { a.set(x.attributes[k].array, at); at += x.attributes[k].array.length; } g.setAttribute(k, new THREE.BufferAttribute(a, n)); }
+      const m = new THREE.Mesh(g, l[0].material); Object.assign(m, {castShadow: l[0].castShadow, receiveShadow: l[0].receiveShadow, renderOrder: l[0].renderOrder}); root.add(m); l.forEach(o => o.removeFromParent()); shapes.forEach(x => x.dispose()); }
+    return root;
+  }
+  for (const g of [A.u, E.u, C.u, rack, ...spk.map(k => k.u)]) still2one(g);
+
   /* ---------- pointer ---------- */
   const ray = new THREE.Raycaster(), P = new THREE.Vector2(); let down = null, picked = null; // the wheel turns only the control that was clicked last
   const shown = o => { for (; o; o = o.parent) if (!o.visible) return false; return true; };
@@ -467,9 +478,9 @@ export function createScene(stage, on) {
   const app = stage.parentElement; let sliding = false; for (const [t, v] of [['transitionrun', true], ['transitionend', false], ['transitioncancel', false]]) app.addEventListener(t, e => { if (e.target === app && e.propertyName === 'grid-template-columns') { sliding = v; size(); if (ready) renderer.render(scene, cam); } });
   function size() {
     const w = stage.clientWidth, h = stage.clientHeight; if (!w || !h) return; wakeUp(); const full = sliding ? app.clientWidth : w; // while the panel slides the picture keeps one size and is only moved along
-    if (full !== size.w || h !== size.h) { renderer.setSize(size.w = full, size.h = h, false); } dom.style.width = sliding ? full + 'px' : ''; dom.style.left = sliding ? (w - full) / 2 + 'px' : ''; cam.aspect = full / h;
-    const t = Math.tan(cam.fov * Math.PI / 360), dist = Math.max(5.9 / 2 / t, (w > h ? 10.7 : 7.4) / 2 / t / (w / h)) + 1.8, dir = cam.position.clone().sub(orbit.target); if (!size.done) dir.set(-.2, .27, 1); size.done = true;
-    cam.position.copy(orbit.target).addScaledVector(dir.normalize(), dist); orbit.minDistance = dist * .35; orbit.maxDistance = dist * 1.1; const free = innerWidth > 860 || stage.parentElement.classList.contains('closed'); orbit.enableZoom = free; dom.style.touchAction = free ? 'none' : 'pan-y'; cam.updateProjectionMatrix(); // leave swipes to the page when it scrolls
+    if (full !== size.w || h !== size.h) { renderer.setSize(size.w = full, size.h = h, false); } dom.style.width = sliding ? full + 'px' : ''; dom.style.left = sliding ? (w - full) / 2 + 'px' : ''; cam.aspect = full / h; bg.scale.setScalar(h > full ? 1.45 : 1); // an upright phone sees more of the wall
+    const t = Math.tan(cam.fov * Math.PI / 360), dist = Math.max(5.9 / 2 / t, 10.7 / 2 / t / (w / h)) + 1.8, dir = cam.position.clone().sub(orbit.target); if (!size.done) dir.set(-.2, .27, 1); size.done = true;
+    cam.position.copy(orbit.target).addScaledVector(dir.normalize(), dist); orbit.minDistance = dist * .35; orbit.maxDistance = dist * 1.1; const free = innerWidth > 860 || stage.parentElement.classList.contains('closed'); orbit.enableZoom = free || navigator.maxTouchPoints > 0; /* two fingers never scroll the page */ dom.style.touchAction = free ? 'none' : 'pan-y'; cam.updateProjectionMatrix(); // leave swipes to the page when it scrolls
   }
   const stageSize = new ResizeObserver(() => { size(); if (ready) renderer.render(scene, cam); }); stageSize.observe(stage); size(); // drawn at once, as resizing empties the picture
 
@@ -480,7 +491,7 @@ export function createScene(stage, on) {
     const H = new THREE.Group(), Z = -3.1, solid = (g, m, x, y, z, p = H) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; p.add(o); return o; }, lathe = (pts, n = 56) => new THREE.LatheGeometry(pts.map(p => new THREE.Vector2(...p)), n), glossy = o => M({side: THREE.DoubleSide, ...o}); scene.add(H);
     solid(new THREE.PlaneGeometry(35.2, 3.3), M({map: wrapT(tex(tileArt()), 8, 1.5), bumpMap: wrapT(tex(tileRelief(), false), 8, 1.5), bumpScale: 2.5, roughness: .34, clearcoat: .55, clearcoatRoughness: .2}), 1, 1.65, Z).castShadow = false;
     solid(new THREE.BoxGeometry(35.2, .55, .07), M({map: wrapT(tex(borderArt()), 32, 1), roughness: .32, clearcoat: .6}), 1, 3.575, Z + .02); solid(new RoundedBoxGeometry(35.2, .13, .2, 3, .03), rose, 1, 3.915, Z + .06);
-    solid(new THREE.PlaneGeometry(35.2, 9), M({map: wrapT(tex(plasterArt()), 3, 1), roughness: .95}), 1, 8.4, Z).castShadow = false;
+    solid(new THREE.PlaneGeometry(35.2, 18), M({map: wrapT(tex(plasterArt()), 3, 2), roughness: .95}), 1, 12.9, Z).castShadow = false;
     // lotus in a green glazed jar
     const jar = new THREE.Group(); jar.position.set(-5.35, 0, -.35); H.add(jar); const celadon = glossy({color: '#1f7a63', roughness: .16, clearcoat: 1}), stem = M({color: '#4f7a35', roughness: .7}), petal = glossy({color: '#f08bab', roughness: .55}), tip = glossy({color: '#d9436f', roughness: .55});
     solid(lathe([[.001, 0], [.34, 0], [.38, .05], [.58, .42], [.62, .72], [.5, 1.02], [.3, 1.2], [.27, 1.3], [.35, 1.4], [.31, 1.4], [.23, 1.3], [.2, 1.1]]), celadon, 0, 0, 0, jar); for (const [y, q] of [[.42, .592], [1.0, .518]]) solid(new THREE.TorusGeometry(q, .016, 8, 64).rotateX(Math.PI / 2), foot, 0, y, 0, jar);
@@ -496,7 +507,7 @@ export function createScene(stage, on) {
     const tapeArt = c => { const g = canvas(512, 320); fill(g, '#171717', 0, 0, 512, 320); fill(g, c, 34, 26, 444, 196); fill(g, '#f4ead6', 34, 60, 444, 52); g.fillStyle = '#191512'; g.font = '400 34px Moul,"Kantumruy Pro"'; g.textAlign = 'center'; g.fillText('ចម្រៀង', 256, 98); fill(g, '#171717', 138, 128, 236, 70); for (const x of [178, 334]) { g.fillStyle = '#e8e2d6'; g.beginPath(); g.arc(x, 163, 27, 0, 7); g.fill(); g.fillStyle = '#171717'; g.beginPath(); g.arc(x, 163, 12, 0, 7); g.fill(); } return tex(g); };
     [['#d8341a', 3.55, 2.05, .35, .05], ['#1d6552', 3.75, 1.95, -.28, .15]].forEach(([c, x, z, a, y]) => { const side = M({color: '#1b1b1c', roughness: .4}), o = solid(new THREE.BoxGeometry(1, .09, .63), [side, side, M({map: tapeArt(c), roughness: .45, clearcoat: .4}), side, side, side], x, y, z); o.rotation.y = a; });
     const sun = new THREE.SpotLight('#ffcf8a', 5.2, 0, .5, .25, 0); sun.position.set(-8, 8.5, 9); sun.target.position.set(1.6, 2, -2.6); sun.map = tex(shutterLight()); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); sun.shadow.bias = -.0006; sun.shadow.normalBias = .03; sun.shadow.camera.near = 4; sun.shadow.camera.far = 26; H.add(sun, sun.target);
-    return H;
+    return still2one(H);
   }
   /* Drawing only when something changes: `awake` counts the frames still to draw after the last movement */
   renderer.shadowMap.autoUpdate = false; orbit.addEventListener('change', () => wakeUp(4)); for (const t of ['pointerdown', 'pointermove', 'wheel']) dom.addEventListener(t, () => wakeUp()); for (const t of ['pointerdown', 'pointerup', 'keydown', 'input', 'click']) addEventListener(t, () => wakeUp(), true); // the panel turns the same knobs
