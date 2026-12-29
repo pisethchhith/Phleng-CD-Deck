@@ -1,0 +1,7 @@
+// node test/yt.mjs : the website's helper with a YouTube key, and what happens when the key is refused
+import assert from 'assert'; import {createRequire} from 'module'; const yt = createRequire(import.meta.url)('../api/yt.js');
+const ask = async () => { let out; await yt({query: {id: 'dKgYBeSp0gU'}}, {setHeader() {}, status: c => ({json: o => { out = [c, o]; }})}); return out; }, asked = []; process.env.YOUTUBE_API_KEY = ' test-key\n'; console.warn = () => {};
+globalThis.fetch = async (u, o) => { asked.push([u, o?.headers?.['X-Goog-Api-Key']]); return {ok: true, json: async () => ({items: [{snippet: {title: 'T', channelTitle: 'C', description: '0:00 One', publishedAt: '2017-03-15T10:00:00Z'}, contentDetails: {duration: 'PT1H23M42S'}}]})}; };
+assert.deepEqual(await ask(), [200, {title: 'T', author: 'C', length: 5022, description: '0:00 One', date: '2017-03-15'}]); assert.equal(asked[0][1], 'test-key'); assert(!asked[0][0].includes('test-key'), 'the key is never part of an address');
+globalThis.fetch = async u => u.includes('googleapis') ? {ok: false, status: 403, json: async () => ({})} : u.includes('oembed') ? {ok: true, json: async () => ({title: 'Only a title', author_name: 'C'})} : {text: async () => ''};
+const [code, info] = await ask(); assert.deepEqual([code, info.title], [200, 'Only a title'], 'a refused key still leaves the title'); assert(!JSON.stringify(info).includes('test-key')); console.log('youtube helper: right');

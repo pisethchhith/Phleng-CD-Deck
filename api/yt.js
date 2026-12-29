@@ -31,6 +31,13 @@ async function playlist(id) { // its first 100 videos, as server.py does
   return {title: all(data, 'playlistMetadataRenderer')[0]?.title || '', author: owner.replace(/^by /, ''), songs: songs.filter(s => s.ok && s.len).map(({ok, ...s}) => s)};
 }
 
+async function official(id) { // Google's own service, with the site owner's key; YouTube gives servers no descriptions without it
+  const r = await fetch(`https://www.googleapis.com/youtube/v3/videos?part=snippet,contentDetails&id=${id}`, {headers: {'X-Goog-Api-Key': process.env.YOUTUBE_API_KEY.trim()}, signal: AbortSignal.timeout(6000)});
+  if (!r.ok) throw Error('YouTube key: ' + r.status + ' ' + ((await r.json().catch(() => ({}))).error?.errors?.[0]?.reason || ''));
+  const v = (await r.json()).items?.[0]; if (!v) return null; const [, d, h, m, sec] = v.contentDetails?.duration?.match(/^P(?:(\d+)D)?T?(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/) || [];
+  return {title: v.snippet.title, author: v.snippet.channelTitle, length: (+d || 0) * 86400 + (+h || 0) * 3600 + (+m || 0) * 60 + (+sec || 0), description: v.snippet.description, date: v.snippet.publishedAt.slice(0, 10)};
+}
+
 module.exports = async (req, res) => {
   const list = String(req.query.list || '');
   if (list) {
@@ -39,6 +46,7 @@ module.exports = async (req, res) => {
   }
   const id = String(req.query.id || '');
   if (!/^[\w-]{11}$/.test(id)) return res.status(400).json({error: 'Not a video id'});
+  if (process.env.YOUTUBE_API_KEY) try { const v = await official(id); if (v) { res.setHeader('Cache-Control', 's-maxage=86400'); return res.status(200).json(v); } } catch (e) { console.warn(e.message); /* the ways below still give the title */ }
   const info = {title: '', author: '', length: 0, description: '', date: ''};
   try {
     const page = await (await fetch(`https://www.youtube.com/watch?v=${id}&hl=en`, {headers: {'User-Agent': 'Mozilla/5.0', 'Accept-Language': 'en'}, signal: AbortSignal.timeout(7000)})).text();

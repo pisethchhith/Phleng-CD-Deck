@@ -37,6 +37,7 @@ The same folder works as a website on [Vercel](https://vercel.com). Import this 
 - `covers.js`: optional and not included; a picture for the disc logo. The deck draws its own without it
 - `mech.mp3`: the sounds of the tray, the disc and the buttons
 - `speaker.html`: the small window that plays YouTube's sound on the website, where there is no desktop program to do it
+- `api/yt.js`: the website's helper for YouTube video and playlist details. Song lists of one-video albums need a free YouTube Data API v3 key, kept only in Vercel as the environment variable `YOUTUBE_API_KEY`
 - `server.py`: local server, YouTube video details, and the desktop version's own sound output
 - `deck.ico`: the app icon
 
