@@ -326,7 +326,7 @@ export function createScene(stage, on) {
   /* ---------- pose: everything the app animates ---------- */
   const S = {side: 0, aside: null, near: 0, grip: 0, tray: 0, lid: 0, flip: 0, fly: 0, pull: 0, spin: 0, power: 1, slot: 0, out: false, eq: BANDS.map(() => 0), led: {}};
   const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), qs = new THREE.Quaternion(), Z = new THREE.Vector3(0, 0, 1), UP = new THREE.Vector3(0, 1, 0), REST = new THREE.Vector3(RX - .02, RTOP + .625, .62);
-  const PAIR = {empty: [-.42, .34, -.75], other: [.3, 1.04, -.75]}; // two cases on top of the box: where each stands, and how far it is turned
+  const PAIR = {empty: [-.35, .335, -.75], other: [.011, .972, -.75]}; // two cases on top of the box: where each stands, and how far it is turned. Side by side they are .7 apart, and one behind the other .22, twice a case's thickness: nearer and they cut into each other
   /* the disc goes over in one sweep, leaving the case a little forward first so that it clears the open lid */
   const hand = {p: new THREE.Vector3(), q: new THREE.Quaternion(), way: 0}, look = new THREE.Vector3(), flat = v => { const p = v.clone().project(cam); return new THREE.Vector2(p.x * cam.aspect, p.y); };
   function reach() { // where the held disc is: under the pointer, at a depth between the case and the tray, tilting from one to the other on the way
@@ -358,8 +358,8 @@ export function createScene(stage, on) {
     tray.position.z = 1.46 * S.tray; box.visible = disc.visible = S.out; discFace.material = S.plain ? plainM : S.label ? labelM : discM; // plain grey for the blank CD, printed when there is a picture, otherwise mirror-bright
     if (S.out) {
       const a = slotPos(S.slot), p = S.pull, k = Math.min(1, p / .42), m = ease(Math.max(0, (p - .42) / .58));
-      v1.copy(a).setZ(a.z + 1.62 * ease(k)); box.position.lerpVectors(v1, REST, m); box.position.y = v1.y + (REST.y - v1.y) * ease(Math.min(1, Math.max(0, (p - .42) / .58) * 1.5)); box.position.z += Math.sin(Math.PI * m); /* rises a little ahead, so it goes over the shelf and not through it */ box.position.x += .16 * S.lid + PAIR.other[0] * S.side * m; box.position.z += (PAIR.other[1] - REST.z) * S.side * m; box.position.z += .1 * S.lid; // an open case stands clear of the player
-      box.rotation.set(-.12 * m * Math.cos(Math.PI * S.flip), Math.PI / 2 * (1 - m) + (S.side ? PAIR.other[2] : -.1) * m + Math.PI * S.flip, 0, 'YXZ'); lid.rotation.y = -1.8 * S.lid; // the lid stops before it would touch the player
+      v1.copy(a).setZ(a.z + 1.62 * ease(k)); box.position.lerpVectors(v1, REST, m); const late = m ** 6; box.position.z = v1.z + (REST.z - v1.z) * late; /* stays in front until it is past the corner of the hi-fi */ box.position.y = v1.y + (REST.y - v1.y) * ease(Math.min(1, Math.max(0, (p - .42) / .58) * 1.5)); box.position.z += Math.sin(Math.PI * m); /* rises a little ahead, so it goes over the shelf and not through it */ box.position.x += .16 * S.lid + PAIR.other[0] * S.side * m; box.position.z += (PAIR.other[1] - REST.z) * S.side * late; box.position.z += .1 * S.lid + 1.1 * Math.sin(Math.PI * S.flip) * S.side; /* turned round in front of the other case */ // an open case stands clear of the player
+      box.rotation.set(-.12 * m * Math.cos(Math.PI * S.flip), Math.PI / 2 * (1 - m) + (S.side ? PAIR.other[2] : -.1) * m + Math.PI * S.flip, 0, 'YXZ'); lid.rotation.y = (-1.8 + .5 * S.side * (1 - S.near)) * S.lid; // the lid stops before it would touch the player, sooner where the case stands turned
       if (S.near) { // held up in front of you to read
         const t0 = performance.now(), f = 1 - Math.exp(-Math.min(.05, (t0 - stamp) / 1000) * 10); stamp = t0; let still2 = true; for (const k in now) { const e = goal[k] - now[k]; now[k] += e * f; if (Math.abs(e) > .0008) still2 = false; } if (!still2) wakeUp(4);
         const n = ease(S.near), t = Math.tan(cam.fov * Math.PI / 360), d = arm() / now.z; cam.updateMatrixWorld(); box.position.lerp(v2.set(now.x, now.y + d * t * .1, -d).applyMatrix4(cam.matrixWorld), n); box.quaternion.slerp(q2.copy(cam.quaternion).multiply(qs.setFromAxisAngle(RIGHT, now.tip)).multiply(q1.setFromAxisAngle(UP, now.yaw)), n);
@@ -371,7 +371,7 @@ export function createScene(stage, on) {
       const e = ease(S.fly), h = Math.sin(Math.PI * e); disc.position.lerpVectors(v1, v2, e); disc.position.x = v1.x + (v2.x - v1.x) * e ** 1.4; disc.position.y += h * .7; disc.position.z += h * 1.5; disc.quaternion.slerpQuaternions(q1, q2, e).multiply(qs.setFromAxisAngle(Z, S.spin));
       if (S.grip) { disc.position.lerp(hand.p, S.grip); disc.quaternion.slerp(hand.q, S.grip); } // held between the fingers
     }
-    slots.forEach(s => { s.visible = !(S.out && S.slot === s.userData.at); }); const at = performance.now(); soft = 1 - Math.exp(-Math.min(.05, (at - stepT) / 1000) * 6.5); stepT = at; /* the same speed on every screen, however many pictures a second it shows */ besides(); tidy();
+    slots.forEach(s => { s.visible = !(S.out && S.slot === s.userData.at); }); const at = performance.now(); soft = 1 - Math.exp(-Math.min(.05, (at - stepT) / 1000) * 9); stepT = at; /* the same speed on every screen, however many pictures a second it shows */ besides(); tidy();
     caps.forEach((c, i) => { c.position.y = EY + S.eq[i] / RANGE * ET; });
     for (const n in lamps) lamps[n].emissiveIntensity = S.power && S.led[n] ? 3 : 0;
     for (const b of pressers) b.position.z += ((b.userData.z - (b.userData.t > performance.now() ? .03 : 0)) - b.position.z) * .35;
