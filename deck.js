@@ -359,6 +359,7 @@ const caption = on => { const D = shownCD(); $('stage').classList.toggle('holdin
 const handle = back => run(async () => { await lidTo(0); S.flip = 0; deck.show(back, false, true); sound('pull'); caption(true); say('', 0); await tween('near', 1, 520); }, true); // the case is picked up, front or back first
 
 async function act(a) {
+  if (a.startsWith('frame:')) { $('wallpic').dataset.i = a.slice(6); return $('wallpic').click(); }
   if (a === 'slot:blank') return takeBlank();
   if (a.startsWith('slot:')) return choose(discs.find(d => d.id === a.slice(5)));
   if (a === 'look') return st.loc === 'none' ? say('Pull a CD from the box first') : S.near ? run(setDown, true) : handle(true);
@@ -720,7 +721,14 @@ $('knobs').innerHTML = ['pre', 'bass', 'treb', 'bal', 'width', 'comp', 'drive'].
 $('preset').append(...[...Object.keys(PRESETS), 'Custom'].map(p => node('option', {value: p, textContent: p}))); $('preset').onchange = e => preset(e.target.value);
 for (const [id, k, lo, hi] of [['s-db', 'db', .1, 6], ['s-pc', 'pc', 1, 20]]) { const r = $(id); r.value = STEP[k]; r.onchange = () => { const v = +r.value; STEP[k] = v ? clamp(k === 'pc' ? Math.round(v) : Math.round(v * 10) / 10, lo, hi) : k === 'db' ? .5 : 2; r.value = STEP[k]; store.set('step' + k, STEP[k]); chips(); }; }
 const chips = () => { for (const b of $('chips').children) b.setAttribute('aria-pressed', +b.dataset.v === STEP.db); }; $('chips').innerHTML = [.1, .5, 1, 3].map(v => `<button type="button" data-v="${v}">${v} dB</button>`).join(''); for (const b of $('chips').children) b.onclick = () => { $('s-db').value = b.dataset.v; $('s-db').onchange(); }; chips();
-let roomId = store.get('room2', 'tiles'); if (!(roomId in ROOMS)) roomId = 'tiles';
+/* Pictures you hang in the Modern room stay in this browser: they are never sent anywhere */
+const WALL = () => caches.open('phleng-wall'), asPicture = async blob => { const u = URL.createObjectURL(blob); try { const i = await img(u), k = Math.min(1, 1400 / Math.max(i.width, i.height)), g = canvas(Math.round(i.width * k), Math.round(i.height * k)); g.imageSmoothingQuality = 'high'; g.drawImage(i, 0, 0, g.canvas.width, g.canvas.height); return g; } finally { URL.revokeObjectURL(u); } };
+$('wallpic').onchange = async e => {
+  const f = e.target.files[0], i = +e.target.dataset.i; e.target.value = ''; if (!f) return; let g; try { g = await asPicture(f); } catch { return say('That picture can’t be read. Use a JPEG or PNG. iPhone HEIC photos need converting first.', 8000); }
+  deck.hang(i, g); sound('seat'); try { const b = await new Promise(r => g.canvas.toBlob(r, 'image/jpeg', .92)); await (await WALL()).put('wall-' + i, new Response(b)); } catch { say('It hangs there now, but the browser had no room to remember it.', 6000); }
+};
+if (window.caches) WALL().then(async c => { for (const i of [0, 1, 2]) { const r = await c.match('wall-' + i); if (r) deck.hang(i, await asPicture(await r.blob())); } }).catch(() => {});
+let roomId = store.get('room2', 'tiles'); if (roomId === 'evening') roomId = 'modern'; /* its name until version 1.1 */ if (!(roomId in ROOMS)) roomId = 'tiles';
 function paintRoom() { deck.setRoom(roomId); for (const b of $('rooms').children) b.setAttribute('aria-pressed', b.dataset.r === roomId); $('roomname').textContent = ROOMS[roomId].name; }
 $('rooms').innerHTML = Object.entries(ROOMS).map(([k, r]) => `<button type="button" data-r="${k}">${r.name}</button>`).join(''); for (const b of $('rooms').children) b.onclick = () => { roomId = b.dataset.r; store.set('room2', roomId); paintRoom(); $('rooms').hidePopover?.(); };
 function open(v) { vKey = sKey = ''; $('app').classList.toggle('closed', !v); bar(); }
