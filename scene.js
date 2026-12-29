@@ -581,6 +581,10 @@ export function createScene(stage, on) {
     scene.background.set(r.bg); key.color.set(r.key[0]); key.intensity = r.key[1]; lampL.color.set(r.lamp[0]); lampL.intensity = r.lamp[1]; wash.intensity = r.wash; if (size.room !== r) { size.room = r; size(); }
   }
   return {
+    angle: () => orbit.getAzimuthalAngle(), where(name) { // where a thing stands on the screen: x, y and how big it looks there, in pixels
+      const l = K[name] ? [K[name]] : hits.filter(h => h.userData.act === name); if (!l.length) return null; const b = new THREE.Box3(); l.forEach(o => b.expandByObject(o)); const c = b.getCenter(new THREE.Vector3()), far = c.distanceTo(cam.position), r = dom.getBoundingClientRect(), size = b.getSize(new THREE.Vector3()).length() / 2; c.project(cam);
+      return Math.abs(c.x) > 1 || Math.abs(c.y) > 1 ? null : [(c.x + 1) / 2 * r.width, (1 - c.y) / 2 * r.height, size / far / Math.tan(cam.fov * Math.PI / 360) * r.height / 2];
+    },
     setRoom, S, K, vfd, spec, turn, zoom, show, cones, hang, paint() { A.paint(); E.paint(); C.paint(); tray.userData.paint(); },
     setArt(a) { setMap(frontM, tex(a.front)); setMap(backM, tex(a.back)); setMap(spineM, tex(a.spine)); setMap(inlayM, tex(a.inlay)); setMap(insideM, tex(a.inside)); S.label = !!a.label; setMap(labelM, a.label ? tex(a.label) : white); wakeUp(); },
     setRack(list) { still = ''; carried = before = null; wakeUp(); // [{id, tip, front, spine}] in slot order
