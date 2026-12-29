@@ -1,6 +1,6 @@
 # Phleng CD deck
 
-A 3D CD player, equalizer and amplifier in your browser. It plays your own audio files and folders, or albums from YouTube, as CDs you take out of their cases and put in the tray.
+A 3D CD player, equalizer and amplifier in your browser. It plays your own audio files and folders, or albums from YouTube and Spotify, as CDs you take out of their cases and put in the tray.
 
 ## Open it (Windows)
 
@@ -16,7 +16,7 @@ The same folder works as a website on [Vercel](https://vercel.com). Import this 
 
 ## Use it
 
-- **Insert CD**: choose audio files, a folder, or a YouTube link. The blank CD in the box does the same.
+- **Insert CD**: choose audio files, a folder, a YouTube link or a Spotify link. The blank CD in the box does the same.
 - **Look through your albums while one plays**: click any other CD in the box. The music goes on while you read its songs, turn it and open it. **Play this instead** changes the CD; the eject button brings back the one in the player.
 - **By hand**: click a CD in the box, press **Open the case**, drag the disc onto the tray (or click it), then press the tray. Drag it back the same way after pressing the eject button.
 - **Look at a CD**: click its case to pick it up. Drag to turn it, scroll or pinch to zoom, right-drag (or two fingers) to move it, click it to open or close it, R to straighten it, Esc to put it down. In the open case, click the disc to play it. **Read the back** (or B) starts with the back.
@@ -25,6 +25,7 @@ The same folder works as a website on [Vercel](https://vercel.com). Import this 
 - **Two rooms**: Modern, a warm living room, and Vintage, after the 1960s architecture of Vann Molyvann. Click a frame on the wall to hang a picture of your own. It stays in your browser and is not uploaded.
 - **The loudspeakers**: a pair after the Spendor Classic 200. Each cone moves with its own part of the sound (woofers below 550 Hz, mid-range, tweeter above 3.8 kHz), after the volume, balance and equalizer. With YouTube they move once live sound is on.
 - **YouTube**: press **Share** once when the browser asks. That turns on the displays, the equalizer and the disc for the whole visit. In the desktop version the sound then comes straight out of your PC. On the website it comes out of a small sound window; keep that open. If you say no, YouTube simply plays on its own.
+- **Spotify**: paste an album or playlist link. It plays online in Spotify's own player, which stays in view; nothing is downloaded or recorded, so the displays' meters, the equalizer, the volume knob and the cones don't follow it. Spotify decides who hears whole songs and who hears short samples. Its link doesn't list the songs, so the CD learns them as they play, unless you paste the song links too (PC app: select the songs, Ctrl+C).
 - **Equalizer in the side panel**: click it once to unlock it, then drag or scroll a band.
 - **Covers and disc**: read live from each YouTube video. If the video shows a turning disc behind the covers, the deck films one turn while you add the CD (about 20 seconds, silent, after you press Share) and rebuilds the whole disc. Then the album plays. Add the same link again to retry. When there is no back cover, one is designed from the front. You can also use photos of your own front, back and disc.
 

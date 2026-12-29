@@ -147,14 +147,14 @@ const TOG = ['eqon', 'direct', 'mono', 'sub', 'loud', 'lim', 'mute'], NAMES = {p
 function show(k) { const v = fx[k], s = x => (x > 0 ? '+' : '') + x; return k === 'bal' ? (Math.abs(v) < .02 ? 'Centre' : `${v < 0 ? 'L' : 'R'} ${Math.round(Math.abs(v) * 100)}`) : k === 'width' ? `${Math.round((1 + v) * 100)}%` : k === 'comp' ? `${Math.round(v * 100)}%` : `${s(+(v * DB[k]).toFixed(2))} dB`; }
 const sign = (v, d = 2) => (v > 0 ? '+' : '') + +v.toFixed(d);
 const eqSay = (t, ms = 2200) => { say(t, ms); st.msg = ''; st.eqMsg = t; st.eqT = performance.now() + ms; }; // sound settings are announced on the equalizer, so the CD player keeps showing the song
-const ytNote = () => { if (src() === yt && !live.on) { $('say').textContent = `${st.eqMsg}. YouTube is playing on its own, so only your own files change.`; st.msgT = performance.now() + 4000; } };
+const ytNote = () => { if (src() === sp || (src() === yt && !live.on)) { $('say').textContent = src() === sp ? 'Spotify plays on its own. Change its volume on your PC or phone.' : `${st.eqMsg}. YouTube is playing on its own, so only your own files change.`; st.msgT = performance.now() + 4000; } };
 /* Steps: how far one notch moves a control. The dB step drives the equalizer, tone, input and drive; the other one volume and the percentages. */
 const STEP = {db: clamp(+store.get('stepdb', .5) || .5, .1, 6), pc: clamp(+store.get('steppc', 2) || 2, 1, 20)}, DB = {bass: 10, treb: 10, pre: 12, drive: 12}, raw = {};
 const val = k => k === 'vol' ? st.vol : k.startsWith('eq') ? fx.eq[+k.slice(2)] : fx[k];
 function put(k, v) { // snaps to the step, stores and announces
   const eq = k.startsWith('eq'), s = eq ? STEP.db : k in DB ? STEP.db / DB[k] : STEP.pc / 100, lo = eq ? -RANGE : k === 'vol' || k === 'comp' || k === 'drive' ? 0 : -1, hi = eq ? RANGE : 1;
   v = +clamp(Math.round(v / s) * s, lo, hi).toFixed(5) || 0;
-  if (k === 'vol') { st.vol = v; store.set('vol', v); eqSay(`Volume  ${Math.round(v * 100)}`); }
+  if (k === 'vol') { st.vol = v; store.set('vol', v); eqSay(`Volume  ${Math.round(v * 100)}`); if (src() === sp) ytNote(); }
   else if (eq) { const i = +k.slice(2); fx.eq[i] = v; fx.preset = 'Custom'; eqSay(`${hz(BANDS[i])} Hz  ${sign(v)} dB`.replace('k Hz', ' kHz')); ytNote(); }
   else { fx[k] = v; eqSay(`${NAMES[k]}  ${show(k)}`); ytNote(); }
   reflect(); return s;
@@ -165,7 +165,7 @@ function knob(k, d, notch) {
   const from = Math.abs((raw[k] ?? 1e9) - v) <= s ? raw[k] : v; raw[k] = from + d * (eq ? 50 : k === 'vol' || k === 'comp' || k === 'drive' ? 1 : 2); put(k, raw[k]); // keeps small drags adding up between steps
 }
 function bind(k, r) { r.oninput = () => put(k, +r.value); r.ondblclick = () => knob(k, null); r.onkeydown = e => { const d = {ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1}[e.key]; if (d) { e.preventDefault(); knob(k, d, true); } }; }
-function toggle(k) { fx[k] = !fx[k]; eqSay(`${NAMES[k]} ${fx[k] ? 'on' : 'off'}`); if (k !== 'mute') ytNote(); reflect(); }
+function toggle(k) { fx[k] = !fx[k]; eqSay(`${NAMES[k]} ${fx[k] ? 'on' : 'off'}`); if (k !== 'mute' || src() === sp) ytNote(); reflect(); }
 function preset(n) { if (!(n in PRESETS)) return; fx.preset = n; fx.eq = [...PRESETS[n]]; fx.eqon = true; eqSay(`Preset: ${n}`); ytNote(); reflect(); }
 
 /* ---------- sources ---------- */
@@ -287,7 +287,43 @@ function learn() { // details the player itself can tell us
   const D = st.disc, n = yt.p.getVideoData?.(), d = yt.p.getDuration?.(); if (!D || n?.video_id !== D.yt) return; let ch = false;
   if (d && Math.abs(d - D.len) > 2) { D.len = d; ch = true; } if (D.auto && n.title) { D.title = n.title; D.artist = D.channel = n.author || ''; if (D.tracks.length === 1) D.tracks[0].title = n.title; delete D.auto; ch = true; art(D, true).then(() => { racks(); if (shownCD() === D) wear(D); }); } if (ch) { save(D); panel(); }
 }
-const src = () => !st.disc ? null : st.disc.kind === 'file' ? fileSrc : yt.ok ? yt : null;
+/* Spotify, through its own player: it stays in view and its sound is never touched, recorded or measured, as Spotify asks. It tells which song plays, not
+   the whole list, so a CD without pasted songs learns them as they come. There is no volume in it either. */
+export function spotifyLinks(text) { return [...text.matchAll(/(?:open\.spotify\.com\/(?:intl-[\w-]+\/)?(?:embed\/)?|spotify:)(album|playlist|track)[/:]([A-Za-z0-9]{22})/g)].map(m => m[1] + ':' + m[2]).filter((k, i, l) => l.indexOf(k) === i);
+}
+const spLook = async key => { try { const r = await fetch('https://open.spotify.com/oembed?url=spotify:' + key, {signal: AbortSignal.timeout(8000)}); return r.ok ? await r.json() : null; } catch { return null; } };
+const sp = {
+  name: 'Spotify', ok: false, ready: false, p: null, id: null, cur: -1, u: null, hold: 0, whole: false, // whole: the album itself is loaded, not one song of it
+  boot() { return this.trying ??= new Promise(res => { const s = document.createElement('script'), done = A => { clearTimeout(t); this.api = A; this.ok = !!A; if (!A) { this.trying = null; s.remove(); } res(this.ok); }, t = setTimeout(done, 9000, null); window.onSpotifyIframeApiReady = done; s.onerror = () => done(null); s.src = 'https://open.spotify.com/embed/iframe-api/v1'; document.head.append(s); }); },
+  load(key, at = 0) { this.id = key; this.whole = !key.startsWith('track'); this.u = null; this.cur = -1; this.p.loadEntity('spotify:' + key, false, at); },
+  async cue(d) {
+    if (!WEB || !await this.boot() || st.disc !== d) return; if (this.p) { if (this.ready && this.id !== d.sp) this.load(d.sp); return; } if (this.making) return; this.making = true; this.id = d.sp; this.whole = !d.sp.startsWith('track');
+    this.api.createController($('spo'), {uri: 'spotify:' + d.sp, width: '100%', height: '100%'}, p => { this.p = p;
+      p.addListener('ready', () => { if (this.ready) return; this.ready = true; if (st.disc?.sp && this.id !== st.disc.sp) this.load(st.disc.sp); });
+      p.addListener('playback_started', e => this.started(e.data.playingURI)); p.addListener('playback_update', e => this.update(e.data)); });
+  },
+  started(uri) {
+    if (src() !== this) return this.p.pause(); const D = st.disc, l = D.tracks; let i = l.findIndex(t => t.uri === uri);
+    if (i < 0 && D.all) i = Math.min(this.cur + 1, l.length - 1); if (i < 0) { i = l[0].uri ? l.length : 0; const t = l[i] = {title: `Song ${i + 1}`, artist: '', uri}; panel(); spLook(uri.slice(8)).then(async n => { if (n?.title) t.title = n.title; save(D); await art(D, true); if (shownCD() === D) { wear(D); panel(); } racks(); }); }
+    this.cur = i; if (st.loc !== 'in' || st.mode === 'read') { this.p.pause(); if (!st.busy) playTrack(i); return; } // Play pressed on Spotify's player while the CD is out: the CD goes in first
+    if (performance.now() > this.hold && i === st.i + 1 && (st.rep === 2 || st.rand)) return ended(); st.i = i; follow = 0; if (st.mode !== 'play') st.mode = 'play';
+  },
+  update(d) {
+    const was = this.u; this.u = {...d, at: performance.now()}; const t = st.disc?.tracks[this.cur]; if (src() !== this || st.loc !== 'in' || !d.duration || d.isBuffering) return;
+    if (d.duration < 31000) { if (this.told !== st.disc.id) { this.told = st.disc.id; panel(); say('Spotify only gives short samples here. For whole songs, sign in to Spotify in this browser.', 9000); } } else if (t && !t.d) { t.d = d.duration / 1000; save(st.disc); panel(); }
+    if (performance.now() < this.hold || st.busy) return; if (!d.isPaused) { if (st.mode !== 'play') st.mode = 'play'; return; } if (st.mode !== 'play') return;
+    if (d.position > d.duration - 1500 || (d.position < 500 && was?.position > 500)) { if (this.whole) { st.disc.all = 1; save(st.disc); } ended(); } else st.mode = 'pause';
+  },
+  async go(i, off = 0) {
+    this.hold = performance.now() + 60000; for (let n = 0; !this.ready && n < 80; n++) await wait(100); if (!this.ready) throw 0; this.hold = follow = performance.now() + 3000; const D = st.disc, t = D.tracks[i];
+    if (i === this.cur && this.u) { if (off) { this.p.seek(Math.round(off)); this.p.resume(); } else this.p.restart(); } else if (i === this.cur + 1 && this.canSkip()) this.skip(); else { if (i || !(this.cur < 0 && this.id === D.sp)) this.load(i || !t.uri || D.sp.startsWith('track') ? t.uri?.slice(8) || D.sp : D.sp, off); this.p.play(); }
+    const me = token; setTimeout(() => { if (me === token && src() === this && st.mode === 'play' && !st.busy && (!this.u || this.u.isPaused)) say('Press the play button on the Spotify player once to start it', 9000); }, 6000);
+  },
+  canSkip() { return this.whole && !st.disc.all && this.u?.duration > 0 && !this.u.isPaused; }, skip() { this.hold = performance.now() + 1500; this.p.seek(Math.ceil(this.u.duration / 1000) + 1); }, // past the end of a song the album goes on to the next, also one the deck doesn't know yet
+  play() { this.hold = performance.now() + 1500; this.p.resume(); }, pause() { this.hold = performance.now() + 1500; if (this.ready) this.p.pause(); }, stop() { this.pause(); }, seek(i, t) { this.hold = performance.now() + 1500; this.p.seek(Math.round(t)); },
+  pos() { const u = this.u; return !u || this.cur < 0 ? null : {i: this.cur, t: Math.min(u.duration, u.position + (u.isPaused || u.isBuffering ? 0 : performance.now() - u.at)) / 1000, d: u.duration / 1000}; }
+};
+const src = () => !st.disc ? null : st.disc.kind === 'file' ? fileSrc : st.disc.kind === 'sp' ? (sp.ok ? sp : null) : yt.ok ? yt : null, cueUp = d => { if (d.yt) yt.cue(d.yt); if (d.sp) sp.cue(d).then(panel); };
 
 /* ---------- handling the disc ---------- */
 const deck = createScene($('stage'), {act: a => { amp(); act(a); }, press, touch: () => sound('touch'), knob, hold: pickUp, drop: letGo, arrange, slide: () => slide(), tip(t, e) { const p = $('tip'); p.hidden = !t; if (t) { p.textContent = t; const r = $('stage').getBoundingClientRect(); p.style.left = clamp(e.clientX - r.left, 126, r.width - 126) + 'px'; p.style.top = e.clientY - r.top + 'px'; } }}), S = deck.S;
@@ -316,7 +352,7 @@ const stow = async () => { if (!S.out) return; await lidTo(0); if (S.flip) await
 const leave = async () => { await stow(); st.view = null; panel(); const D = st.disc; await art(D); wear(D); sound('slide'); await tween('side', 0, 520); S.aside = null; S.slot = spot(D); S.lid = S.flip = S.spin = 0; S.pull = S.fly = 1; S.out = true; };
 const bring = async () => { if (st.view) await leave(); };
 const browse = async d => { if (d === st.disc) return leave(); if (st.view) await stow(); else { await lidTo(0); if (S.flip) await tween('flip', 0, 450); S.side = 0; S.aside = st.disc.id; S.out = false; sound('slide'); await tween('side', 1, 520); } st.view = d; st.vi = -1; panel(); open(true); await lift(d); say('The other CD plays on. Click this case to look closer', 6000); };
-const pull = async d => { st.disc = d; st.i = 0; bag = null; if (d.yt) yt.cue(d.yt); panel(); open(true); await lift(d); st.loc = 'case'; };
+const pull = async d => { st.disc = d; st.i = 0; bag = null; cueUp(d); panel(); open(true); await lift(d); st.loc = 'case'; };
 const toTray = async () => { await Promise.all([lidTo(1), trayTo(1)]); await tween('fly', 1, 1150); st.loc = 'tray'; lidTo(0); };
 const shut = async () => { st.toc = false; if (!live.wait) say('', 0); await trayTo(0); st.loc = 'in'; st.mode = 'read'; sound('read'); await wait(calm ? 10 : 2030); st.toc = true; await wait(calm ? 10 : 420); st.mode = 'stop'; }; // clamped, spun up and its contents read; then the track chart appears
 const eject = async (ready = bring()) => { src()?.stop(); st.mode = 'stop'; if (st.loc === 'in') { st.open = true; st.toc = false; sound('brake'); await wait(calm ? 10 : 950); } await ready; await trayTo(1); }; // the disc is braked before the tray moves
@@ -327,19 +363,20 @@ async function choose(d, swap) { // with a disc in the player another CD is only
   if (st.loc === 'in' && !swap) return d === shownCD() ? true : run(() => browse(d)); if (d === st.disc) return true; token++; return run(async () => { if (st.disc) await putBack(); await pull(d); if (!live.wait) say('Click the case to pick it up', 6000); }); }
 async function playTrack(i, off = 0) {
   if (!st.disc) return say('Pull a CD from the box, or press Insert CD'); if (!st.power) power(); amp(); if (st.busy && !(st.loc === 'in' && st.mode === 'play')) return say('One moment, still moving', 1500); // the next song may start while a case is moving
-  if (st.disc.kind === 'yt') liveSound(); route(); const me = ++token; st.i = clamp(i, 0, st.disc.tracks.length - 1);
+  if (st.disc.kind === 'yt') liveSound(); if (st.disc.kind === 'sp') { live.asked = false; cutYT(); } route(); const me = ++token; st.i = clamp(i, 0, st.disc.tracks.length - 1);
   if (st.loc !== 'in') await run(async () => { if (st.loc === 'case') await toTray(); await shut(); });
   if (st.disc?.kind === 'yt' && WEB && !yt.ok) { say('Waiting for YouTube…', 20000); if (!await yt.boot()) await yt.boot(true); if (me !== token || !st.disc) return; if (yt.ok) { yt.cue(st.disc.yt); panel(); say('', 0); } } // the player can still be loading, or need a second try
+  if (st.disc?.kind === 'sp' && WEB && !sp.ok) { say('Waiting for Spotify…', 9000); await sp.cue(st.disc); if (me !== token || !st.disc) return; panel(); say('', 0); }
   if (live.wait && st.disc?.kind === 'yt') { say('Press Share once. It lets the displays, the equalizer and the disc work with YouTube.', 90000); await live.wait; } if (me !== token || !st.disc) return; route(); tone();
-  const s = src(); if (!s) return say(WEB ? 'YouTube isn’t reachable. Check your internet connection.' : 'Claude blocks YouTube here. Play this CD in the Phleng CD deck app on your PC.', 9000);
+  const s = src(); if (!s) return say(WEB ? `${st.disc.kind === 'sp' ? 'Spotify' : 'YouTube'} isn’t reachable. Check your internet connection.` : 'Claude blocks this here. Play this CD in the Phleng CD deck app on your PC.', 9000);
   try { st.mode = 'play'; await s.go(st.i, off); if (performance.now() < st.msgT) say('', 0); } catch { if (me === token) { st.mode = 'stop'; say('Playback didn’t start. Press Play again.'); } }
 }
 let bag = null; // tracks shuffle has still to play
 function draw() { const all = st.disc.tracks.map((_, i) => i).filter(i => i !== st.i); bag ??= all; bag = bag.filter(i => i !== st.i); if (!bag.length) { bag = null; if (st.rep !== 1) return -1; bag = all; } return bag.length ? bag[Math.random() * bag.length | 0] : st.i; }
 function finish() { src()?.stop(); st.mode = 'stop'; st.i = 0; bag = null; say('End of disc', 3000); }
-function ended() { if (!st.disc) return; if (st.rep === 2) return playTrack(st.i); if (st.rand) { const n = draw(); return n < 0 ? finish() : playTrack(n); } if (src() === fileSrc && fileSrc.many && st.i < st.disc.tracks.length - 1) return playTrack(st.i + 1); if (st.rep === 1) return playTrack(0); finish(); }
+function ended() { if (!st.disc) return; if (st.rep === 2) return playTrack(st.i); if (st.rand) { const n = draw(); return n < 0 ? finish() : playTrack(n); } if ((src() === sp || (src() === fileSrc && fileSrc.many)) && st.i < st.disc.tracks.length - 1) return playTrack(st.i + 1); if (st.rep === 1) return playTrack(0); finish(); }
 function power() { st.power = !st.power; S.power = +st.power; if (!st.power) { token++; src()?.stop(); st.mode = 'stop'; } reflect(); }
-function step(n) { if (!st.disc) return; if (st.rand && n > 0) { const r = draw(); return r < 0 ? say('Shuffle has played every track', 2500) : st.mode === 'stop' ? st.i = r : playTrack(r); } const l = st.disc.tracks.length, k = st.i + n, i = k < 0 ? 0 : k >= l ? (st.rep === 1 ? 0 : l - 1) : k; if (st.mode === 'play' || st.mode === 'pause') playTrack(i); else st.i = i; }
+function step(n) { if (!st.disc) return; if (st.rand && n > 0) { const r = draw(); return r < 0 ? say('Shuffle has played every track', 2500) : st.mode === 'stop' ? st.i = r : playTrack(r); } const l = st.disc.tracks.length, k = st.i + n; if (src() === sp && k >= l && st.mode === 'play' && sp.canSkip()) return sp.skip(); const i = k < 0 ? 0 : k >= l ? (st.rep === 1 ? 0 : l - 1) : k; if (st.mode === 'play' || st.mode === 'pause') playTrack(i); else st.i = i; }
 
 /* By hand: the disc is carried between its case and the tray, and the cases can be put in any order */
 let hands = null;
@@ -454,7 +491,7 @@ function drawVfd() {
   g.textAlign = 'right'; font(g, 30); g.fillText(st.open ? '' : st.rem ? 'REMAINING' : 'TIME', 1112, 256); g.textAlign = 'left'; num(g, st.open ? 'OPEN' : known && !blink ? mmss(p ? (st.rem ? p.d - p.t : p.t) : 0).padStart(5, '0') : '  :  ', st.open ? 776 : 748, 272, 66, 104);
   chart(g, 1156, 222, half);
   g.textAlign = 'left'; g.fillStyle = '#7fdcff30'; g.fillRect(40, 396, 1408, 2); const T = D?.tracks[st.i], msg = performance.now() < st.msgT && st.msg;
-  g.fillStyle = VW; fit(g, msg || (st.mode === 'read' && !st.toc ? 'Reading the disc' : lit ? T.title : D ? nameOf(D) : 'No disc'), 44, 446, 1400, 52, 600); const q = s === yt && lit ? (live.on ? 'YouTube, live' : 'YouTube') : D?.kind === 'file' ? T?.q || D.q || '' : ''; font(g, 30); g.textAlign = 'right'; g.fillStyle = VL; g.fillText(msg ? '' : q, 1444, 490); const w = g.measureText(q).width; g.textAlign = 'left'; if (!D) { g.fillStyle = VC; fit(g, msg ? '' : 'Insert a CD', 44, 498, 900, 34); return; }
+  g.fillStyle = VW; fit(g, msg || (st.mode === 'read' && !st.toc ? 'Reading the disc' : lit ? T.title : D ? nameOf(D) : 'No disc'), 44, 446, 1400, 52, 600); const q = s === yt && lit ? (live.on ? 'YouTube, live' : 'YouTube') : D?.sp ? 'Spotify' : D?.kind === 'file' ? T?.q || D.q || '' : ''; font(g, 30); g.textAlign = 'right'; g.fillStyle = VL; g.fillText(msg ? '' : q, 1444, 490); const w = g.measureText(q).width; g.textAlign = 'left'; if (!D) { g.fillStyle = VC; fit(g, msg ? '' : 'Insert a CD', 44, 498, 900, 34); return; }
   [['ARTIST', lit && T.artist || singers(D) || D.artist], ['ALBUM', nameOf(D)]].forEach(([k, v], i) => { const y = i ? 531 : 490; g.fillStyle = VL; font(g, 28); g.fillText(k, 44, y); g.fillStyle = VC; fit(g, v || '', 160, y, i ? 1284 : 1240 - w, 34); });
 }
 
@@ -695,7 +732,7 @@ async function art(d, again) {
   if (fi) { if (fi.width / fi.height > 1.2) { const k = 750 / (fi.height * .75); f.drawImage(fi, (760 - fi.width * k) / 2, -fi.height * .125 * k, fi.width * k, fi.height * k); } else cover(f, fi, 760, 750); } else { await document.fonts.load('40px Moul', d.title).catch(() => {}); designFront(f, d); }
   const L = LOOKS[lookOf(d, f.canvas)], all = d.title + singers(d) + d.tracks.map(t => t.title + (t.artist || '')).join('') + known(d).flat().join('') + 'CDVol.0123456789/'; await loadLetters(); await Promise.race([Promise.allSettled([document.fonts.load('40px Moul', d.title + singers(d)), ...[L.head, L.body, L.num].flatMap(f => [400, 600].map(w => document.fonts.load(`${w} 20px ${f}`, all)))]), wait(2500)]);
   if (bi) b.drawImage(bi, 0, 0, 880, 764); else designBack(b, d, f.canvas); designSpine(s, d, strip(f.canvas), L);
-  const look = bi ? b.canvas : f.canvas; return d.art = {photos: [fi && [f], bi && [b, true]], front: f, back: b, spine: s, inlay: designInlay(d, look, L), inside: designInside(d, look), label: await print(d, f.canvas)};
+  const look = bi ? b.canvas : f.canvas; return d.art = {photos: [fi && !d.sp && [f], bi && [b, true]], front: f, back: b, spine: s, inlay: designInlay(d, look, L), inside: designInside(d, look), label: await print(d, f.canvas)};
 }
 const wear = d => { for (const p of d.art.photos.splice(0)) if (p) grade(...p); deck.setArt(d.art); }; // graded once, when the CD is picked up, so a full shelf opens as fast as before
 /* The blank CD: a real empty case with a white card and a plain disc, nothing printed on it. Clicked, it comes out, opens, and becomes the new CD once filled. */
@@ -723,7 +760,7 @@ async function mini(d) { const a = await art(d), small = (c, w, h) => { const g 
 let racking = 0;
 async function racks() {
   const me = ++racking; settleIn(); const b = await blank(), l = discs.filter(d => placed.has(d.id)), tip = d => [d.title, d.artist].filter(Boolean).join(' – '), sets = new Map(); await Promise.all(l.filter(d => spot(d) < 24).map(async d => sets.set(d, await art(d)))); for (const d of l) if (!sets.has(d)) sets.set(d, d.mini || await mini(d)); if (me !== racking) return;
-  deck.setRack(l.map(d => ({...sets.get(d), id: d.id, at: spot(d), tip: tip(d)})).concat({...b, id: 'blank', at: blankAt, tip: 'Blank CD: add files, a folder or a YouTube link'})); if (st.disc) S.slot = spot(shownCD()); shelf();
+  deck.setRack(l.map(d => ({...sets.get(d), id: d.id, at: spot(d), tip: tip(d)})).concat({...b, id: 'blank', at: blankAt, tip: 'Blank CD: add files, a folder, a YouTube or a Spotify link'})); if (st.disc) S.slot = spot(shownCD()); shelf();
 }
 
 /* ---------- panel ---------- */
@@ -746,13 +783,13 @@ function paintRoom() { deck.setRoom(roomId); for (const b of $('rooms').children
 $('rooms').innerHTML = Object.entries(ROOMS).map(([k, r]) => `<button type="button" data-r="${k}">${r.name}</button>`).join(''); for (const b of $('rooms').children) b.onclick = () => { roomId = b.dataset.r; store.set('room2', roomId); paintRoom(); $('rooms').hidePopover?.(); };
 function open(v) { vKey = sKey = ''; $('app').classList.toggle('closed', !v); bar(); }
 function panel() {
-  const D = shownCD(); $('monitor').hidden = !(D && src() === yt); if (!D) return; $('title').textContent = nameOf(D); $('sub').textContent = [codeOf(D), singers(D) || D.artist].filter(Boolean).join('  ·  ');
+  const D = shownCD(); $('monitor').hidden = !(D && src() === yt); $('spbox').hidden = !(D && src() === sp); if (!D) return; $('title').textContent = nameOf(D); $('sub').textContent = [codeOf(D), singers(D) || D.artist].filter(Boolean).join('  ·  ');
   $('list').replaceChildren(...D.tracks.map((t, i) => { const len = t.d || (D.tracks[i + 1]?.s ?? D.len) - t.s; return node('li', {}, node('button', {type: 'button', onclick: () => { if (!st.view) return playTrack(i); st.vi = i; facts(); say('Press Play this instead to change to this song', 5000); }}, node('i', {textContent: i + 1}), node('span', {}, t.title, ...(t.artist && t.artist !== D.artist ? [node('small', {textContent: t.artist})] : [])), node('i', {textContent: len > 0 ? mmss(len) : ''}))); }));
-  $('guess').hidden = !D.guess; $('ytlink').hidden = !D.yt; $('edit').hidden = D.kind === 'file' && D.files.length > 1; $('fxnote').textContent = st.disc.kind === 'yt' ? (live.on ? 'YouTube’s sound is running through these controls. ' + (live.win.desk ? 'It comes out of this PC directly.' : 'Keep the small sound window open.') : live.can ? 'YouTube is playing on its own. Press Share when a CD starts to use these controls on it.' : 'YouTube only allows volume here. The rest works with your audio files.') : 'Everything here changes the sound of your files as they play. The files themselves stay as they are.'; $('del').textContent = 'Remove from the box'; $('f-edit').value = D.guess ? D.tracks.map(t => `${mmss(t.s)} ${t.title}${t.artist ? ` (${t.artist})` : ''}`).join('\n') : ''; facts();
+  $('guess').hidden = !D.guess; $('ytlink').hidden = !D.yt && !D.sp; $('ytlink').textContent = D.sp ? 'Open on Spotify' : 'Open on YouTube'; $('edit').hidden = !!D.sp || (D.kind === 'file' && D.files.length > 1); $('fxnote').textContent = st.disc.sp ? 'Spotify plays on its own. These controls and the volume knob work with your files and YouTube. For Spotify, use the volume of your PC or phone.' : st.disc.kind === 'yt' ? (live.on ? 'YouTube’s sound is running through these controls. ' + (live.win.desk ? 'It comes out of this PC directly.' : 'Keep the small sound window open.') : live.can ? 'YouTube is playing on its own. Press Share when a CD starts to use these controls on it.' : 'YouTube only allows volume here. The rest works with your audio files.') : 'Everything here changes the sound of your files as they play. The files themselves stay as they are.'; $('del').textContent = 'Remove from the box'; $('f-edit').value = D.guess ? D.tracks.map(t => `${mmss(t.s)} ${t.title}${t.artist ? ` (${t.artist})` : ''}`).join('\n') : ''; facts();
 }
 function facts() {
-  const D = shownCD(), v = st.view, at = v ? st.vi : st.i; if (!D) return; $('now').hidden = !v; if (v) $('now').textContent = `${st.mode === 'pause' ? 'Paused' : st.mode === 'play' ? 'Now playing' : 'In the player'}: ${[...new Set([st.disc.tracks[st.i]?.title, nameOf(st.disc)])].filter(Boolean).join('  ·  ')}`; const t = D.tracks[Math.max(0, at)] || {}, rows = [['Composer', t.composer || D.composer], ['Arranger', D.arranger], [D.kind === 'yt' ? 'Uploaded' : 'Date', fmtDate(D.kind === 'yt' ? D.date : t.date || D.date)], ['Genre', D.genre], ['Label', D.label], ['Channel', D.channel], ['Quality', D.kind === 'yt' ? 'YouTube stream' : t.q || D.q], ['Length', D.len ? `${D.tracks.length} ${D.tracks.length === 1 ? 'track' : 'tracks'}, ${mmss(D.len)}` : '']].filter(r => r[1]);
-  $('facts').replaceChildren(...rows.flatMap(([k, v]) => [node('dt', {textContent: k}), node('dd', {textContent: v})])); [...$('list').children].forEach((li, i) => li.firstChild.setAttribute('aria-current', i === at && st.loc === 'in')); if (D.yt) $('ytlink').href = `https://www.youtube.com/watch?v=${D.yt}&t=${Math.floor(t.s || 0)}s`;
+  const D = shownCD(), v = st.view, at = v ? st.vi : st.i; if (!D) return; $('now').hidden = !v; if (v) $('now').textContent = `${st.mode === 'pause' ? 'Paused' : st.mode === 'play' ? 'Now playing' : 'In the player'}: ${[...new Set([st.disc.tracks[st.i]?.title, nameOf(st.disc)])].filter(Boolean).join('  ·  ')}`; const t = D.tracks[Math.max(0, at)] || {}, rows = [['Composer', t.composer || D.composer], ['Arranger', D.arranger], [D.kind === 'yt' ? 'Uploaded' : 'Date', fmtDate(D.kind === 'yt' ? D.date : t.date || D.date)], ['Genre', D.genre], ['Label', D.label], ['Channel', D.channel], ['Quality', D.sp ? 'Spotify stream' : D.kind === 'yt' ? 'YouTube stream' : t.q || D.q], ['Length', D.len ? `${D.tracks.length} ${D.tracks.length === 1 ? 'track' : 'tracks'}, ${mmss(D.len)}` : '']].filter(r => r[1]);
+  $('facts').replaceChildren(...rows.flatMap(([k, v]) => [node('dt', {textContent: k}), node('dd', {textContent: v})])); [...$('list').children].forEach((li, i) => li.firstChild.setAttribute('aria-current', i === at && st.loc === 'in')); if (D.sp) $('ytlink').href = 'https://open.spotify.com/' + D.sp.replace(':', '/'); if (D.yt) $('ytlink').href = `https://www.youtube.com/watch?v=${D.yt}&t=${Math.floor(t.s || 0)}s`;
 }
 function bar() { // the few buttons under the hi-fi follow what is in your hands
   const B = S.near ? [['play1', 'Play this CD', 1], ['lid', S.lid > .5 ? 'Close the case' : 'Open the case'], ['look', 'Put it down']].slice(st.loc === 'in' && !st.view ? 1 : 0) : {none: [['insert', 'Insert CD', 1]], case: [['play1', 'Play this CD', 1], ['lid', S.lid > .5 ? 'Close the case' : 'Open the case'], ['back', 'Put it back']], tray: [['play1', 'Play this CD', 1], ['disc', 'Back in its case']], in: [['back', 'Eject CD', 1]]}[st.view ? 'case' : st.loc].concat(st.disc && st.loc !== 'none' && !S.near ? [['look', 'Read the back']] : []).concat(st.disc && !S.near ? [['info', $('app').classList.contains('closed') ? 'Show panel' : 'Hide panel']] : []);
@@ -797,10 +834,10 @@ $('del').onclick = async e => { if (e.target.textContent !== 'Remove it for good
 
 /* ---------- insert a CD ---------- */
 const TAGS = 'https://cdn.jsdelivr.net/npm/music-metadata@11.9.0/+esm';
-function openAdd(blank) { import(TAGS).catch(() => {}); blank = blank === true; $('dlg').classList.toggle('side', blank); $('dh').textContent = blank ? 'Fill the blank CD' : 'Insert a CD'; $('shelfbox').hidden = blank; if (!blank) $('shelfbox').hidden = !discs.length; $('err').textContent = ''; $('ytform').hidden = true; $('pick').hidden = false; $('ytoff').hidden = yt.ok || !yt.checked; $('c-yt').disabled = !yt.ok && !!yt.checked; $('dlg').showModal(); }
+function openAdd(blank) { import(TAGS).catch(() => {}); blank = blank === true; $('dlg').classList.toggle('side', blank); $('dh').textContent = blank ? 'Fill the blank CD' : 'Insert a CD'; $('shelfbox').hidden = blank; if (!blank) $('shelfbox').hidden = !discs.length; $('err').textContent = ''; $('ytform').hidden = $('spform').hidden = true; $('pick').hidden = false; $('ytoff').hidden = yt.ok || !yt.checked; $('c-yt').disabled = !yt.ok && !!yt.checked; $('dlg').showModal(); }
 $('cancel').onclick = () => $('dlg').close(); $('c-file').onclick = () => $('files').click(); $('c-dir').onclick = () => $('folder').click(); $('c-dir').hidden = !('webkitdirectory' in $('folder')) || /Mobi/.test(navigator.userAgent); $('dlg').addEventListener('close', () => { S.blank = false; tuck(); }); $('c-yt').onclick = () => { $('pick').hidden = true; $('ytform').hidden = false; $('f-url').focus(); }; $('ytback').onclick = () => { $('pick').hidden = false; $('ytform').hidden = true; };
 async function addDisc(d) { navigator.storage?.persist?.().catch(() => {}); discs.push(d); const big = d.kind === 'file', saved = save(d), ok = big || await saved; if (big) saved.then(k => { if (!k) say('This CD plays now, but the browser had no room to remember it.', 9000); }); await racks();
-  if (held) { held = false; $('dlg').close(); await run(async () => { await lidTo(0); await art(d); wear(d); S.plain = false; S.slot = spot(d); st.disc = d; st.i = 0; bag = null; st.loc = 'case'; if (d.yt) yt.cue(d.yt); panel(); open(true); }); } // the blank in your hands is now this CD
+  if (held) { held = false; $('dlg').close(); await run(async () => { await lidTo(0); await art(d); wear(d); S.plain = false; S.slot = spot(d); st.disc = d; st.i = 0; bag = null; st.loc = 'case'; cueUp(d); panel(); open(true); }); } // the blank in your hands is now this CD
   else { $('dlg').close(); if (!await choose(d, true)) return; }
   if (!ok) say('This CD plays now, but the browser had no room to remember it.', 7000); else readThenPlay(d); }
 async function readThenPlay(d) { const me = token; if (d.kind === 'yt' && !d.songs) songsFor(d).then(ok => ok && art(d, true).then(() => { if (shownCD() === d) { wear(d); panel(); } racks(); })).catch(e => console.warn(e)); if (d.kind === 'yt') { await live.wait; if (me === token) await study(); } if (me === token && st.disc === d) playTrack(0); }
@@ -826,6 +863,17 @@ $('ytform').onsubmit = async e => {
   liveSound(id); $('err').textContent = ''; $('ytgo').disabled = true; const n = await lookup(id); $('ytgo').disabled = false;
   const text = $('f-tracks').value.trim() || n.description || '', t = parseTracks(text), c = parseCredits(text); $('f-url').value = $('f-tracks').value = '';
   addDisc({id: 'd' + Date.now(), kind: 'yt', yt: id, title: n.title || 'YouTube disc', auto: !n.title, artist: n.author || '', channel: n.author || '', date: n.date || '', len: n.length || 0, ...c, ...(t.length > 1 && {songs: 1}), tracks: t.length > 1 ? t : [{s: 0, title: n.title || 'Full set', artist: ''}]});
+};
+$('c-sp').disabled = !WEB; $('c-sp').onclick = () => { $('pick').hidden = true; $('spform').hidden = false; $('f-sp').focus(); }; $('spback').onclick = () => { $('pick').hidden = false; $('spform').hidden = true; $('err').textContent = ''; };
+$('spform').onsubmit = async e => {
+  e.preventDefault(); const err = t => { $('err').textContent = t; }, text = $('f-sp').value, l = spotifyLinks(text), songs = l.filter(k => k.startsWith('track')), key = l.find(k => !k.startsWith('track')) || songs[0]; if (!key) return err(/spotify\.link/.test(text) ? 'That is a short link. Open it once, then copy the address from the browser.' : 'That isn’t a Spotify album, playlist or song link. In Spotify, choose Share, then Copy link.');
+  if (st.busy) return err('The machine is still moving. Try again in a moment.'); amp(); err(''); const had = discs.find(d => d.sp === key); if (had && !songs.length) { $('dlg').close(); await tuck(); if (await choose(had, true)) playTrack(0); return; }
+  $('spgo').disabled = true; try {
+    sp.boot(); const n = await spLook(key), tracks = songs.map((k, i) => ({title: `Song ${i + 1}`, artist: '', uri: 'spotify:' + k})); if (!n) return err('Spotify didn’t answer for that link. Check that the album or playlist is public, then try again.');
+    for (let i = 0; i < songs.length; i += 6) await Promise.all(songs.slice(i, i + 6).map(async (k, j) => { const o = k === key ? n : await spLook(k); if (o?.title) tracks[i + j].title = o.title; }));
+    let pic = n.thumbnail_url || ''; const big = pic.replace('ab67616d00001e02', 'ab67616d0000b273'); if (big !== pic) await img(big).then(() => { pic = big; }, () => {}); // the same cover, larger
+    const d = {id: 'd' + Date.now(), kind: 'sp', sp: key, title: n.title || 'Spotify disc', artist: $('f-singer').value.trim(), date: '', len: 0, ...(pic && {cover: pic}), ...(tracks.length && {all: 1}), tracks: tracks.length ? tracks : [{title: n.title || 'Song 1', artist: ''}]}; $('f-sp').value = $('f-singer').value = ''; await addDisc(d);
+  } finally { $('spgo').disabled = false; }
 };
 const FIELDS = ['f-url', 'f-tracks', 'f-edit'];
 window.claude?.hot?.snapshot?.(() => FIELDS.map(i => $(i).value)); window.claude?.hot?.ready?.(d => { if (Array.isArray(d)) FIELDS.forEach((i, k) => { $(i).value = d[k] || ''; }); });
