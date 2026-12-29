@@ -443,7 +443,7 @@ const ytPic = async id => { for (const n of ['maxresdefault', 'hqdefault']) { tr
 const pairs2 = d => /mak\s*sophal/i.test(String(d.channel || d.artist || '').normalize('NFKC')); // the channel whose pictures nearly always hold front and back; elsewhere the pair has to be unmistakable
 /* The real covers, wherever the video shows them: in its picture, or in the three still frames YouTube keeps from inside the video */
 const LOOKED = 3; // raised when the search gets better, so CDs saved earlier are looked at once more
-/* Is this saved cover a piece of the video's picture? Then the deck cut it, and may cut it again; your own photo is never touched. */
+/* Is this saved cover a piece of the video's picture? Then the deck cut it, and may cut it again. */
 async function wasCut(im, url) {
   const saved = await img(url), px = (i, w, h, cut = [0, 0, i.width, i.height]) => { const g = canvas(w, h, true); g.imageSmoothingQuality = 'high'; g.drawImage(i, ...cut, 0, 0, w, h); const p = g.getImageData(0, 0, w, h).data, o = new Float32Array(w * h * 3); for (let k = 0; k < w * h; k++) for (let m = 0; m < 3; m++) o[k * 3 + m] = p[k * 4 + m]; return o; }, A = px(im, 160, 90), B = px(saved, 12, 12); let best = 1e9;
   let at = [0, 0, 28, 28]; const test = (x, y, w, h) => { if (x < 0 || y < 0 || x + w > 160 || y + h > 90) return; let e = 0; for (let q = 0; q < 144 && e < best; q++) { const n = q * 41 % 144, o = ((y + ((n / 12 | 0) + .5) / 12 * h | 0) * 160 + (x + (n % 12 + .5) / 12 * w | 0)) * 3; e += Math.abs(A[o] - B[n * 3]) + Math.abs(A[o + 1] - B[n * 3 + 1]) + Math.abs(A[o + 2] - B[n * 3 + 2]); } if (e < best) { best = e; at = [x, y, w, h]; } };
@@ -576,9 +576,18 @@ function designInside(d, c) {
   g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.fillStyle = rgb(T.ink); moul(g, 62); const m = g.measureText(name).width; if (m > 620) moul(g, Math.max(28, 62 * 620 / m)); fitLine(g, name, 380, 350, 640); if (who) { g.globalAlpha = .85; fit(g, who, 380, 412, 600, 27, 600); g.globalAlpha = 1; }
   g.strokeStyle = rgb(T.ink, .55); g.lineWidth = 3; g.strokeRect(22, 22, 716, 706); const v = volOf(d); font(g, 22, 700); g.fillText(v ? 'CD  ' + v : 'AUDIO CD', 380, 696); return g;
 }
+async function renew(d) { // fetches the real covers; true when something changed. Pictures you chose yourself (d.mine) stay
+  if (!WEB || !d.yt || d.looked === LOOKED || (d.id === 'rhm257' && window.COVERS?.front && !d.cover)) return false; const c = await realCovers(d); if (c === undefined) return false; let changed = false;
+  if (c) for (const k of ['cover', 'backPic']) if (!d[k] || (!d.mine?.[k] && await wasCut(c.im, d[k]) < 9.5 && !d.mine?.[k])) { d[k] = c[k]; changed = true; } // asked twice: you may choose one while it compares
+  d.looked = LOOKED; if (discs.includes(d)) save(d); return changed;
+}
+async function freshen() { // saved CDs, one at a time, once they are on the shelf
+  let changed = false; for (const d of [...discs]) { if (d.looked === LOOKED) continue; await wait(200); while (st.busy || live.study) await wait(400); try { if (discs.includes(d) && await renew(d)) { await art(d, true); if (st.disc === d) wear(d); changed = true; } } catch (e) { console.warn(e); } } if (changed) racks();
+}
 async function art(d, again) {
   if (d.art && !again) return d.art; let fi, bi; const own = d.id === 'rhm257' && !!window.COVERS?.front && !d.cover;
-  try { fi = own ? await img(COVERS.front) : d.cover ? await img(d.cover) : d.yt && WEB ? await ytPic(d.yt) : null; if (WEB && d.yt && !own && d.looked !== LOOKED) { const c = await realCovers(d); if (c) { for (const k of ['cover', 'backPic']) if (!d[k] || await wasCut(c.im, d[k]) < 9.5) d[k] = c[k]; fi = await img(d.cover); } if (c !== undefined) { d.looked = LOOKED; if (discs.includes(d)) save(d); } } } catch { /* plain insert */ } try { bi = d.backPic ? await img(d.backPic) : own ? await img(COVERS.back) : null; } catch { /* list instead */ }
+  if (!d.cover && !d.looked) await renew(d).catch(e => console.warn(e)); // a new CD; saved ones are looked at again by freshen
+  try { fi = own ? await img(COVERS.front) : d.cover ? await img(d.cover) : d.yt && WEB ? await ytPic(d.yt) : null; } catch { /* plain insert */ } try { bi = d.backPic ? await img(d.backPic) : own ? await img(COVERS.back) : null; } catch { /* list instead */ }
   const f = canvas(760, 750), b = canvas(880, 764), s = canvas(64, 768); f.fillStyle = b.fillStyle = '#fbfaf7'; f.fillRect(0, 0, 760, 750); b.fillRect(0, 0, 880, 764);
   if (fi) { if (fi.width / fi.height > 1.2) { const k = 750 / (fi.height * .75); f.drawImage(fi, (760 - fi.width * k) / 2, -fi.height * .125 * k, fi.width * k, fi.height * k); } else cover(f, fi, 760, 750); } else { await document.fonts.load('40px Moul', d.title).catch(() => {}); designFront(f, d); }
   const L = LOOKS[lookOf(d, f.canvas)], all = d.title + singers(d) + d.tracks.map(t => t.title + (t.artist || '')).join('') + known(d).flat().join('') + 'CDVol.0123456789/'; await loadLetters(); await Promise.race([Promise.allSettled([document.fonts.load('40px Moul', d.title + singers(d)), ...[L.head, L.body, L.num].flatMap(f => [400, 600].map(w => document.fonts.load(`${w} 20px ${f}`, all)))]), wait(2500)]);
@@ -666,7 +675,7 @@ function straighten(out) { // perspective: maps the output rectangle onto the fo
 });
 $('cropturn').onclick = () => { const c = shot.g.canvas, g = canvas(c.height, c.width, true); g.translate(c.height, 0); g.rotate(Math.PI / 2); g.drawImage(c, 0, 0); g.setTransform(1, 0, 0, 1, 0, 0); shot.g = g; frameShot(); }; $('cropno').onclick = () => $('cropdlg').close();
 $('cropok').onclick = async () => {
-  const {key, disc: D} = shot, [name, w, h] = SIDES[key], g = canvas(w, h); straighten(g); D[key] = g.canvas.toDataURL('image/jpeg', .9); $('cropdlg').close(); await art(D, true); const ok = await save(D); if (st.disc === D) wear(D); racks(); say(ok ? `${name} changed` : `${name} changed, but the browser had no room to remember it`, 4000);
+  const {key, disc: D} = shot, [name, w, h] = SIDES[key], g = canvas(w, h); straighten(g); D[key] = g.canvas.toDataURL('image/jpeg', .9); (D.mine ??= {})[key] = true; $('cropdlg').close(); await art(D, true); const ok = await save(D); if (st.disc === D) wear(D); racks(); say(ok ? `${name} changed` : `${name} changed, but the browser had no room to remember it`, 4000);
   if (key !== 'discPic' && st.disc === D && S.out && !st.busy && st.loc !== 'none') run(async () => { if (st.loc === 'case') await lidTo(0); await tween('flip', key === 'backPic' ? 1 : 0, 650); }); // turn the case to the side that changed
 };
 $('del').onclick = async e => { if (e.target.textContent !== 'Remove it for good?') { e.target.textContent = 'Remove it for good?'; return; } const D = st.disc; token++; if (!await run(putBack)) return; D.urls?.forEach(u => URL.revokeObjectURL(u)); discs = discs.filter(d => d !== D); try { await db.del(D.id); } catch { /* memory only */ } if (D.id === 'rhm257') store.set('nofather', true); racks(); };
@@ -738,6 +747,6 @@ const fonts = Promise.all(['600 20px "Kantumruy Pro"', '500 20px "Kantumruy Pro"
   try { discs = (await db.all()).sort((a, b) => a.id < b.id ? -1 : 1); } catch { /* start fresh */ }
   if (!store.get('moved', false)) { for (const o of store.get('discs', [])) if (!discs.some(d => d.id === o.id)) { const d = {kind: 'yt', artist: o.sub || '', ...o}; discs.push(d); await save(d); } store.set('moved', true); }
   if (!store.get('nofather', false) && !discs.some(d => d.id === FATHER.id)) discs.unshift(FATHER);
-  await Promise.race([fonts, wait(2500)]); deck.paint(); paintRoom(); shown(); await deck.prepare(); $('wait').remove(); await racks(); fonts.then(() => { deck.paint(); vKey = sKey = ''; });
+  await Promise.race([fonts, wait(2500)]); deck.paint(); paintRoom(); shown(); await deck.prepare(); $('wait').remove(); await racks(); freshen(); fonts.then(() => { deck.paint(); vKey = sKey = ''; });
 })();
 const shownYet = new Promise(r => { shown = r; }); shownYet.then(() => yt.boot()).then(ok => { if (ok) yt.cue(st.disc?.yt || discs.find(d => d.yt)?.yt || FATHER.yt); panel(); }).catch(() => {}); // the player is made ready ahead of the first CD
