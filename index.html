@@ -35,6 +35,10 @@ button.main{background:var(--mid);color:#04161d;box-shadow:inset 0 1px 0 #d5f6ff
 /* bottom bar: a slim component with its own message window */
 #dock{position:absolute;left:12px;right:12px;bottom:12px;display:grid;justify-items:center;gap:0;pointer-events:none}
 #dock>*{pointer-events:auto}
+#held{position:absolute;inset:0;pointer-events:none;color:var(--ink);text-shadow:0 1px 5px #000,0 0 2px #000;animation:held .5s .15s both}@keyframes held{from{opacity:0}}
+#held p{position:absolute;left:24px;top:24px;margin:0;max-width:40%;display:grid;gap:2px}#held b{font:600 24px/1.5 var(--ui)}#held span{color:var(--dim)}
+#held ul{position:absolute;right:20px;top:24px;margin:0;padding:0;list-style:none;display:grid;gap:8px;font:600 14px var(--label);color:var(--dim)}#held li{display:grid;grid-template-columns:1fr 92px;gap:10px;align-items:center}#held kbd{justify-self:end}
+.holding #roombtn{visibility:hidden}@media(max-width:860px){#held ul{display:none}#held p{max-width:80%}}
 #say{margin:0 0 8px;font:16px/1.4 var(--vfd);padding:4px 16px;max-width:100%;text-align:center}#say:empty{display:none}
 #bar{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;padding:10px 12px;border:1px solid #000;box-shadow:inset 0 1px 0 #4a5054;border-radius:4px;max-width:100%}
 #roombtn{position:absolute;top:12px;left:12px;min-height:40px}#roombtn svg{width:18px;height:18px;fill:none;stroke:var(--mid);stroke-width:2.4}
@@ -118,6 +122,7 @@ dialog h2{font:20px/1.4 var(--vfd);margin:0 0 16px;padding:8px 14px}
     <div id="tip" hidden></div>
     <button id="roombtn" type="button" popovertarget="rooms" title="Choose a room"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span id="roomname">Room</span></button>
     <div id="rooms" popover role="group" aria-label="Room"></div>
+    <div id="held" hidden><p></p><ul><li><kbd>Drag</kbd>Rotate</li><li><kbd>Scroll</kbd>Zoom</li><li><kbd>Right-drag</kbd>Move</li><li><kbd>Click</kbd>Open the case</li><li><kbd>R</kbd>Reset</li><li><kbd>Esc</kbd>Put it down</li></ul></div>
     <div id="dock"><p id="say" class="glass" role="status" aria-live="polite"></p><div id="bar"></div></div>
   </div>
   <aside aria-label="Disc and sound">
@@ -147,8 +152,8 @@ dialog h2{font:20px/1.4 var(--vfd);margin:0 0 16px;padding:8px 14px}
       </details>
       <div class="row" style="margin-top:14px"><a id="ytlink" class="btn" target="_blank" rel="noopener" href="#">Open on YouTube</a><button id="newcover" type="button">Change the front</button><button id="newback" type="button">Change the back</button><button id="newdisc" type="button">Change the disc</button><button id="del" type="button">Remove from the box</button></div>
       <div class="plate"><b>KEYS</b>Keyboard and mouse<i></i></div>
-      <ul class="keymap"><li><kbd>Space</kbd><span>Play or pause</span></li><li><kbd>S</kbd><span>Stop</span></li><li><kbd>←</kbd><kbd>→</kbd><span>Previous, next track</span></li><li><kbd>↑</kbd><kbd>↓</kbd><span>Volume</span></li><li><kbd>M</kbd><span>Mute</span></li><li><kbd>Z</kbd><span>Shuffle</span></li><li><kbd>R</kbd><span>Repeat</span></li><li><kbd>E</kbd><span>Open or close the tray</span></li><li><kbd>I</kbd><span>Insert a CD</span></li><li><kbd>B</kbd><span>Read the back cover up close</span></li><li><kbd>Esc</kbd><span>Put the CD down</span></li></ul>
-      <ul class="keymap"><li><kbd>Drag</kbd><span>Turn a knob, move a slider, carry a CD</span></li><li><kbd>Click</kbd><kbd>Scroll</kbd><span>Move a knob one step at a time</span></li><li><kbd>Drag</kbd><kbd>Scroll</kbd><span>With a CD picked up: turn it, zoom in</span></li><li><kbd>Right-drag</kbd><span>With a CD picked up: move it</span></li><li><kbd>Double-click</kbd><span>Put a knob, or the CD you hold, back straight</span></li></ul>
+      <ul class="keymap"><li><kbd>Space</kbd><span>Play or pause</span></li><li><kbd>S</kbd><span>Stop</span></li><li><kbd>←</kbd><kbd>→</kbd><span>Previous, next track</span></li><li><kbd>↑</kbd><kbd>↓</kbd><span>Volume</span></li><li><kbd>M</kbd><span>Mute</span></li><li><kbd>Z</kbd><span>Shuffle</span></li><li><kbd>R</kbd><span>Repeat</span></li><li><kbd>E</kbd><span>Open or close the tray</span></li><li><kbd>I</kbd><span>Insert a CD</span></li><li><kbd>B</kbd><span>Read the back cover up close</span></li></ul>
+      <ul class="keymap"><li><kbd>Drag</kbd><span>Turn a knob, move a slider, carry a CD</span></li><li><kbd>Click</kbd><kbd>Scroll</kbd><span>Move a knob one step at a time</span></li><li><kbd>Double-click</kbd><span>Put a knob back to the middle</span></li></ul>
     </div>
   </aside>
 </main>

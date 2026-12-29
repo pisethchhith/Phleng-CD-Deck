@@ -324,22 +324,30 @@ export function createScene(stage, on) {
     cam.getWorldDirection(look); const near = v => v.clone().sub(cam.position).dot(look), depth = near(v1) + (near(v2) - near(v1)) * t - .15 - .55 * Math.sin(Math.PI * t); ray.setFromCamera(P, cam); hand.p.copy(ray.ray.direction).multiplyScalar(depth / ray.ray.direction.dot(look)).add(cam.position); hand.q.slerpQuaternions(q1, q2, ease(t)).multiply(qs.setFromAxisAngle(Z, S.spin)); hand.way = p.distanceTo(b) < p.distanceTo(a) ? 1 : 0; hand.at = P.x + ',' + P.y;
   }
   const ease = t => t < .5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2; let hover = null, carried = null; const slide = new THREE.Vector3();
-  /* the case in your hands: how it is turned, moved and how near it is */
-  const view = {q: new THREE.Quaternion(), x: 0, y: 0, z: 1, vx: 0, vy: 0, home: false}, RIGHT = new THREE.Vector3(1, 0, 0), arm = () => { const t = Math.tan(cam.fov * Math.PI / 360); return Math.max(CH / 2 / t / .74, CW / 2 / t / cam.aspect / .92); };
-  function turn(x, y) { view.home = false; view.q.premultiply(qs.setFromAxisAngle(UP, x)).premultiply(qs.setFromAxisAngle(RIGHT, y)).normalize(); wakeUp(); }
-  function move(x, y) { const k = 2 * Math.tan(cam.fov * Math.PI / 360) * arm() / view.z / dom.clientHeight; view.home = false; view.x = Math.min(1.3, Math.max(-1.3, view.x + x * k)); view.y = Math.min(1.1, Math.max(-1.1, view.y - y * k)); wakeUp(); }
-  function zoom(k, x = 0, y = 0) { const z = Math.min(5, Math.max(.6, view.z * k)), m = arm() * (1 / z - 1 / view.z) * Math.tan(cam.fov * Math.PI / 360); view.home = false; view.x += x * m * cam.aspect; view.y += y * m; view.z = z; wakeUp(); } // the spot under the pointer stays where it is
+  /* The case in your hands, moving like the item inspection of the Resident Evil remakes: it spins about its own upright and tips up and down, never leaning sideways,
+     and follows the hand a little behind it. `now` is where it is, `goal` where the hand wants it. */
+  const now = {yaw: 0, tip: 0, x: 0, y: 0, z: 1}, goal = {...now}, LEAN = {yaw: -.3, tip: .1}, RIGHT = new THREE.Vector3(1, 0, 0), arm = () => { const t = Math.tan(cam.fov * Math.PI / 360); return Math.max(CH / 2 / t / .7, CW / 2 / t / cam.aspect / .9); }; let stamp = 0;
+  const veil = quiet(new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({color: '#050708', transparent: true, opacity: 0, depthWrite: false, toneMapped: false}))); veil.renderOrder = 5; for (const g of [box, disc]) g.traverse(o => { o.renderOrder = 6; }); veil.visible = false; scene.add(veil); // the room goes dark behind it, its glass too
+  const near2 = (a, b) => a + Math.round((b - a) / (Math.PI * 2)) * Math.PI * 2; // the same direction, the short way round
+  function turn(x, y) { goal.yaw += x; goal.tip = Math.min(1.35, Math.max(-1.35, goal.tip + y)); wakeUp(90); }
+  function move(x, y) { const k = 2 * Math.tan(cam.fov * Math.PI / 360) * arm() / goal.z / dom.clientHeight; goal.x = Math.min(1.3, Math.max(-1.3, goal.x + x * k)); goal.y = Math.min(1.1, Math.max(-1.1, goal.y - y * k)); wakeUp(90); }
+  function zoom(k, x = 0, y = 0) { const z = Math.min(5, Math.max(.6, goal.z * k)), m = arm() * (1 / z - 1 / goal.z) * Math.tan(cam.fov * Math.PI / 360); goal.x += x * m * cam.aspect; goal.y += y * m; goal.z = z; wakeUp(90); } // the spot under the pointer stays where it is
+  function show(back, wide, fresh) { // front or back, nearly straight; wide leaves room for the open lid. Fresh: it arrives turning
+    goal.yaw = (back ? Math.PI : 0) + LEAN.yaw; goal.yaw = near2(goal.yaw, now.yaw); goal.tip = LEAN.tip; goal.x = wide ? .42 : 0; goal.y = 0; goal.z = wide ? .74 : 1; if (fresh) Object.assign(now, goal, {yaw: goal.yaw - 2.2, tip: .35, z: .55}); wakeUp(90);
+  }
   function pose() {
-    if (!down) orbit.enabled = !S.near;
+    if (!down) orbit.enabled = !S.near; if (!S.out) veil.visible = false;
     tray.position.z = 1.46 * S.tray; box.visible = disc.visible = S.out; discFace.material = S.plain ? plainM : S.label ? labelM : discM; // plain grey for the blank CD, printed when there is a picture, otherwise mirror-bright
     if (S.out) {
       const a = slotPos(S.slot), p = S.pull, k = Math.min(1, p / .42), m = ease(Math.max(0, (p - .42) / .58));
       v1.copy(a).setZ(a.z + 1.62 * ease(k)); box.position.lerpVectors(v1, REST, m); box.position.y = v1.y + (REST.y - v1.y) * ease(Math.min(1, Math.max(0, (p - .42) / .58) * 1.5)); box.position.z += Math.sin(Math.PI * m); /* rises a little ahead, so it goes over the shelf and not through it */ box.position.x += .16 * S.lid; box.position.z += .1 * S.lid; // an open case stands clear of the player
       box.rotation.set(-.12 * m * Math.cos(Math.PI * S.flip), Math.PI / 2 * (1 - m) - .1 * m + Math.PI * S.flip, 0, 'YXZ'); lid.rotation.y = -1.8 * S.lid; // the lid stops before it would touch the player
       if (S.near) { // held up in front of you to read
-        if (view.home) { view.q.slerp(q1.identity(), .16); view.x *= .84; view.y *= .84; view.z += (1 - view.z) * .16; wakeUp(); if (view.q.w > .9999 && Math.abs(view.z - 1) < .002) view.home = false; } else if (!down && Math.abs(view.vx) + Math.abs(view.vy) > .0008) { turn(view.vx, view.vy); view.vx *= .86; view.vy *= .86; } // it keeps turning a little when let go
-        const n = ease(S.near), t = Math.tan(cam.fov * Math.PI / 360), d = arm(); cam.updateMatrixWorld(); box.position.lerp(v2.set(view.x, view.y + d * t * .1, -d / view.z).applyMatrix4(cam.matrixWorld), n); box.quaternion.slerp(q2.copy(cam.quaternion).multiply(view.q).multiply(qs.setFromAxisAngle(UP, Math.PI * S.flip)), n);
+        const t0 = performance.now(), f = 1 - Math.exp(-Math.min(.05, (t0 - stamp) / 1000) * 10); stamp = t0; let still2 = true; for (const k in now) { const e = goal[k] - now[k]; now[k] += e * f; if (Math.abs(e) > .0008) still2 = false; } if (!still2) wakeUp(4);
+        const n = ease(S.near), t = Math.tan(cam.fov * Math.PI / 360), d = arm() / now.z; cam.updateMatrixWorld(); box.position.lerp(v2.set(now.x, now.y + arm() * t * .1, -d).applyMatrix4(cam.matrixWorld), n); box.quaternion.slerp(q2.copy(cam.quaternion).multiply(qs.setFromAxisAngle(RIGHT, now.tip)).multiply(q1.setFromAxisAngle(UP, now.yaw)), n);
+        const far = d + 2; veil.position.set(0, 0, -far).applyMatrix4(cam.matrixWorld); veil.quaternion.copy(cam.quaternion); veil.scale.set(far * t * cam.aspect * 2.1, far * t * 2.1, 1); veil.material.opacity = .9 * n;
       }
+      veil.visible = S.near > 0;
       box.updateMatrixWorld(true); tray.updateWorldMatrix(true, true);
       boxSock.getWorldPosition(v1); boxSock.getWorldQuaternion(q1); traySock.getWorldPosition(v2); traySock.getWorldQuaternion(q2);
       const e = ease(S.fly), h = Math.sin(Math.PI * e); disc.position.lerpVectors(v1, v2, e); disc.position.x = v1.x + (v2.x - v1.x) * e ** 1.4; disc.position.y += h * .7; disc.position.z += h * 1.5; disc.quaternion.slerpQuaternions(q1, q2, e).multiply(qs.setFromAxisAngle(Z, S.spin));
@@ -361,12 +369,12 @@ export function createScene(stage, on) {
   const shown = o => { for (; o; o = o.parent) if (!o.visible) return false; return true; };
   const pick = e => { const r = dom.getBoundingClientRect(); P.set((e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2); ray.setFromCamera(P, cam); return ray.intersectObjects(hits.filter(shown), false)[0]?.object; };
   const fingers = new Map(); const spot = e => { const b = dom.getBoundingClientRect(); return [(e.clientX - b.left) / b.width * 2 - 1, 1 - (e.clientY - b.top) / b.height * 2]; };
-  dom.addEventListener('pointerdown', e => { if (!S.near) return; e.stopImmediatePropagation(); dom.setPointerCapture(e.pointerId); fingers.set(e.pointerId, e); view.vx = view.vy = 0; down = {o: fingers.size === 1 ? pick(e) : null, moved: 0, shift: e.button === 2 || e.shiftKey}; }, true);
+  dom.addEventListener('pointerdown', e => { if (!S.near) return; e.stopImmediatePropagation(); dom.setPointerCapture(e.pointerId); fingers.set(e.pointerId, e); down = {o: fingers.size === 1 ? pick(e) : null, moved: 0, shift: e.button === 2 || e.shiftKey}; }, true);
   dom.addEventListener('pointermove', e => { if (!S.near) return; e.stopImmediatePropagation(); const a = fingers.get(e.pointerId); if (!a || !down) { hover = null; on.tip(''); dom.style.cursor = 'grab'; return; }
     const x = e.clientX - a.clientX, y = e.clientY - a.clientY, other = [...fingers.values()].find(f => f !== a); down.moved += Math.abs(x) + Math.abs(y); fingers.set(e.pointerId, e); if (down.moved < 7) return; dom.style.cursor = 'grabbing';
-    if (other) { const far = f => Math.hypot(f.clientX - other.clientX, f.clientY - other.clientY); zoom(far(e) / Math.max(1, far(a)), ...spot(e)); move(x / 2, y / 2); } else if (down.shift) move(x, y); else { view.vx = x * .009; view.vy = y * .009; turn(view.vx, view.vy); down.at = performance.now(); } }, true);
-  for (const t of ['pointerup', 'pointercancel']) dom.addEventListener(t, e => { if (!fingers.delete(e.pointerId)) return; e.stopImmediatePropagation(); const d = down; if (fingers.size) return; down = null; if (!d || performance.now() - (d.at || 0) > 60) view.vx = view.vy = 0; dom.style.cursor = 'grab'; if (t === 'pointerup' && d?.moved < 7 && !d.shift && /^(case|disc)$/.test(d.o?.userData.act)) on.act('case'); }, true);
-  dom.addEventListener('wheel', e => { if (!S.near) return; e.preventDefault(); e.stopImmediatePropagation(); zoom(Math.exp(-e.deltaY * (e.deltaMode ? .05 : .0015)), ...spot(e)); }, {capture: true, passive: false}); dom.addEventListener('contextmenu', e => { if (S.near) e.preventDefault(); }); dom.addEventListener('dblclick', e => { if (S.near) { e.stopImmediatePropagation(); view.home = true; wakeUp(); } }, true);
+    if (other) { const far = f => Math.hypot(f.clientX - other.clientX, f.clientY - other.clientY); zoom(far(e) / Math.max(1, far(a)), ...spot(e)); move(x / 2, y / 2); } else if (down.shift) move(x, y); else turn(x * .0075, y * .0075); }, true);
+  for (const t of ['pointerup', 'pointercancel']) dom.addEventListener(t, e => { if (!fingers.delete(e.pointerId)) return; e.stopImmediatePropagation(); const d = down; if (fingers.size) return; down = null; dom.style.cursor = 'grab'; if (t === 'pointerup' && d?.moved < 7 && !d.shift && /^(case|disc)$/.test(d.o?.userData.act)) on.act(S.lid > .5 ? d.o.userData.act : 'case'); }, true);
+  dom.addEventListener('wheel', e => { if (!S.near) return; e.preventDefault(); e.stopImmediatePropagation(); zoom(Math.exp(-e.deltaY * (e.deltaMode ? .05 : .0015)), ...spot(e)); }, {capture: true, passive: false}); dom.addEventListener('contextmenu', e => { if (S.near) e.preventDefault(); }); dom.addEventListener('dblclick', e => { if (S.near) { e.stopImmediatePropagation(); } }, true);
   dom.addEventListener('pointerdown', e => { const o = pick(e); picked = o?.userData.knob || null; down = {o, x: e.clientX, y: e.clientY, moved: 0, can: movable(o)}; if (o && !o.userData.knob && !down.can && !/^(case|slot:.*)$/.test(o.userData.act)) { o.userData.t = performance.now() + 130; on.press(o.userData.act); } if (o?.userData.knob || down.can) { orbit.enabled = false; dom.setPointerCapture(e.pointerId); } }, true);
   const movable = o => { const a = o?.userData.act || ''; return a === 'disc' ? 'disc' : a.startsWith('slot:') && a !== 'slot:blank' ? 'slot' : null; }; // what can be picked up
   dom.addEventListener('touchstart', e => { if (S.near || down?.o?.userData.knob || down?.can === 'disc') e.preventDefault(); }, {passive: false});
@@ -425,7 +433,7 @@ export function createScene(stage, on) {
     cloth.visible = !!r.top; if (r.top) setMap(cloth.material, rep(tex(r.top()), ...r.rep)); board.material.color.set(r.edge); under.material.color.set(r.under); key.color.set(r.key[0]); key.intensity = r.key[1]; lampL.color.set(r.lamp[0]); lampL.intensity = r.lamp[1]; wash.intensity = r.wash;
   }
   return {
-    setRoom, S, K, vfd, spec, turn, zoom, afresh() { view.q.identity(); view.x = view.y = view.vx = view.vy = 0; view.z = 1; view.home = false; }, paint() { A.paint(); E.paint(); C.paint(); tray.userData.paint(); },
+    setRoom, S, K, vfd, spec, turn, zoom, show, paint() { A.paint(); E.paint(); C.paint(); tray.userData.paint(); },
     setArt(a) { setMap(frontM, tex(a.front)); setMap(backM, tex(a.back)); setMap(spineM, tex(a.spine)); setMap(inlayM, tex(a.inlay)); setMap(insideM, tex(a.inside)); S.label = !!a.label; setMap(labelM, a.label ? tex(a.label) : white); wakeUp(); },
     setRack(list) { still = ''; carried = null; wakeUp(); // [{id, tip, front, spine}] in slot order
       for (const s of slots) { rack.remove(s); hits.splice(hits.indexOf(s), 1); s.userData.papers.forEach(m => { m.map.dispose(); m.dispose(); }); }
