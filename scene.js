@@ -326,14 +326,14 @@ export function createScene(stage, on) {
   /* ---------- pose: everything the app animates ---------- */
   const S = {side: 0, aside: null, near: 0, grip: 0, tray: 0, lid: 0, flip: 0, fly: 0, pull: 0, spin: 0, power: 1, slot: 0, out: false, eq: BANDS.map(() => 0), led: {}};
   const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), qs = new THREE.Quaternion(), Z = new THREE.Vector3(0, 0, 1), UP = new THREE.Vector3(0, 1, 0), REST = new THREE.Vector3(RX - .02, RTOP + .625, .62);
-  const PAIR = {empty: [-.3, .4, -.75], other: [.1, 1, -.75]}; // two cases on top of the box: where each stands, and how far it is turned
+  const PAIR = {empty: [-.42, .34, -.75], other: [.3, 1.04, -.75]}; // two cases on top of the box: where each stands, and how far it is turned
   /* the disc goes over in one sweep, leaving the case a little forward first so that it clears the open lid */
   const hand = {p: new THREE.Vector3(), q: new THREE.Quaternion(), way: 0}, look = new THREE.Vector3(), flat = v => { const p = v.clone().project(cam); return new THREE.Vector2(p.x * cam.aspect, p.y); };
   function reach() { // where the held disc is: under the pointer, at a depth between the case and the tray, tilting from one to the other on the way
     boxSock.getWorldPosition(v1); traySock.getWorldPosition(v2); boxSock.getWorldQuaternion(q1); traySock.getWorldQuaternion(q2); const a = flat(v1), b = flat(v2), p = new THREE.Vector2(P.x * cam.aspect, P.y), ab = b.clone().sub(a), t = Math.min(1, Math.max(0, p.clone().sub(a).dot(ab) / ab.lengthSq()));
     cam.getWorldDirection(look); const near = v => v.clone().sub(cam.position).dot(look), depth = near(v1) + (near(v2) - near(v1)) * t - .15 - .55 * Math.sin(Math.PI * t); ray.setFromCamera(P, cam); hand.p.copy(ray.ray.direction).multiplyScalar(depth / ray.ray.direction.dot(look)).add(cam.position); hand.q.slerpQuaternions(q1, q2, ease(t)).multiply(qs.setFromAxisAngle(Z, S.spin)); hand.way = p.distanceTo(b) < p.distanceTo(a) ? 1 : 0; hand.at = P.x + ',' + P.y;
   }
-  const ease = t => t < .5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2; let hover = null, carried = null; const slide = new THREE.Vector3();
+  const ease = t => t * t * t * (t * (t * 6 - 15) + 10); /* a soft start and end, no rush in between */ let hover = null, carried = null, rise = 0, soft = 1, stepT = 0; const slide = new THREE.Vector3();
   /* The case in your hands, moving like the item inspection of the Resident Evil remakes: it spins about its own upright and tips up and down, never leaning sideways,
      and follows the hand a little behind it. `now` is where it is, `goal` where the hand wants it. */
   const now = {yaw: 0, tip: 0, x: 0, y: 0, z: 1}, goal = {...now}, LEAN = {yaw: -.3, tip: .1}, RIGHT = new THREE.Vector3(1, 0, 0), arm = () => { const t = Math.tan(cam.fov * Math.PI / 360); return Math.max(CH / 2 / t / .7, CW / 2 / t / cam.aspect / .9); }; let stamp = 0;
@@ -371,7 +371,7 @@ export function createScene(stage, on) {
       const e = ease(S.fly), h = Math.sin(Math.PI * e); disc.position.lerpVectors(v1, v2, e); disc.position.x = v1.x + (v2.x - v1.x) * e ** 1.4; disc.position.y += h * .7; disc.position.z += h * 1.5; disc.quaternion.slerpQuaternions(q1, q2, e).multiply(qs.setFromAxisAngle(Z, S.spin));
       if (S.grip) { disc.position.lerp(hand.p, S.grip); disc.quaternion.slerp(hand.q, S.grip); } // held between the fingers
     }
-    slots.forEach(s => { s.visible = !(S.out && S.slot === s.userData.at); }); besides(); tidy();
+    slots.forEach(s => { s.visible = !(S.out && S.slot === s.userData.at); }); const at = performance.now(); soft = 1 - Math.exp(-Math.min(.05, (at - stepT) / 1000) * 6.5); stepT = at; /* the same speed on every screen, however many pictures a second it shows */ besides(); tidy();
     caps.forEach((c, i) => { c.position.y = EY + S.eq[i] / RANGE * ET; });
     for (const n in lamps) lamps[n].emissiveIntensity = S.power && S.led[n] ? 3 : 0;
     for (const b of pressers) b.position.z += ((b.userData.z - (b.userData.t > performance.now() ? .03 : 0)) - b.position.z) * .35;
@@ -384,14 +384,14 @@ export function createScene(stage, on) {
   const lone = new THREE.Quaternion().setFromEuler(new THREE.Euler(-.12, -.1, 0, 'YXZ')), turned = new THREE.Quaternion().setFromAxisAngle(UP, -Math.PI / 2); let guest = null;
   function besides() { // the empty case of the playing CD makes room for another one: its shelf case stands in for it, in the same colours as when it is in use
     const o = slots.find(s => s.userData.act === 'slot:' + S.aside) || null; if (guest !== o) { for (const [g, k] of [[guest, .45], [o, .8]]) g?.userData.papers.forEach(m => { m.color.setScalar(1 - k); m.emissive.setScalar(k); if (k === .8) m.map.needsUpdate = true; }); guest?.quaternion.identity(); guest?.position.copy(slotPos(guest.userData.at)); guest = o; } if (!o) return;
-    const e = ease(S.side), [x, z, yaw] = PAIR.empty; o.position.set(REST.x + x * e, REST.y + Math.sin(Math.PI * e) * .05, REST.z + (z - REST.z) * e); o.quaternion.copy(lone).slerp(q2.setFromEuler(new THREE.Euler(-.12, yaw, 0, 'YXZ')), e).multiply(turned);
+    const e = ease(S.side), [x, z, yaw] = PAIR.empty, up = hover === o && S.side === 1 ? 1 : 0; rise += (up - rise) * soft; if (Math.abs(up - rise) > .01) wakeUp(2); o.position.set(REST.x + x * e, REST.y + Math.sin(Math.PI * e) * .05 + rise * .09, REST.z + (z - REST.z) * e); o.quaternion.copy(lone).slerp(q2.setFromEuler(new THREE.Euler(-.12, yaw, 0, 'YXZ')), e).multiply(turned);
   }
   function step(s) {
     if (s === guest) return; const to = slotPos(s.userData.at), q = s.position, held = carried === s; if (!s.visible) return q.copy(to); if (held) to.copy(slide); const dx = to.x - q.x, dy = to.y - q.y; if (held) s.userData.row = -1; else if (Math.abs(dx) + Math.abs(dy) < .012) s.userData.row = rowOf(s.userData.at); const floor = Math.abs(dy) > .03 || s.userData.row !== rowOf(s.userData.at), out = q.z > to.z + .3;
     let z = held ? FRONT : to.z + (s.userData.act === 'slot:blank' && S.blank ? .95 : hover === s && !carried ? .2 : 0); if (!held && (floor || (out && Math.abs(dx) > .012))) z = FRONT;
-    const k = held ? .5 : .2, go = (x, y, z) => free(s, x, y, z) && (q.set(x, y, z), true); let stuck = false;
+    const k = held ? Math.min(1, soft * 4) : soft, go = (x, y, z) => free(s, x, y, z) && (q.set(x, y, z), true); let stuck = false;
     if (q.z > CLEAR || !(held || floor || out)) { stuck = !go(q.x + dx * k, q.y, q.z) | (!floor && !held ? !go(q.x, q.y + dy, q.z) : !go(q.x, q.y + dy * k, q.z)); }
-    if (!held && out && (s.userData.round = stuck || (s.userData.round && !free(s, q.x, q.y, FRONT)))) z = FRONT + DEEP + .1; go(q.x, q.y, q.z + (z - q.z) * .2);
+    if (!held && out && (s.userData.round = stuck || (s.userData.round && !free(s, q.x, q.y, FRONT)))) z = FRONT + DEEP + .1; go(q.x, q.y, q.z + (z - q.z) * k);
     if (Math.abs(dx) + Math.abs(dy) + Math.abs(z - q.z) > .004) { wakeUp(2); settle = Math.max(settle, 2); }
   }
   function tidy() { const left = s => slotPos(s.userData.at).x <= s.position.x, l = [...slots].sort((a, b) => a.position.x - b.position.x); l.forEach(s => left(s) && step(s)); l.reverse().forEach(s => left(s) || step(s)); } // the front one of a row that moves goes first
@@ -432,7 +432,7 @@ export function createScene(stage, on) {
     if (down) { const dx = e.clientX - down.x, dy = e.clientY - down.y, k = down.o?.userData.knob; down.moved += Math.abs(dx) + Math.abs(dy); down.x = e.clientX; down.y = e.clientY; if (k) on.knob(k, (k.startsWith('eq') ? -dy : dx - dy) / 260);
       else if (down.can && down.moved >= 7) { const r = dom.getBoundingClientRect(); P.set((e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2); if (!down.hold) { down.hold = down.can === 'slot' || on.hold() ? down.can : 'no'; on.tip(''); if (down.hold === 'slot') { carried = down.o; hover = null; on.slide(); } dom.style.cursor = 'grabbing'; } if (down.hold === 'disc') reach(); if (down.hold === 'slot' && carried) shelve(); }
       return; }
-    const o = pick(e), was = hover; hover = o && slots.includes(o) ? o : null; if (hover && hover !== was) on.touch(); dom.style.cursor = o ? (o.userData.knob ? 'ns-resize' : 'pointer') : 'grab'; on.tip(o?.userData.tip || '', e);
+    const o = pick(e), was = hover; hover = o && slots.includes(o) ? o : null; if (hover && hover !== was) on.touch(); dom.style.cursor = o ? (o.userData.knob ? 'ns-resize' : 'pointer') : 'grab'; on.tip(o && o === guest ? 'Back to this CD. The other one returns to its place' : o?.userData.tip || '', e);
   });
   dom.addEventListener('pointerleave', () => { if (!down) picked = null; hover = null; on.tip(''); });
   const up = e => { if (!down) return; const d = down; down = null; orbit.enabled = !S.near; dom.style.cursor = 'grab'; if (d.hold === 'disc') return on.drop(e.type === 'pointerup' && hand.way);
