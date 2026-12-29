@@ -288,13 +288,13 @@ const trayTo = async v => { if (Math.abs(S.tray - v) < .01) return; st.open = v 
 const lidTo = async v => { if (S.lid === v) return; if (S.flip) await tween('flip', 0, 450); if (v) sound('case'); await tween('lid', v, 650); if (!v) sound('case'); };
 const setDown = () => S.near && (caption(false), setTimeout(() => sound('put'), calm ? 0 : 360), tween('near', 0, 480));
 async function run(fn, keep) { if (st.busy) { say('One moment, still moving', 1500); return false; } st.busy = true; bar(); try { if (!keep) await setDown(); await fn(); } finally { st.busy = false; bar(); reflect(); } return true; }
-/* The CD in the player and the case that is out can be two different CDs: st.disc plays on while st.view, another one, is looked at. The playing CD's empty case waits in the box and comes out for its disc. */
+/* The CD in the player and the case that is out can be two different CDs: st.disc plays on while st.view, another one, is looked at. The playing CD's empty case makes room on top of the box, and takes its old place again afterwards. */
 const shownCD = () => st.view || st.disc;
-const lift = async (d, inside) => { await art(d); wear(d); S.slot = Math.min(discs.indexOf(d), deck.capacity - 2); S.pull = S.lid = S.flip = S.spin = 0; S.fly = +!!inside; S.out = true; sound('pull'); setTimeout(() => sound('put'), calm ? 0 : 1180); await tween('pull', 1, 1300); };
+const lift = async d => { await art(d); wear(d); S.slot = Math.min(discs.indexOf(d), deck.capacity - 2); S.pull = S.lid = S.fly = S.flip = S.spin = 0; S.out = true; sound('pull'); setTimeout(() => sound('put'), calm ? 0 : 1180); await tween('pull', 1, 1300); };
 const stow = async () => { if (!S.out) return; await lidTo(0); if (S.flip) await tween('flip', 0, 450); sound('pull'); setTimeout(() => sound('put'), calm ? 0 : 900); await tween('pull', 0, 1100); S.out = false; };
-const leave = async () => { await stow(); st.view = null; panel(); };
-const bring = async () => { if (st.view) await leave(); if (!S.out) await lift(st.disc, true); };
-const browse = async d => { await stow(); st.view = d === st.disc ? null : d; st.vi = -1; panel(); open(true); await lift(d, !st.view); if (st.view) say('The other CD plays on. Click this case to look closer', 6000); };
+const leave = async () => { await stow(); st.view = null; panel(); const D = st.disc; await art(D); wear(D); sound('slide'); await tween('side', 0, 520); S.aside = null; S.slot = Math.min(discs.indexOf(D), deck.capacity - 2); S.lid = S.flip = S.spin = 0; S.pull = S.fly = 1; S.out = true; };
+const bring = async () => { if (st.view) await leave(); };
+const browse = async d => { if (d === st.disc) return leave(); if (st.view) await stow(); else { await lidTo(0); if (S.flip) await tween('flip', 0, 450); S.side = 0; S.aside = st.disc.id; S.out = false; sound('slide'); await tween('side', 1, 520); } st.view = d; st.vi = -1; panel(); open(true); await lift(d); say('The other CD plays on. Click this case to look closer', 6000); };
 const pull = async d => { st.disc = d; st.i = 0; bag = null; if (d.yt) yt.cue(d.yt); panel(); open(true); await lift(d); st.loc = 'case'; };
 const toTray = async () => { await Promise.all([lidTo(1), trayTo(1)]); await tween('fly', 1, 1150); st.loc = 'tray'; lidTo(0); };
 const shut = async () => { st.toc = false; if (!live.wait) say('', 0); await trayTo(0); st.loc = 'in'; st.mode = 'read'; sound('read'); await wait(calm ? 10 : 2030); st.toc = true; await wait(calm ? 10 : 420); st.mode = 'stop'; }; // clamped, spun up and its contents read; then the track chart appears
@@ -303,7 +303,7 @@ const unload = async () => { src()?.stop(); st.mode = 'stop'; st.i = 0; if (st.l
 const putBack = async () => { await unload(); await stow(); st.disc = null; route(); st.loc = 'none'; open(false); panel(); };
 let token = 0;
 async function choose(d, swap) { // with a disc in the player another CD is only looked at, unless it is to take its place
-  if (st.loc === 'in' && !swap) return d === shownCD() && S.out ? true : run(() => browse(d)); if (d === st.disc) return true; token++; return run(async () => { if (st.disc) await putBack(); await pull(d); if (!live.wait) say('Click the case to pick it up', 6000); }); }
+  if (st.loc === 'in' && !swap) return d === shownCD() ? true : run(() => browse(d)); if (d === st.disc) return true; token++; return run(async () => { if (st.disc) await putBack(); await pull(d); if (!live.wait) say('Click the case to pick it up', 6000); }); }
 async function playTrack(i, off = 0) {
   if (!st.disc) return say('Pull a CD from the box, or press Insert CD'); if (!st.power) power(); amp(); if (st.busy && !(st.loc === 'in' && st.mode === 'play')) return say('One moment, still moving', 1500); // the next song may start while a case is moving
   if (st.disc.kind === 'yt') liveSound(); route(); const me = ++token; st.i = clamp(i, 0, st.disc.tracks.length - 1);
@@ -340,7 +340,7 @@ const handle = back => run(async () => { await lidTo(0); S.flip = 0; deck.show(b
 async function act(a) {
   if (a === 'slot:blank') return takeBlank();
   if (a.startsWith('slot:')) return choose(discs.find(d => d.id === a.slice(5)));
-  if (a === 'look') return st.loc === 'none' ? say('Pull a CD from the box first') : S.near ? run(setDown, true) : S.out ? handle(true) : run(bring).then(ok => ok && handle(true));
+  if (a === 'look') return st.loc === 'none' ? say('Pull a CD from the box first') : S.near ? run(setDown, true) : handle(true);
   if ((a === 'case' || a === 'lid') && S.near) return run(() => { const o = S.lid < .5; deck.show(false, o); return lidTo(o ? 1 : 0); }, true); // opened and closed in the hand
   if (a === 'case' && S.lid < .5) return handle(false);
   if (a === 'case' || a === 'lid') return run(async () => { const o = S.lid < .5; await lidTo(o ? 1 : 0); if (o && !st.view) say('Drag the disc to the player, or click it', 6000); });

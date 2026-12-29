@@ -315,8 +315,9 @@ export function createScene(stage, on) {
   }
 
   /* ---------- pose: everything the app animates ---------- */
-  const S = {near: 0, grip: 0, tray: 0, lid: 0, flip: 0, fly: 0, pull: 0, spin: 0, power: 1, slot: 0, out: false, eq: BANDS.map(() => 0), led: {}};
+  const S = {side: 0, aside: null, near: 0, grip: 0, tray: 0, lid: 0, flip: 0, fly: 0, pull: 0, spin: 0, power: 1, slot: 0, out: false, eq: BANDS.map(() => 0), led: {}};
   const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), qs = new THREE.Quaternion(), Z = new THREE.Vector3(0, 0, 1), UP = new THREE.Vector3(0, 1, 0), REST = new THREE.Vector3(RX - .02, RTOP + .625, .62);
+  const PAIR = {empty: [-.3, .4, -.75], other: [.1, 1, -.75]}; // two cases on top of the box: where each stands, and how far it is turned
   /* the disc goes over in one sweep, leaving the case a little forward first so that it clears the open lid */
   const hand = {p: new THREE.Vector3(), q: new THREE.Quaternion(), way: 0}, look = new THREE.Vector3(), flat = v => { const p = v.clone().project(cam); return new THREE.Vector2(p.x * cam.aspect, p.y); };
   function reach() { // where the held disc is: under the pointer, at a depth between the case and the tray, tilting from one to the other on the way
@@ -348,8 +349,8 @@ export function createScene(stage, on) {
     tray.position.z = 1.46 * S.tray; box.visible = disc.visible = S.out; discFace.material = S.plain ? plainM : S.label ? labelM : discM; // plain grey for the blank CD, printed when there is a picture, otherwise mirror-bright
     if (S.out) {
       const a = slotPos(S.slot), p = S.pull, k = Math.min(1, p / .42), m = ease(Math.max(0, (p - .42) / .58));
-      v1.copy(a).setZ(a.z + 1.62 * ease(k)); box.position.lerpVectors(v1, REST, m); box.position.y = v1.y + (REST.y - v1.y) * ease(Math.min(1, Math.max(0, (p - .42) / .58) * 1.5)); box.position.z += Math.sin(Math.PI * m); /* rises a little ahead, so it goes over the shelf and not through it */ box.position.x += .16 * S.lid; box.position.z += .1 * S.lid; // an open case stands clear of the player
-      box.rotation.set(-.12 * m * Math.cos(Math.PI * S.flip), Math.PI / 2 * (1 - m) - .1 * m + Math.PI * S.flip, 0, 'YXZ'); lid.rotation.y = -1.8 * S.lid; // the lid stops before it would touch the player
+      v1.copy(a).setZ(a.z + 1.62 * ease(k)); box.position.lerpVectors(v1, REST, m); box.position.y = v1.y + (REST.y - v1.y) * ease(Math.min(1, Math.max(0, (p - .42) / .58) * 1.5)); box.position.z += Math.sin(Math.PI * m); /* rises a little ahead, so it goes over the shelf and not through it */ box.position.x += .16 * S.lid + PAIR.other[0] * S.side * m; box.position.z += (PAIR.other[1] - REST.z) * S.side * m; box.position.z += .1 * S.lid; // an open case stands clear of the player
+      box.rotation.set(-.12 * m * Math.cos(Math.PI * S.flip), Math.PI / 2 * (1 - m) + (S.side ? PAIR.other[2] : -.1) * m + Math.PI * S.flip, 0, 'YXZ'); lid.rotation.y = -1.8 * S.lid; // the lid stops before it would touch the player
       if (S.near) { // held up in front of you to read
         const t0 = performance.now(), f = 1 - Math.exp(-Math.min(.05, (t0 - stamp) / 1000) * 10); stamp = t0; let still2 = true; for (const k in now) { const e = goal[k] - now[k]; now[k] += e * f; if (Math.abs(e) > .0008) still2 = false; } if (!still2) wakeUp(4);
         const n = ease(S.near), t = Math.tan(cam.fov * Math.PI / 360), d = arm() / now.z; cam.updateMatrixWorld(); box.position.lerp(v2.set(now.x, now.y + d * t * .1, -d).applyMatrix4(cam.matrixWorld), n); box.quaternion.slerp(q2.copy(cam.quaternion).multiply(qs.setFromAxisAngle(RIGHT, now.tip)).multiply(q1.setFromAxisAngle(UP, now.yaw)), n);
@@ -361,7 +362,7 @@ export function createScene(stage, on) {
       const e = ease(S.fly), h = Math.sin(Math.PI * e); disc.position.lerpVectors(v1, v2, e); disc.position.x = v1.x + (v2.x - v1.x) * e ** 1.4; disc.position.y += h * .7; disc.position.z += h * 1.5; disc.quaternion.slerpQuaternions(q1, q2, e).multiply(qs.setFromAxisAngle(Z, S.spin));
       if (S.grip) { disc.position.lerp(hand.p, S.grip); disc.quaternion.slerp(hand.q, S.grip); } // held between the fingers
     }
-    slots.forEach((s, i) => { s.visible = !(S.out && S.slot === i); }); tidy();
+    slots.forEach((s, i) => { s.visible = !(S.out && S.slot === i); }); besides(); tidy();
     caps.forEach((c, i) => { c.position.y = EY + S.eq[i] / RANGE * ET; });
     for (const n in lamps) lamps[n].emissiveIntensity = S.power && S.led[n] ? 3 : 0;
     for (const b of pressers) b.position.z += ((b.userData.z - (b.userData.t > performance.now() ? .03 : 0)) - b.position.z) * .35;
@@ -371,8 +372,13 @@ export function createScene(stage, on) {
      a step that would touch another case waits, and one that meets the case in your hand goes round in front of it. */
   const FRONT = 2.35, CLEAR = 2.24, THICK = .112, TALL = 1.26, DEEP = 1.43;
   const free = (s, x, y, z) => !slots.some(o => { if (o === s || !o.visible) return false; const q = o.position, p = s.position, in3 = (x, y, z) => Math.abs(x - q.x) < THICK && Math.abs(y - q.y) < TALL && Math.abs(z - q.z) < DEEP; return in3(x, y, z) && !in3(p.x, p.y, p.z); });
+  const lone = new THREE.Quaternion().setFromEuler(new THREE.Euler(-.12, -.1, 0, 'YXZ')), turned = new THREE.Quaternion().setFromAxisAngle(UP, -Math.PI / 2); let guest = null;
+  function besides() { // the empty case of the playing CD makes room for another one: its shelf case stands in for it, in the same colours as when it is in use
+    const o = slots.find(s => s.userData.act === 'slot:' + S.aside) || null; if (guest !== o) { for (const [g, k] of [[guest, .45], [o, .8]]) g?.userData.papers.forEach(m => { m.color.setScalar(1 - k); m.emissive.setScalar(k); if (k === .8) m.map.needsUpdate = true; }); guest?.quaternion.identity(); guest?.position.copy(slotPos(Math.max(0, slots.indexOf(guest)))); guest = o; } if (!o) return;
+    const e = ease(S.side), [x, z, yaw] = PAIR.empty; o.position.set(REST.x + x * e, REST.y + Math.sin(Math.PI * e) * .05, REST.z + (z - REST.z) * e); o.quaternion.copy(lone).slerp(q2.setFromEuler(new THREE.Euler(-.12, yaw, 0, 'YXZ')), e).multiply(turned);
+  }
   function step(s, i) {
-    const to = slotPos(i), q = s.position, held = carried === s; if (!s.visible) return q.copy(to); if (held) to.copy(slide); const dx = to.x - q.x, dy = to.y - q.y, floor = Math.abs(dy) > .03, out = q.z > to.z + .3;
+    if (s === guest) return; const to = slotPos(i), q = s.position, held = carried === s; if (!s.visible) return q.copy(to); if (held) to.copy(slide); const dx = to.x - q.x, dy = to.y - q.y, floor = Math.abs(dy) > .03, out = q.z > to.z + .3;
     let z = held ? FRONT : to.z + (s.userData.act === 'slot:blank' && S.blank ? .95 : hover === s && !carried ? .2 : 0); if (!held && (floor || (out && Math.abs(dx) > .012))) z = FRONT;
     const k = held ? .5 : .2, go = (x, y, z) => free(s, x, y, z) && (q.set(x, y, z), true); let stuck = false;
     if (q.z > CLEAR || !(held || floor || out)) { stuck = !go(q.x + dx * k, q.y, q.z) | (!floor && !held ? !go(q.x, q.y + dy, q.z) : !go(q.x, q.y + dy * k, q.z)); }
@@ -398,7 +404,7 @@ export function createScene(stage, on) {
   for (const t of ['pointerup', 'pointercancel']) dom.addEventListener(t, e => { if (!fingers.delete(e.pointerId)) return; e.stopImmediatePropagation(); const d = down; if (fingers.size) return; down = null; dom.style.cursor = 'grab'; if (t === 'pointerup' && d?.moved < 7 && !d.shift && /^(case|disc)$/.test(d.o?.userData.act)) on.act(S.lid > .5 ? d.o.userData.act : 'case'); }, true);
   dom.addEventListener('wheel', e => { if (!S.near) return; e.preventDefault(); e.stopImmediatePropagation(); zoom(Math.exp(-e.deltaY * (e.deltaMode ? .05 : .0015))); }, {capture: true, passive: false}); dom.addEventListener('contextmenu', e => { if (S.near) e.preventDefault(); }); dom.addEventListener('dblclick', e => { if (S.near) { e.stopImmediatePropagation(); } }, true);
   dom.addEventListener('pointerdown', e => { const o = pick(e); picked = o?.userData.knob || null; down = {o, x: e.clientX, y: e.clientY, moved: 0, can: movable(o)}; if (o && !o.userData.knob && !down.can && !/^(case|slot:.*)$/.test(o.userData.act)) { o.userData.t = performance.now() + 130; on.press(o.userData.act); } if (o?.userData.knob || down.can) { orbit.enabled = false; dom.setPointerCapture(e.pointerId); } }, true);
-  const movable = o => { const a = o?.userData.act || ''; return a === 'disc' ? 'disc' : a.startsWith('slot:') && a !== 'slot:blank' ? 'slot' : null; }; // what can be picked up
+  const movable = o => { const a = o?.userData.act || ''; return a === 'disc' ? 'disc' : a.startsWith('slot:') && a !== 'slot:blank' && o !== guest ? 'slot' : null; }; // what can be picked up
   dom.addEventListener('touchstart', e => { if (S.near || down?.o?.userData.knob || down?.can === 'disc') e.preventDefault(); }, {passive: false});
   dom.addEventListener('pointermove', e => {
     if (down) { const dx = e.clientX - down.x, dy = e.clientY - down.y, k = down.o?.userData.knob; down.moved += Math.abs(dx) + Math.abs(dy); down.x = e.clientX; down.y = e.clientY; if (k) on.knob(k, (k.startsWith('eq') ? -dy : dx - dy) / 260);
@@ -466,7 +472,7 @@ export function createScene(stage, on) {
     },
     render(changed) {
       if (!ready) return; orbit.update(); pose(); // shadows are redrawn only while something moves
-      const now = [S.tray, S.lid, S.flip, S.fly, S.pull, S.out, S.slot, S.eq, S.blank, S.power, S.near, S.near && cam.position.toArray(), S.grip, S.grip && hand.at, slots.map(s => s.id), JSON.stringify(S.led), hover?.id].join(); if (now !== still) { still = now; settle = 24; wakeUp(); } if (settle > 0) { settle--; renderer.shadowMap.needsUpdate = true; }
+      const now = [S.side, S.tray, S.lid, S.flip, S.fly, S.pull, S.out, S.slot, S.eq, S.blank, S.power, S.near, S.near && cam.position.toArray(), S.grip, S.grip && hand.at, slots.map(s => s.id), JSON.stringify(S.led), hover?.id].join(); if (now !== still) { still = now; settle = 24; wakeUp(); } if (settle > 0) { settle--; renderer.shadowMap.needsUpdate = true; }
       if (awake <= 0 && !changed) return; awake--; renderer.render(scene, cam);
     }
   };
