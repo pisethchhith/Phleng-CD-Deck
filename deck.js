@@ -125,15 +125,15 @@ function push(now) { // some 30 pictures a second, as on film: every one means d
 let fxT;
 function tone() {
   clearTimeout(fxT); fxT = setTimeout(() => store.set('fx', fx), 300);
-  if (yt.ready) { yt.p.setVolume(live.on ? 100 : Math.round(st.vol * 100 * (fx.mute ? .1 : 1))); st.loc === 'in' && (st.vol > 0 || live.on) ? yt.p.unMute() : yt.p.mute(); } // with live sound the amplifier sets the volume; no CD in the player, no sound
-  if (!ac) return; const on = !fx.direct, set = (p, v) => p.setTargetAtTime(v, ac.currentTime, .015), dB = v => 10 ** (v / 20);
-  set(N.pre.gain, on ? dB(fx.pre * 12) : 1); N.eq.forEach((b, i) => set(b.gain, on && fx.eqon ? fx.eq[i] : 0)); N.sub.forEach(b => set(b.frequency, on && fx.sub ? 20 : 0));
+  if (yt.ready) { yt.p.setVolume(live.on && !live.raw ? 100 : Math.round(st.vol * 100 * (fx.mute ? .1 : 1))); st.loc === 'in' && (st.vol > 0 || (live.on && !live.raw)) ? yt.p.unMute() : yt.p.mute(); } // with live sound the amplifier sets the volume; no CD in the player, no sound
+  if (!ac) return; const heard = listening(), on = !fx.direct && !heard, set = (p, v) => p.setTargetAtTime(v, ac.currentTime, .015), dB = v => 10 ** (v / 20);
+  set(N.pre.gain, heard ? 1 / Math.max(.05, st.vol * (fx.mute ? .1 : 1)) : on ? dB(fx.pre * 12) : 1); /* what is heard arrives after the volume: the meters show it before */ N.eq.forEach((b, i) => set(b.gain, on && fx.eqon ? fx.eq[i] : 0)); N.sub.forEach(b => set(b.frequency, on && fx.sub ? 20 : 0));
   set(N.bass.gain, on ? fx.bass * 10 : 0); set(N.treb.gain, on ? fx.treb * 10 : 0); const q = on && fx.loud ? 1 - st.vol : 0; set(N.lo.gain, q * 9); set(N.hi.gain, q * 4);
   const w = !on ? 1 : fx.mono ? 0 : 1 + fx.width, a = (1 + w) / 2, b = (1 - w) / 2; set(N.LL.gain, a); set(N.RR.gain, a); set(N.LR.gain, b); set(N.RL.gain, b);
   const c = on ? fx.comp : 0; N.comp.threshold.value = -32 * c; N.comp.ratio.value = 1 + 3 * c; set(N.bal.pan, on ? fx.bal : 0); set(N.drive.gain, on ? dB(fx.drive * 12) : 1);
   const lim = on && fx.lim; N.lim.threshold.value = lim ? -3 : 0; N.lim.ratio.value = lim ? 20 : 1; set(N.post.gain, lim ? dB(-.6 * 3 * .95) : 1); // cancels the browser's automatic make-up gain
   if (N.clip.lim !== lim) { N.clip.lim = lim; const k = new Float32Array(4001), top = lim ? .944 : 1; for (let i = 0; i < 4001; i++) k[i] = clamp(i / 2000 - 1, -top, top); N.clip.curve = k; } // -0.5 dBFS ceiling
-  set(N.out.gain, st.vol ** 2 * (fx.mute ? .1 : 1));
+  set(N.out.gain, (heard ? st.vol : st.vol ** 2) * (fx.mute ? .1 : 1));
 }
 const lit = () => { for (const r of document.querySelectorAll('.led')) r.style.setProperty('--p', (r.value - r.min) / (r.max - r.min) * 100 + '%'); }; // fills the segmented bars
 function reflect() { // one place that puts settings on both the 3D faces and the panel
@@ -146,7 +146,7 @@ const TOG = ['eqon', 'direct', 'mono', 'sub', 'loud', 'lim', 'mute'], NAMES = {p
 function show(k) { const v = fx[k], s = x => (x > 0 ? '+' : '') + x; return k === 'bal' ? (Math.abs(v) < .02 ? 'Centre' : `${v < 0 ? 'L' : 'R'} ${Math.round(Math.abs(v) * 100)}`) : k === 'width' ? `${Math.round((1 + v) * 100)}%` : k === 'comp' ? `${Math.round(v * 100)}%` : `${s(+(v * DB[k]).toFixed(2))} dB`; }
 const sign = (v, d = 2) => (v > 0 ? '+' : '') + +v.toFixed(d);
 const eqSay = (t, ms = 2200) => { say(t, ms); st.msg = ''; st.eqMsg = t; st.eqT = performance.now() + ms; }; // sound settings are announced on the equalizer, so the CD player keeps showing the song
-const ytNote = () => { if (src() === yt && !live.on) { $('say').textContent = `${st.eqMsg}. Turn on live sound to hear it on YouTube.`; st.msgT = performance.now() + 4000; } };
+const ytNote = () => { if (src() === yt && (!live.on || live.raw)) { $('say').textContent = `${st.eqMsg}. ${live.raw ? 'YouTube plays directly here, so only your own files change.' : 'Turn on live sound to hear it on YouTube.'}`; st.msgT = performance.now() + 4000; } };
 /* Steps: how far one notch moves a control. The dB step drives the equalizer, tone, input and drive; the other one volume and the percentages. */
 const STEP = {db: clamp(+store.get('stepdb', .5) || .5, .1, 6), pc: clamp(+store.get('steppc', 2) || 2, 1, 20)}, DB = {bass: 10, treb: 10, pre: 12, drive: 12}, raw = {};
 const val = k => k === 'vol' ? st.vol : k.startsWith('eq') ? fx.eq[+k.slice(2)] : fx[k];
@@ -182,7 +182,8 @@ const fileSrc = {
   pos() { return !el || this.cur < 0 || !st.disc ? null : this.many ? {i: this.cur, t: el.currentTime, d: el.duration || 0} : chapter(el.currentTime, el.duration); }
 };
 /* YouTube's sound. One Share press per visit turns on everything: the browser hands this tab's sound (and picture) to the page, it runs
-   through the same chain as the files, and then played outside this tab, as anything it plays itself would be captured again and echo: by the desktop version's program, or else by a small sound window.
+   through the same chain as the files, and then played outside this tab, as anything it plays itself would be captured again and echo: by the desktop version's program, or by a small sound window for those who ask for it.
+   Without either, the website only listens (live.raw): YouTube plays straight to the speakers, and the chain, held flat and unheard, feeds the displays and the cones.
    The sound window has to open in the same click, and YouTube only starts once this window is in front again, which pressing Share does. */
 /* The desktop version's own speaker: a worker hands the amplifier's sound to the local program, which plays it. It behaves like the small sound window it stands in for. Neither thread is the page's, so drawing can't make it stutter. */
 let deskSpeaker = false; if (WEB && /^(localhost|127\.0\.0\.1)$/.test(location.hostname)) fetch('api/speaker').then(r => { deskSpeaker = r.status === 426; }).catch(() => {});
@@ -195,25 +196,26 @@ function openDesk() {
   }).catch(e => { console.warn(e); it.closed = true; }); return it;
 }
 const live = {on: false, asked: false, wait: null, can: WEB && !!navigator.mediaDevices?.getDisplayMedia && !/Mobi/.test(navigator.userAgent)};
+const listening = () => live.on && live.raw && st.disc?.kind === 'yt';
 function route() {
-  if (!ac) return; N.out.disconnect(); N.out.connect(N.speakers); N.out.connect(live.on ? live.dst : ac.destination); if (live.node) { live.node.disconnect(); if (live.on && st.disc?.kind === 'yt') live.node.connect(N.pre); }
+  if (!ac) return; N.out.disconnect(); N.out.connect(N.speakers); if (!listening()) N.out.connect(live.dst || ac.destination); if (live.node) { live.node.disconnect(); if (live.on && st.disc?.kind === 'yt') live.node.connect(N.pre); }
 }
 function liveSound(again, id) { // must be called straight from a click
-  if (!live.can || live.on || live.wait || (live.asked && !again) || navigator.userActivation?.isActive === false) return live.wait; live.asked = true; amp(); const begin = () => {
+  if (!live.can || live.on || live.wait || (live.asked && !again) || navigator.userActivation?.isActive === false) return live.wait; live.asked = true; amp(); const begin = () => { const raw = !deskSpeaker && !store.get('ytwindow', false);
   yt.wake(id || st.disc?.yt);
-  const share = navigator.mediaDevices.getDisplayMedia({video: {width: {ideal: 1920}, height: {ideal: 1200}, frameRate: 15, cursor: 'never'}, audio: {suppressLocalAudioPlayback: true, echoCancellation: false, noiseSuppression: false, autoGainControl: false}, preferCurrentTab: true, selfBrowserSurface: 'include', systemAudio: 'exclude'}).catch(() => null);
-  const win = deskSpeaker ? openDesk() : window.open('speaker.html', 'phleng-speaker', `popup,width=300,height=230,left=${screen.availWidth - 320},top=${screen.availHeight - 280}`); say('Press Share once. It lets the displays, the equalizer and the disc work with YouTube.', 90000);
+  const share = navigator.mediaDevices.getDisplayMedia({video: {width: {ideal: 1920}, height: {ideal: 1200}, frameRate: 15, cursor: 'never'}, audio: {suppressLocalAudioPlayback: !raw, echoCancellation: false, noiseSuppression: false, autoGainControl: false}, preferCurrentTab: true, selfBrowserSurface: 'include', systemAudio: 'exclude'}).catch(() => null);
+  const win = raw ? null : deskSpeaker ? openDesk() : window.open('speaker.html', 'phleng-speaker', `popup,width=300,height=230,left=${screen.availWidth - 320},top=${screen.availHeight - 280}`); say('Press Share once. It lets the displays, the equalizer and the disc work with YouTube.', 90000);
   return (async () => {
     const s = await share, a = s?.getAudioTracks()[0], fail = t => { s?.getTracks().forEach(x => x.stop()); win?.close(); say(t, 7000); }; window.focus();
-    if (!s) return fail('Playing without live sound. You can turn it on any time.'); if (!a) return fail('That share had no sound, so YouTube plays on its own.'); if (!win) return fail('Allow pop-ups for this page to use live sound. YouTube plays on its own for now.');
-    for (let i = 0; i < 50 && !win.ready && !win.closed; i++) await wait(100); if (!win.ready) return fail(win.desk ? 'The deck’s own speaker didn’t start, so YouTube plays on its own.' : 'The sound window didn’t open, so YouTube plays on its own.');
-    Object.assign(live, {on: true, s, win, node: ac.createMediaStreamSource(new MediaStream([a])), dst: win.node || new MediaStreamAudioDestinationNode(ac)}); a.addEventListener('ended', cutYT); route(); tone(); win.play(live.dst.stream); window.focus(); say('Live sound is on', 2500);
+    if (!s) return fail('Playing without live sound. You can turn it on any time.'); if (!a) return fail('That share had no sound, so YouTube plays on its own.'); if (!win && !raw) return fail('Allow pop-ups for this page to use live sound. YouTube plays on its own for now.');
+    for (let i = 0; i < 50 && win && !win.ready && !win.closed; i++) await wait(100); if (win && !win.ready) return fail(win.desk ? 'The deck’s own speaker didn’t start, so YouTube plays on its own.' : 'The sound window didn’t open, so YouTube plays on its own.');
+    Object.assign(live, {on: true, raw, s, win, node: ac.createMediaStreamSource(new MediaStream([a])), dst: raw ? null : win.node || new MediaStreamAudioDestinationNode(ac)}); a.addEventListener('ended', cutYT); route(); tone(); win?.play(live.dst.stream); window.focus(); say('Live sound is on', 2500);
   })(); };
   const early = async () => { say('Waiting for YouTube…', 5000); for (let i = 0; i < 42 && !yt.ready; i++) await wait(100); if (navigator.userActivation?.isActive === false) return say('Playing without live sound. You can turn it on any time.', 6000); return begin(); }; // clicked before YouTube's player had loaded: a click counts for about five seconds
   return live.wait = (yt.ready ? begin() : early()).finally(() => { live.wait = null; bar(); panel(); });
 }
-function cutYT() { if (!live.on) return; live.on = false; live.node.disconnect(); live.node = null; live.s.getTracks().forEach(t => t.stop()); live.win?.close(); route(); tone(); bar(); panel(); say('Live sound is off. YouTube plays on its own.', 4000); }
-addEventListener('pagehide', () => live.win?.close()); setInterval(() => { if (live.on && live.win.closed) cutYT(); }, 1000);
+function cutYT() { if (!live.on) return; live.on = false; live.node.disconnect(); live.node = live.dst = null; live.s.getTracks().forEach(t => t.stop()); live.win?.close(); route(); tone(); bar(); panel(); say('Live sound is off. YouTube plays on its own.', 4000); }
+addEventListener('pagehide', () => live.win?.close()); setInterval(() => { if (live.on && live.win?.closed) cutYT(); }, 1000);
 let follow = 0;
 
 /* ---------- studying the video ---------- */
@@ -297,7 +299,7 @@ const MECH = {pull: [10.095, 0.48], put: [10.695, 0.2], turn: [11.015, 0.2], tou
 const mech = fetch('mech.mp3').then(r => { if (!r.ok) throw r.status; return r.arrayBuffer(); }).catch(e => console.warn('No machine sounds:', e)); let noises;
 async function sound(kind) {
   if (!ac || calm) return; const b = await (noises ??= mech.then(f => f && ac.decodeAudioData(f))); if (!b) return;
-  const s = new AudioBufferSourceNode(ac, {buffer: b}); s.connect(live.on ? live.dst : ac.destination); s.start(0, ...MECH[kind]); // a shared tab is silent by itself, so then they go to the speaker window
+  const s = new AudioBufferSourceNode(ac, {buffer: b}); s.connect(live.dst || ac.destination); s.start(0, ...MECH[kind]); // a shared tab is silent by itself, so then they go to the speaker window
 }
 /* A button sounds twice, as on the machine: going down and coming back up. Each kind has its own recording, and takes turns between them, so quick presses don't sound copied. */
 const FEEL = {hard: ['hard1', 'hard2', 'hard3'], soft: ['soft1', 'soft2'], snap: ['snap'], power: ['power'], up: ['up1', 'up2']}, OF = {power: 'power', input: 'snap', eqon: 'snap', eqprev: 'snap', eqnext: 'snap', eqflat: 'snap', rep: 'soft', time: 'soft', info: 'soft', rand: 'soft'};
@@ -728,8 +730,9 @@ function open(v) { vKey = sKey = ''; $('app').classList.toggle('closed', !v); ba
 function panel() {
   const D = shownCD(); $('monitor').hidden = !(D && src() === yt); if (!D) return; $('title').textContent = nameOf(D); $('sub').textContent = [codeOf(D), singers(D) || D.artist].filter(Boolean).join('  ·  ');
   $('list').replaceChildren(...D.tracks.map((t, i) => { const len = t.d || (D.tracks[i + 1]?.s ?? D.len) - t.s; return node('li', {}, node('button', {type: 'button', onclick: () => { if (!st.view) return playTrack(i); st.vi = i; facts(); say('Press Play this instead to change to this song', 5000); }}, node('i', {textContent: i + 1}), node('span', {}, t.title, ...(t.artist && t.artist !== D.artist ? [node('small', {textContent: t.artist})] : [])), node('i', {textContent: len > 0 ? mmss(len) : ''}))); }));
-  $('guess').hidden = !D.guess; $('ytlink').hidden = !D.yt; $('edit').hidden = D.kind === 'file' && D.files.length > 1; $('fxnote').textContent = st.disc.kind === 'yt' ? (live.on ? 'YouTube’s sound is running through these controls. ' + (live.win.desk ? 'It comes out of this PC directly.' : 'Keep the small sound window open.') : live.can ? 'Turn on live sound to use these controls with YouTube.' : 'YouTube only allows volume here. The rest works with your audio files.') : 'Everything here changes the sound of your files as they play. The files themselves stay as they are.'; $('del').textContent = 'Remove from the box'; $('f-edit').value = D.guess ? D.tracks.map(t => `${mmss(t.s)} ${t.title}${t.artist ? ` (${t.artist})` : ''}`).join('\n') : ''; facts();
+  $('guess').hidden = !D.guess; $('ytlink').hidden = !D.yt; $('edit').hidden = D.kind === 'file' && D.files.length > 1; $('fxnote').textContent = st.disc.kind === 'yt' ? (live.on && live.raw ? 'YouTube plays straight to your speakers. Volume and muting work; the other controls change only your own files.' : live.on ? 'YouTube’s sound is running through these controls. ' + (live.win.desk ? 'It comes out of this PC directly.' : 'Keep the small sound window open.') : live.can ? 'Turn on live sound to use these controls with YouTube.' : 'YouTube only allows volume here. The rest works with your audio files.') : 'Everything here changes the sound of your files as they play. The files themselves stay as they are.'; $('del').textContent = 'Remove from the box'; $('f-edit').value = D.guess ? D.tracks.map(t => `${mmss(t.s)} ${t.title}${t.artist ? ` (${t.artist})` : ''}`).join('\n') : ''; $('ytfx').hidden = st.disc.kind !== 'yt' || !live.can || deskSpeaker; $('ytfx').textContent = store.get('ytwindow', false) ? 'Play YouTube directly again' : 'Use these controls on YouTube too'; $('ytfx').title = store.get('ytwindow', false) ? 'Closes the small sound window' : 'Opens a small window that the sound comes out of'; facts();
 }
+$('ytfx').onclick = () => { store.set('ytwindow', !store.get('ytwindow', false)); cutYT(); liveSound(true)?.then(() => { if (live.on && src() === yt && st.mode === 'play') yt.play(); }); panel(); };
 function facts() {
   const D = shownCD(), v = st.view, at = v ? st.vi : st.i; if (!D) return; $('now').hidden = !v; if (v) $('now').textContent = `${st.mode === 'pause' ? 'Paused' : st.mode === 'play' ? 'Now playing' : 'In the player'}: ${[...new Set([st.disc.tracks[st.i]?.title, nameOf(st.disc)])].filter(Boolean).join('  ·  ')}`; const t = D.tracks[Math.max(0, at)] || {}, rows = [['Composer', t.composer || D.composer], ['Arranger', D.arranger], [D.kind === 'yt' ? 'Uploaded' : 'Date', fmtDate(D.kind === 'yt' ? D.date : t.date || D.date)], ['Genre', D.genre], ['Label', D.label], ['Channel', D.channel], ['Quality', D.kind === 'yt' ? 'YouTube stream' : t.q || D.q], ['Length', D.len ? `${D.tracks.length} ${D.tracks.length === 1 ? 'track' : 'tracks'}, ${mmss(D.len)}` : '']].filter(r => r[1]);
   $('facts').replaceChildren(...rows.flatMap(([k, v]) => [node('dt', {textContent: k}), node('dd', {textContent: v})])); [...$('list').children].forEach((li, i) => li.firstChild.setAttribute('aria-current', i === at && st.loc === 'in')); if (D.yt) $('ytlink').href = `https://www.youtube.com/watch?v=${D.yt}&t=${Math.floor(t.s || 0)}s`;
