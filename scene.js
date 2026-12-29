@@ -582,7 +582,7 @@ export function createScene(stage, on) {
   }
   return {
     angle: () => orbit.getAzimuthalAngle(), where(name) { // where a thing stands on the screen: x, y and how big it looks there, in pixels
-      const l = K[name] ? [K[name]] : hits.filter(h => h.userData.act === name); if (!l.length) return null; const b = new THREE.Box3(); l.forEach(o => b.expandByObject(o)); const c = b.getCenter(new THREE.Vector3()), far = c.distanceTo(cam.position), r = dom.getBoundingClientRect(), size = b.getSize(new THREE.Vector3()).length() / 2; c.project(cam);
+      const l = K[name] ? [K[name]] : hits.filter(h => h.userData.act === name && shown(h)); if (!l.length) return null; const b = new THREE.Box3(); l.forEach(o => b.expandByObject(o)); const c = b.getCenter(new THREE.Vector3()), far = c.distanceTo(cam.position), r = dom.getBoundingClientRect(), size = b.getSize(new THREE.Vector3()).length() / 2; c.project(cam);
       return Math.abs(c.x) > 1 || Math.abs(c.y) > 1 ? null : [(c.x + 1) / 2 * r.width, (1 - c.y) / 2 * r.height, size / far / Math.tan(cam.fov * Math.PI / 360) * r.height / 2];
     },
     setRoom, S, K, vfd, spec, turn, zoom, show, cones, hang, paint() { A.paint(); E.paint(); C.paint(); tray.userData.paint(); },

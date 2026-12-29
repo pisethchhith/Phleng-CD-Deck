@@ -779,7 +779,9 @@ for (const [id, k, lo, hi] of [['s-db', 'db', .1, 6], ['s-pc', 'pc', 1, 20]]) { 
 const chips = () => { for (const b of $('chips').children) b.setAttribute('aria-pressed', +b.dataset.v === STEP.db); }; $('chips').innerHTML = [.1, .5, 1, 3].map(v => `<button type="button" data-v="${v}">${v} dB</button>`).join(''); for (const b of $('chips').children) b.onclick = () => { $('s-db').value = b.dataset.v; $('s-db').onchange(); }; chips();
 /* Pictures you hang on the walls stay in this browser: they are never sent anywhere */
 const WALL = () => caches.open('phleng-wall'), asPicture = async blob => { const u = URL.createObjectURL(blob); try { const i = await img(u), k = Math.min(1, 1400 / Math.max(i.width, i.height)), g = canvas(Math.round(i.width * k), Math.round(i.height * k)); g.imageSmoothingQuality = 'high'; g.drawImage(i, 0, 0, g.canvas.width, g.canvas.height); return g; } finally { URL.revokeObjectURL(u); } };
+$('wallpic').addEventListener('cancel', () => { tour.did = true; });
 $('wallpic').onchange = async e => {
+  tour.did = true; // the tour's step is done, also when no picture was chosen
   const f = e.target.files[0], i = +e.target.dataset.i; e.target.value = ''; if (!f) return; let g; try { g = await asPicture(f); } catch { return say('That picture can’t be read. Use a JPEG or PNG. iPhone HEIC photos need converting first.', 8000); }
   deck.hang(i, g); sound('seat'); try { const b = await new Promise(r => g.canvas.toBlob(r, 'image/jpeg', .92)); await (await WALL()).put('wall-' + i, new Response(b)); } catch { say('It hangs there now, but the browser had no room to remember it.', 6000); }
 };
@@ -882,7 +884,7 @@ window.claude?.hot?.snapshot?.(() => FIELDS.map(i => $(i).value)); window.claude
 
 /* ---------- the welcome and the tour ---------- */
 /* Every step waits until you have really done it, in the room itself. Doing something further on skips what it makes needless */
-const tour = {i: -1, from: 0, pulled: 0, next: 0}, slotName = () => 'slot:' + (discs.find(d => d.id === FATHER.id) || discs[0])?.id;
+const tour = {i: -1, from: 0, pulled: 0, next: 0, did: false}, slotName = () => 'slot:' + (discs.find(d => d.id === FATHER.id) || discs[0])?.id;
 const STEPS = [
   {h: 'Take out a CD', t: 'Click the CD with the ring around it.', at: slotName, ok: () => S.out && st.disc && !st.busy},
   {h: 'Pick it up', t: 'Click the case to hold it in your hands.', at: () => 'case', ok: () => S.near > .9},
@@ -891,12 +893,18 @@ const STEPS = [
   {h: 'Play it', t: () => live.can ? 'Press Play this CD. If your browser asks, press Share: then the lights and speakers move with the music.' : 'Press Play this CD, and watch the disc go in.', css: 'play1', ok: () => st.loc === 'in' && st.mode === 'play' && !st.busy},
   {h: 'Turn it up', t: () => (live.on && !live.win.desk ? 'Keep the small sound window open: the music comes out of it. ' : '') + 'Drag the big volume knob up or down.', at: () => 'vol', begin: () => { tour.from = st.vol; }, ok: () => Math.abs(st.vol - tour.from) > .05},
   {h: 'Look around the room', t: 'Drag an empty part of the room to the side.', begin: () => { tour.from = deck.angle(); }, ok: () => Math.abs(deck.angle() - tour.from) > .12},
-  {h: 'Visit the other room', t: 'Press the button at the top left and choose another room.', css: 'room', begin: () => { tour.from = roomId; }, ok: () => roomId !== tour.from}
+  {h: 'Visit the other room', t: 'Press the button at the top left and choose another room.', css: 'room', begin: () => { tour.from = roomId; }, ok: () => roomId !== tour.from},
+  {h: 'Add your own CD', t: 'Two ways: click the blank CD with the ring, or press Insert a CD. Use your own songs, a YouTube album or a whole playlist.', at: () => 'slot:blank', btn: ['Insert a CD', () => openAdd()], ok: () => tour.did && !$('dlg').open && !st.busy},
+  {h: 'Hang your own picture', t: 'Click a frame on the wall and choose a photo you like. It stays in your browser, so only you see it.', at: () => [0, 1, 2, 3].map(i => 'frame:' + i).find(n => deck.where(n)), lost: 'Drag the room to the side until you see a frame on the wall.', later: 1, ok: () => tour.did}
 ], PLAY = 4;
+const HELP = 'If you forget something, press the ? button at the top right to take the tour again.';
+const fingers = t => FINGER ? t.replace(/\b(c)lick/gi, (_, c) => c === 'C' ? 'Tap' : 'tap') : t;
 function tourTo(i) {
-  tour.i = i; tour.pulled = 0; tour.next = 0; const s = STEPS[i], end = i === STEPS.length; $('app').className = $('app').className.replace(/\s*\bt-\w+/g, ''); $('ring').hidden = true; $('tour').hidden = i < 0; $('tour').classList.toggle('done', end); if (i < 0) return;
-  const put = t => FINGER ? t.replace(/\b(c)lick/gi, (_, c) => c === 'C' ? 'Tap' : 'tap') : t; $('tourno').textContent = end ? 'END OF TOUR' : `TRACK ${String(i + 1).padStart(2, '0')}/${String(STEPS.length).padStart(2, '0')}`; $('tourbar').style.width = i / STEPS.length * 100 + '%'; $('tourskip').textContent = end ? 'Close' : 'Skip the tour';
-  $('tourh').textContent = end ? 'Now it’s your deck' : s.h; $('tourt').textContent = put(end ? 'Press Insert a CD to add your own songs, a YouTube album or a whole playlist. The ? button brings this tour back.' : typeof s.t === 'function' ? s.t() : s.t); if (end) { $('tourbar').style.width = '100%'; $('tourt').append(node('button', {type: 'button', className: 'main', id: 'touradd', textContent: 'Insert a CD', onclick: () => { tourTo(-1); openAdd(); }})); return; }
+  tour.i = i; tour.pulled = 0; tour.next = 0; tour.did = false; const s = STEPS[i], end = i === STEPS.length; $('app').className = $('app').className.replace(/\s*\bt-\w+/g, ''); $('ring').hidden = true; $('tour').hidden = i < 0; $('tour').classList.toggle('done', end); if (i < 0) return;
+  $('tourno').textContent = end ? 'END OF TOUR' : `TRACK ${String(i + 1).padStart(2, '0')}/${String(STEPS.length).padStart(2, '0')}`; $('tourbar').style.width = i / STEPS.length * 100 + '%'; $('tourskip').textContent = end ? 'Close' : 'Skip the tour';
+  $('tourh').textContent = end ? 'Now it’s your deck' : s.h; $('tourt').textContent = fingers(end ? `Enjoy your music! ${HELP}` : typeof s.t === 'function' ? s.t() : s.t);
+  const b = end ? [['Done', () => tourTo(-1)]] : s.btn ? [s.btn, ['Not now', () => tourTo(i + 1)]] : s.later ? [['Not now', () => tourTo(i + 1)]] : []; $('tourbtns').replaceChildren(...b.map(([textContent, onclick], k) => node('button', {type: 'button', textContent, onclick, className: k || s?.later ? '' : 'main'})));
+  if (end) { $('tourbar').style.width = '100%'; $('app').classList.add('t-help'); return; }
   s.begin?.(); if (s.css) $('app').classList.add('t-' + s.css);
 }
 function tourTick() {
@@ -904,10 +912,10 @@ function tourTick() {
   if (tour.next) { if (now > tour.next) tourTo(tour.i + 1); return; }
   if (tour.i < PLAY && STEPS[PLAY].ok()) return tourTo(PLAY + 1); if (tour.i > 0 && tour.i <= PLAY && st.loc === 'none' && !st.busy) return tourTo(0); if (s.need && !s.need() && !st.busy) return tourTo(1);
   if (s.ok()) { tour.next = now + 900; ring.hidden = true; $('tour').classList.add('done'); $('tourbar').style.width = (tour.i + 1) / STEPS.length * 100 + '%'; sound('seat'); return; }
-  const p = s.at && !st.busy && deck.where(s.at()); ring.hidden = !p; if (p) { const z = clamp(p[2] * 2.1, 54, 150); ring.style.width = ring.style.height = z + 'px'; ring.style.translate = `${p[0] - z / 2}px ${p[1] - z / 2}px`; }
+  if ($('dlg').open) tour.did = true; const p = s.at && !st.busy && deck.where(s.at()); ring.hidden = !p; if (s.lost && !st.busy) { const t = fingers(p ? s.t : s.lost); if ($('tourt').textContent !== t) $('tourt').textContent = t; } if (p) { const z = clamp(p[2] * 2.1, 54, 150); ring.style.width = ring.style.height = z + 'px'; ring.style.translate = `${p[0] - z / 2}px ${p[1] - z / 2}px`; }
 }
-const startTour = () => { store.set('toured', true); $('hello').close(); amp(); tourTo(0); };
-$('hellogo').onclick = startTour; $('hello').addEventListener('close', () => store.set('toured', true)); $('hellono').onclick = () => { store.set('toured', true); $('hello').close(); }; $('tourskip').onclick = () => tourTo(-1); $('tourbtn').onclick = () => tour.i < 0 ? $('hello').showModal() : tourTo(-1);
+const startTour = () => { store.set('toured', true); $('hello').close(); amp(); tourTo(0); }, leaveTour = () => { store.set('toured', true); say(HELP, 8000); };
+$('hellogo').onclick = startTour; $('hello').addEventListener('close', () => store.set('toured', true)); $('hellono').onclick = () => { $('hello').close(); leaveTour(); }; $('tourskip').onclick = () => { const end = tour.i === STEPS.length; tourTo(-1); if (!end) leaveTour(); }; $('tourbtn').onclick = () => tour.i < 0 ? $('hello').showModal() : tourTo(-1);
 $('stage').addEventListener('pointermove', e => { if (e.buttons) tour.pulled += Math.abs(e.movementX) + Math.abs(e.movementY); }, true);
 setInterval(tourTick, 120);
 
@@ -942,8 +950,9 @@ let shown; bar(); reflect(); requestAnimationFrame(frame);
 const fonts = Promise.all(['600 20px "Kantumruy Pro"', '500 20px "Kantumruy Pro"', '700 20px "Kantumruy Pro"', '400 20px Moul', '600 20px "Archivo Narrow"', '700 20px "Archivo Narrow"', '400 20px Michroma', '400 20px DotGothic16'].map(f => document.fonts.load(f, 'Aក'))).catch(() => {});
 (async () => {
   try { discs = (await db.all()).filter(d => d.kind !== 'sp').sort((a, b) => a.id < b.id ? -1 : 1); } catch { /* start fresh */ } // 'sp': Spotify CDs, tried once and taken out again
+  if (!store.get('moved', false)) store.set('toured', store.get('toured', false)); // only somebody who was never here before gets the welcome
   if (!store.get('moved', false)) { for (const o of store.get('discs', [])) if (!discs.some(d => d.id === o.id)) { const d = {kind: 'yt', artist: o.sub || '', ...o}; discs.push(d); await save(d); } store.set('moved', true); }
   if (!store.get('nofather', false) && !discs.some(d => d.id === FATHER.id)) discs.unshift(FATHER); discs = inOrder(discs, store.get('order', []));
-  await Promise.race([fonts, wait(2500)]); deck.paint(); paintRoom(); shown(); await deck.prepare(); $('wait').remove(); await racks(); if (!store.get('toured', false) && discs.length < 2 && !$('dlg').open) $('hello').showModal(); freshen(); fonts.then(() => { deck.paint(); vKey = sKey = ''; });
+  await Promise.race([fonts, wait(2500)]); deck.paint(); paintRoom(); shown(); await deck.prepare(); $('wait').remove(); await racks(); if (!store.get('toured', true) && !$('dlg').open) $('hello').showModal(); freshen(); fonts.then(() => { deck.paint(); vKey = sKey = ''; });
 })();
 const shownYet = new Promise(r => { shown = r; }); shownYet.then(() => yt.boot()).then(ok => { if (ok) yt.cue(st.disc?.yt || discs.find(d => d.yt)?.yt || FATHER.yt); panel(); }).catch(() => {}); // the player is made ready ahead of the first CD

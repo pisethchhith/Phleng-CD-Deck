@@ -38,11 +38,11 @@ button.main{background:var(--mid);color:#04161d;box-shadow:inset 0 1px 0 #d5f6ff
 #tour{position:relative;width:min(470px,100%);margin-bottom:8px;padding:12px 16px 16px;background:var(--glass);border:1px solid var(--mid);box-shadow:0 0 0 3px #0b0c0d,0 8px 26px #000a;border-radius:3px;color:var(--lit);animation:held .35s both}
 #tourno{margin:0;font:15px/1.4 var(--vfd);color:var(--mid)}#tour h2{margin:2px 0;font:600 20px/1.4 var(--ui);color:var(--ink)}#tourt{margin:0;font-size:16px;line-height:1.5}
 #tourskip{position:absolute;top:8px;right:8px;min-height:32px;padding:0 10px;font-size:13px}#tourbar{position:absolute;left:0;bottom:0;height:4px;background:var(--gold);transition:width .5s}
-#tour .main{display:flex;margin-top:10px}.holding #tour{width:min(640px,100%);padding:8px 14px 12px}.holding #tour h2{font-size:18px;margin:0}.holding #tourt{font-size:15px;line-height:1.4}
+#tourbtns:not(:empty){margin-top:10px}.holding #tour{width:min(640px,100%);padding:8px 14px 12px}.holding #tour h2{font-size:18px;margin:0}.holding #tourt{font-size:15px;line-height:1.4}
 #tour.done{border-color:var(--gold)}#tour.done h2::before{content:"✓ ";color:var(--gold)}
-.t-play1 #b-play1,.t-lid #b-lid,.t-room #roombtn,.t-insert #b-insert{outline:3px solid var(--gold);outline-offset:3px;animation:glow 1s ease-in-out infinite alternate}@keyframes glow{to{outline-offset:7px}}
+.t-play1 #b-play1,.t-lid #b-lid,.t-room #roombtn,.t-help #tourbtn{outline:3px solid var(--gold);outline-offset:3px;animation:glow 1s ease-in-out infinite alternate}@keyframes glow{to{outline-offset:7px}}
 #hello{width:min(480px,calc(100vw - 24px));text-align:center;overflow:hidden}#hello h2{font:600 26px/1.5 var(--ui);padding:0;margin:8px 0}#hello h2 b{display:block;font:400 30px/1.8 Moul,var(--ui);color:var(--gold)}#hello p{margin:0 0 10px;line-height:1.6}#hello .row{justify-content:center;margin-top:18px}
-#hellocd{width:132px;height:132px;animation:spin 7s linear infinite}@keyframes spin{to{rotate:360deg}}@media(prefers-reduced-motion:reduce){#hellocd,#ring,.t-play1 #b-play1,.t-lid #b-lid,.t-room #roombtn,.t-insert #b-insert{animation:none}}
+#hellocd{width:132px;height:132px;animation:spin 7s linear infinite}@keyframes spin{to{rotate:360deg}}@media(prefers-reduced-motion:reduce){#hellocd,#ring,.t-play1 #b-play1,.t-lid #b-lid,.t-room #roombtn,.t-help #tourbtn{animation:none}}
 @media(max-width:860px){#tour{padding:10px 12px 14px}#tour h2{font-size:18px;padding-right:96px}#tourt{font-size:15px}}
 /* bottom bar: a slim component with its own message window */
 #dock{position:absolute;left:12px;right:12px;bottom:12px;display:grid;justify-items:center;gap:0;pointer-events:none}
@@ -136,7 +136,7 @@ dialog h2{font:20px/1.4 var(--vfd);margin:0 0 16px;padding:8px 14px}
     <div id="rooms" popover role="group" aria-label="Room"></div>
     <div id="held" hidden><p></p><ul><li><kbd>Drag</kbd>Rotate</li><li><kbd>Scroll</kbd>Zoom</li><li><kbd>Right-drag</kbd>Move</li><li><kbd>Click</kbd>Open the case</li><li><kbd>R</kbd>Reset</li><li><kbd>Esc</kbd>Put it down</li></ul></div>
     <button id="tourbtn" type="button" title="Show me around" aria-label="Show me around">?</button><div id="ring" hidden aria-hidden="true"></div>
-    <div id="dock"><section id="tour" aria-live="polite" aria-label="Tour" hidden><p id="tourno"></p><h2 id="tourh"></h2><p id="tourt"></p><button id="tourskip" type="button">Skip the tour</button><div id="tourbar" aria-hidden="true"></div></section><p id="say" class="glass" role="status" aria-live="polite"></p><div id="bar"></div></div>
+    <div id="dock"><section id="tour" aria-live="polite" aria-label="Tour" hidden><p id="tourno"></p><h2 id="tourh"></h2><p id="tourt"></p><div id="tourbtns" class="row"></div><button id="tourskip" type="button">Skip the tour</button><div id="tourbar" aria-hidden="true"></div></section><p id="say" class="glass" role="status" aria-live="polite"></p><div id="bar"></div></div>
   </div>
   <aside aria-label="Disc and sound">
     <div id="monitor" hidden><div id="yt"></div></div>
@@ -195,7 +195,7 @@ dialog h2{font:20px/1.4 var(--vfd);margin:0 0 16px;padding:8px 14px}
 <dialog id="hello" aria-labelledby="helloh">
   <svg id="hellocd" viewBox="0 0 200 200" aria-hidden="true"><defs><linearGradient id="cdg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f3f6f7"/><stop offset=".3" stop-color="#a9b6bb"/><stop offset=".5" stop-color="#e6d9ee"/><stop offset=".65" stop-color="#bfe0e6"/><stop offset="1" stop-color="#8d9a9f"/></linearGradient></defs><circle cx="100" cy="100" r="96" fill="url(#cdg)" stroke="#dfe7e9" stroke-width="2"/><path d="M100 100 40 28A94 94 0 0 1 84 7Z" fill="#fff" opacity=".45"/><path d="m100 100 60 72a94 94 0 0 1-44 21Z" fill="#fff" opacity=".35"/><circle cx="100" cy="100" r="36" fill="#c9d3d6" stroke="#8d9a9f"/><circle cx="100" cy="100" r="14" fill="#1b1e20" stroke="#eef3f4" stroke-width="3"/></svg>
   <h2 id="helloh"><b lang="km">សួស្តី!</b> Welcome to Phleng</h2>
-  <p>Remember taking a CD out of its case and waiting for the first song? Here you can do it again.</p><p>Pick one up, open it and press play. You learn it by doing it, in about a minute.</p>
+  <p>Remember taking a CD out of its case and waiting for the first song? Here you can do it again.</p><p>Pick one up, open it and press play. You learn it by doing it, in about two minutes.</p>
   <div class="row"><button class="main" id="hellogo" type="button">Show me how</button><button id="hellono" type="button">I’ll look around myself</button></div>
 </dialog>
 <dialog id="cropdlg" aria-labelledby="croph">
