@@ -35,9 +35,9 @@ button.main{background:var(--mid);color:#04161d;box-shadow:inset 0 1px 0 #d5f6ff
 /* bottom bar: a slim component with its own message window */
 #dock{position:absolute;left:12px;right:12px;bottom:12px;display:grid;justify-items:center;gap:0;pointer-events:none}
 #dock>*{pointer-events:auto}
-#held{position:absolute;inset:0;pointer-events:none;color:var(--ink);text-shadow:0 1px 5px #000,0 0 2px #000;animation:held .5s .15s both}@keyframes held{from{opacity:0}}
-#held p{position:absolute;left:24px;top:24px;margin:0;max-width:40%;display:grid;gap:2px}#held b{font:600 24px/1.5 var(--ui)}#held span{color:var(--dim)}
-#held ul{position:absolute;right:20px;top:24px;margin:0;padding:0;list-style:none;display:grid;gap:8px;font:600 14px var(--label);color:var(--dim)}#held li{display:grid;grid-template-columns:1fr 92px;gap:10px;align-items:center}#held kbd{justify-self:end}
+#held{position:absolute;inset:0;pointer-events:none;color:var(--ink);text-shadow:0 1px 6px #000,0 0 3px #000,0 0 2px #000;animation:held .5s .15s both}@keyframes held{from{opacity:0}}
+#held p{position:absolute;left:24px;top:24px;margin:0;max-width:40%;display:grid;gap:2px}#held b{font:600 24px/1.5 var(--ui)}
+#held ul{position:absolute;right:20px;top:24px;margin:0;padding:0;list-style:none;display:grid;gap:8px;font:600 14px var(--label)}#held li{display:grid;grid-template-columns:1fr 92px;gap:10px;align-items:center}#held kbd{justify-self:end}
 .holding #roombtn{visibility:hidden}@media(max-width:860px){#held ul{display:none}#held p{max-width:80%}}
 #say{margin:0 0 8px;font:16px/1.4 var(--vfd);padding:4px 16px;max-width:100%;text-align:center}#say:empty{display:none}
 #bar{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;padding:10px 12px;border:1px solid #000;box-shadow:inset 0 1px 0 #4a5054;border-radius:4px;max-width:100%}

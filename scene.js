@@ -349,7 +349,7 @@ export function createScene(stage, on) {
       if (S.near) { // held up in front of you to read
         const t0 = performance.now(), f = 1 - Math.exp(-Math.min(.05, (t0 - stamp) / 1000) * 10); stamp = t0; let still2 = true; for (const k in now) { const e = goal[k] - now[k]; now[k] += e * f; if (Math.abs(e) > .0008) still2 = false; } if (!still2) wakeUp(4);
         const n = ease(S.near), t = Math.tan(cam.fov * Math.PI / 360), d = arm() / now.z; cam.updateMatrixWorld(); box.position.lerp(v2.set(now.x, now.y + d * t * .1, -d).applyMatrix4(cam.matrixWorld), n); box.quaternion.slerp(q2.copy(cam.quaternion).multiply(qs.setFromAxisAngle(RIGHT, now.tip)).multiply(q1.setFromAxisAngle(UP, now.yaw)), n);
-        const far = 60; veil.position.set(0, 0, -far).applyMatrix4(cam.matrixWorld); veil.quaternion.copy(cam.quaternion); veil.scale.set(far * t * cam.aspect * 2.1, far * t * 2.1, 1); veil.material.opacity = .99 * n;
+        const far = 60; veil.position.set(0, 0, -far).applyMatrix4(cam.matrixWorld); veil.quaternion.copy(cam.quaternion); veil.scale.set(far * t * cam.aspect * 2.1, far * t * 2.1, 1); veil.material.opacity = .5 * n;
       }
       veil.visible = S.near > 0; roomLight(!S.near); const o = S.near && S.fly < .5 ? 1 : 0; if (disc.userData.up !== o) { disc.userData.up = o; disc.traverse(m => { m.renderOrder = o && m.userData.turn; }); } // a disc left in the player stays in the dark with it
       box.updateMatrixWorld(true); tray.updateWorldMatrix(true, true);
