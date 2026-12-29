@@ -296,7 +296,6 @@ function press(a = '') { amp(); const k = OF[a] || (TOG.includes(a) ? 'snap' : /
 addEventListener('pointerdown', e => { amp(); const b = e.target.closest?.('#keys button, .key, #bar button'); if (b && !b.disabled) press(b.matches('.key') ? 'mono' : ''); }, true); for (const t of ['pointerup', 'pointercancel', 'keyup']) addEventListener(t, release, true);
 const trayTo = async v => { if (Math.abs(S.tray - v) < .01) return; st.open = v > 0; sound(v ? 'trayout' : 'trayin'); await wait(calm ? 0 : 150); await tween('tray', v, 770); }; // the latch lets go first; the recorded end stop is heard as it arrives
 const lidTo = async v => { if (S.lid === v) return; if (S.flip) await tween('flip', 0, 450); if (v) sound('case'); await tween('lid', v, 650); if (!v) sound('case'); };
-for (const k of ['spkL', 'spkR']) S[k] = store.get(k, 1);
 const setDown = () => S.near && (caption(false), setTimeout(() => sound('put'), calm ? 0 : 360), tween('near', 0, 480));
 async function run(fn, keep) { if (st.busy) { say('One moment, still moving', 1500); return false; } st.busy = true; bar(); try { if (!keep) await setDown(); await fn(); } finally { st.busy = false; bar(); reflect(); } return true; }
 /* The CD in the player and the case that is out can be two different CDs: st.disc plays on while st.view, another one, is looked at. The playing CD's empty case makes room on top of the box, and takes its old place again afterwards. */
@@ -349,7 +348,6 @@ const caption = on => { const D = shownCD(); $('stage').classList.toggle('holdin
 const handle = back => run(async () => { await lidTo(0); S.flip = 0; deck.show(back, false, true); sound('pull'); caption(true); say('', 0); await tween('near', 1, 520); }, true); // the case is picked up, front or back first
 
 async function act(a) {
-  if (a === 'spkL' || a === 'spkR') { const on = S[a] > .5; sound(on ? 'lift' : 'pull'); store.set(a, on ? 0 : 1); return tween(a, on ? 0 : 1, 1500).then(() => on && sound('seat')); } // the grille goes on or comes off
   if (a === 'slot:blank') return takeBlank();
   if (a.startsWith('slot:')) return choose(discs.find(d => d.id === a.slice(5)));
   if (a === 'look') return st.loc === 'none' ? say('Pull a CD from the box first') : S.near ? run(setDown, true) : handle(true);

@@ -279,7 +279,6 @@ export function createScene(stage, on) {
     const veneer = tex(cherry()), wood = M({map: veneer, roughness: .42, clearcoat: .5}), bt = tex(cherry()); bt.wrapS = bt.wrapT = THREE.RepeatWrapping; bt.repeat.set(1 / SW, 1 / SH); bt.offset.set(.5, .5); const front = M({map: bt, roughness: .45, clearcoat: .5});
     const rubber = M({color: '#0d0e0f', roughness: .62}), rim = M({color: '#17181a', roughness: .5, metalness: .25}), poly = M({color: '#1b1d20', roughness: .34, side: THREE.DoubleSide}), cup = M({color: '#101114', roughness: .5}), bolt = M({color: '#2c2e31', metalness: .9, roughness: .35}), base = M({color: '#0c0c0d', roughness: .55});
     const lathe = (p, n = 72) => new THREE.LatheGeometry(p.map(q => new THREE.Vector2(...q)), n).rotateX(Math.PI / 2), PL = .2, B = SH - PL, C = B / 2 + PL, up = f => B / 2 - f * B;
-    const weave = (() => { const g = canvas(256, 256); g.fillStyle = '#17130f'; g.fillRect(0, 0, 256, 256); for (let y = 0; y < 256; y += 4) for (let x = 0; x < 256; x += 4) { g.fillStyle = (x + y) / 4 % 2 ? 'rgba(92,74,54,.5)' : 'rgba(0,0,0,.45)'; g.fillRect(x, y, 3, 3); } const t = tex(g); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(3, 9); return t; })();
     const plate = (() => { const g = canvas(512, 320), l = g.createLinearGradient(0, 0, 512, 320); l.addColorStop(0, '#a9a49b'); l.addColorStop(.5, '#cfcac1'); l.addColorStop(1, '#98938b'); g.fillStyle = l; g.fillRect(0, 0, 512, 320); g.fillStyle = '#17150f'; g.textAlign = 'center'; g.font = `62px ${MARK}`; g.fillText('PHLENG', 256, 105); g.font = '700 78px Georgia,serif'; g.fillText('SP200', 256, 200); g.font = 'italic 44px Georgia,serif'; g.fillText('Classic', 256, 268); return tex(g); })();
     const ghosts = Array.from({length: BLUR - 1}, (_, i) => new THREE.MeshStandardMaterial({vertexColors: true, roughness: .4, side: THREE.DoubleSide, transparent: true, opacity: 1 / (i + 2)})); let blurred;
     const whole = m => { // cone, cap and rubber edge as one shape, so that a layer of blur costs one drawing
@@ -287,24 +286,23 @@ export function createScene(stage, on) {
       const g = new THREE.BufferGeometry(); for (const [k, a] of [['position', P], ['normal', N], ['color', K]]) g.setAttribute(k, new THREE.Float32BufferAttribute(a, 3)); g.morphAttributes.position = [new THREE.Float32BufferAttribute(G, 3)]; g.morphTargetsRelative = true; return g;
     };
     for (const side of [-1, 1]) {
-      const u = new THREE.Group(), cab = new THREE.Group(), name = side < 0 ? 'spkL' : 'spkR', who = side < 0 ? 'Left' : 'Right'; u.position.set(side < 0 ? -3.42 : 5.42, 0, .55); u.rotation.y = -side * .16; scene.add(u); cab.position.y = C; u.add(cab); const press = (o, part) => act(o, name, `${who} speaker: ${part}. Click for the grille`);
-      const z = SD / 2, e = .05; for (const x of [-1, 1]) press(mesh(new THREE.BoxGeometry(e, B, SD), wood, x * (SW - e) / 2, 0, 0, cab), 'cherry cabinet'); for (const y of [-1, 1]) press(mesh(new THREE.BoxGeometry(SW - e * 2, e, SD), wood, 0, y * (B - e) / 2, 0, cab), 'cherry cabinet'); mesh(new THREE.BoxGeometry(SW - e, B - e, .04), base, 0, 0, -z + .03, cab);
+      const u = new THREE.Group(), cab = new THREE.Group(); u.position.set(side < 0 ? -3.42 : 5.42, 0, .55); u.rotation.y = -side * .16; scene.add(u); cab.position.y = C; u.add(cab);
+      const z = SD / 2, e = .05; for (const x of [-1, 1]) mesh(new THREE.BoxGeometry(e, B, SD), wood, x * (SW - e) / 2, 0, 0, cab); for (const y of [-1, 1]) mesh(new THREE.BoxGeometry(SW - e * 2, e, SD), wood, 0, y * (B - e) / 2, 0, cab); mesh(new THREE.BoxGeometry(SW - e, B - e, .04), base, 0, 0, -z + .03, cab);
       mesh(rb(SW - .06, PL - .05, SD - .06, .015), base, 0, .05 + (PL - .05) / 2, 0, u); for (const x of [-.42, .42]) for (const w of [-.6, .6]) mesh(new THREE.CylinderGeometry(.06, .06, .05, 20), base, x, .025, w, u);
-      const bz = z - .07, units = [['Mid-range, 550 Hz to 3.8 kHz', .112, .31, 'mid'], ['Tweeter, above 3.8 kHz', .262, .165, 'top'], ['Woofer, below 550 Hz', .475, .53, 'low'], ['Woofer, below 550 Hz', .787, .53, 'low']], face2 = new THREE.Shape([[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, y]) => new THREE.Vector2(x * (SW / 2 - e), y * (B / 2 - e)))), moving = [];
-      for (const [, f, R] of units) { const h = new THREE.Path(); h.absarc(0, up(f), R * .9, 0, Math.PI * 2, true); face2.holes.push(h); } press(mesh(new THREE.ShapeGeometry(face2, 48), front, 0, 0, bz, cab), 'cherry cabinet');
-      for (const [what, f, R, band] of units) {
-        const d = new THREE.Group(); d.position.set(0, up(f), bz); cab.add(d); const ring = band === 'top' ? [[R, 0], [R, .02], [R * .97, .028], [R * .42, .028], [R * .36, .012]] : [[R, 0], [R, .022], [R * .975, .034], [R * .86, .034], [R * .84, .012], [R * .84, -.03]]; press(mesh(lathe(ring), rim, 0, 0, 0, d), what); const n = band === 'low' ? 8 : band === 'mid' ? 6 : 4; const heads = new THREE.InstancedMesh(new THREE.CylinderGeometry(.016, .016, .014, 12).rotateX(Math.PI / 2), bolt, n), at = R * (band === 'top' ? .78 : .92); for (let i = 0; i < n; i++) { const a = (i + .5) / n * Math.PI * 2; heads.setMatrixAt(i, new THREE.Matrix4().makeTranslation(Math.cos(a) * at, Math.sin(a) * at, .036)); } heads.receiveShadow = true; d.add(heads);
-        const c = new THREE.Group(); d.add(c); moving.push({c, band}); if (band === 'top') { mesh(lathe([[R * .36, .012], [R * .3, .03], [R * .24, .014]], 48), rubber, 0, 0, 0, d); press(mesh(new THREE.SphereGeometry(R * .27, 28, 14, 0, Math.PI * 2, 0, 1.25).rotateX(Math.PI / 2).translate(0, 0, -.035), cup, 0, 0, .02, c), what); continue; }
+      const bz = z - .07, units = [[.112, .31, 'mid'], [.262, .165, 'top'], [.475, .53, 'low'], [.787, .53, 'low']], face2 = new THREE.Shape([[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, y]) => new THREE.Vector2(x * (SW / 2 - e), y * (B / 2 - e)))), moving = [];
+      for (const [f, R] of units) { const h = new THREE.Path(); h.absarc(0, up(f), R * .9, 0, Math.PI * 2, true); face2.holes.push(h); } mesh(new THREE.ShapeGeometry(face2, 48), front, 0, 0, bz, cab);
+      for (const [f, R, band] of units) {
+        const d = new THREE.Group(); d.position.set(0, up(f), bz); cab.add(d); const ring = band === 'top' ? [[R, 0], [R, .02], [R * .97, .028], [R * .42, .028], [R * .36, .012]] : [[R, 0], [R, .022], [R * .975, .034], [R * .86, .034], [R * .84, .012], [R * .84, -.03]]; mesh(lathe(ring), rim, 0, 0, 0, d); const n = band === 'low' ? 8 : band === 'mid' ? 6 : 4; const heads = new THREE.InstancedMesh(new THREE.CylinderGeometry(.016, .016, .014, 12).rotateX(Math.PI / 2), bolt, n), at = R * (band === 'top' ? .78 : .92); for (let i = 0; i < n; i++) { const a = (i + .5) / n * Math.PI * 2; heads.setMatrixAt(i, new THREE.Matrix4().makeTranslation(Math.cos(a) * at, Math.sin(a) * at, .036)); } heads.receiveShadow = true; d.add(heads);
+        const c = new THREE.Group(); d.add(c); moving.push({c, band}); if (band === 'top') { mesh(lathe([[R * .36, .012], [R * .3, .03], [R * .24, .014]], 48), rubber, 0, 0, 0, d); mesh(new THREE.SphereGeometry(R * .27, 28, 14, 0, Math.PI * 2, 0, 1.25).rotateX(Math.PI / 2).translate(0, 0, -.035), cup, 0, 0, .02, c); continue; }
         const roll = []; for (let i = 0; i <= 10; i++) { const a = i / 10 * Math.PI; roll.push([R * (.84 - .06 + .06 * Math.cos(a)), .004 + Math.sin(a) * R * .06]); } const rg = lathe(roll), P = rg.attributes.position, give = new Float32Array(P.count * 3); for (let i = 0; i < P.count; i++) give[i * 3 + 2] = Math.min(1, Math.max(0, (R * .84 - Math.hypot(P.getX(i), P.getY(i))) / (R * .12)));
-        rg.morphAttributes.position = [new THREE.BufferAttribute(give, 3)]; rg.morphTargetsRelative = true; const edge = press(mesh(rg, rubber, 0, 0, 0, d), what); moving.at(-1).edge = edge; // the rubber edge is held by the frame outside and goes along with the cone inside
-        press(mesh(lathe([[R * .735, .004], [R * .7, -.012], [R * .52, -R * .13], [R * .33, -R * .235], [R * .12, -R * .27], [.001, -R * .27]]), poly, 0, 0, 0, c), what);
-        if (band === 'low') press(mesh(lathe([[R * .34, -R * .225], [R * .325, -R * .2], [R * .2, -R * .235], [.001, -R * .25]]), cup, 0, 0, 0, c), what); else mesh(lathe([[R * .17, -R * .28], [R * .165, -R * .08], [R * .12, R * .02], [R * .05, R * .07], [.001, R * .08]], 40), cup, 0, 0, 0, d); // the bullet in the middle stands still
+        rg.morphAttributes.position = [new THREE.BufferAttribute(give, 3)]; rg.morphTargetsRelative = true; const edge = mesh(rg, rubber, 0, 0, 0, d); moving.at(-1).edge = edge; // the rubber edge is held by the frame outside and goes along with the cone inside
+        mesh(lathe([[R * .735, .004], [R * .7, -.012], [R * .52, -R * .13], [R * .33, -R * .235], [R * .12, -R * .27], [.001, -R * .27]]), poly, 0, 0, 0, c);
+        if (band === 'low') mesh(lathe([[R * .34, -R * .225], [R * .325, -R * .2], [R * .2, -R * .235], [.001, -R * .25]]), cup, 0, 0, 0, c); else mesh(lathe([[R * .17, -R * .28], [R * .165, -R * .08], [R * .12, R * .02], [R * .05, R * .07], [.001, R * .08]], 40), cup, 0, 0, 0, d); // the bullet in the middle stands still
       }
       quiet(mesh(new THREE.BoxGeometry(.27, .17, .012), [bolt, bolt, bolt, bolt, M({map: plate, metalness: .55, roughness: .38}), bolt], -SW / 2 + .23, up(.225), bz + .007, cab));
-      const g = new THREE.Group(); cab.add(g); press(mesh(rb(SW - e * 2 - .02, B - e * 2 - .02, .05, .02), M({map: weave, roughness: 1}), 0, 0, 0, g), 'grille cloth');
       const w = new THREE.CatmullRomCurve3([[side < 0 ? -1.6 : 1.6, .5, -1.75], [side < 0 ? -2.1 : 2.2, .06, -1.95], [side < 0 ? -2.7 : 4.4, .04, -1.7], [side < 0 ? -3.3 : 5.2, .3, -.62]].map(p => new THREE.Vector3(...p))); mesh(new THREE.TubeGeometry(w, 40, .032, 8), rubber, 0, 0, 0, scene);
       for (const m of moving) if (m.band === 'low') m.layers = [m, ...ghosts.map((q, i) => { const o = mesh(blurred ??= whole(m), q, 0, 0, 0, m.c.parent); o.castShadow = false; o.renderOrder = .1 + i / 100; return {edge: o}; })];
-      spk.push({moving, g, key: name, side, z});
+      spk.push({moving});
     }
   }
   /* Measured from film of a bass unit playing 15 to 95 Hz: the cone swings equally far in and out, about 0.07 of its radius at full drive, and from some 30 Hz on the eye sees it at both ends of its
@@ -313,8 +311,6 @@ export function createScene(stage, on) {
   function cones(l) { // per side: low, five places from deep to near; mid and top, one. All -1 (in) to 1 (out)
     spk.forEach((k, i) => k.moving.forEach(m => { const v = l[i][m.band]; if (!m.layers) return place(m, v * TRAVEL[m.band]); const still = v[BLUR - 1] - v[0] < .04; m.layers.forEach((y, n) => { if (n) y.edge.visible = !still; place(y, (still ? v[2] : v[n]) * TRAVEL.low); }); }));
   }
-  function grilles() { for (const {g, key, side, z} of spk) { // on the front, or lifted off, carried round and leaned against the outer side
-    const t = S[key] * 4, part = i => ease(Math.min(1, Math.max(0, t - i))), a = part(0), b = part(1), c = part(2), d = part(3); g.position.set(side * ((SW / 2 + .5) * b - .33 * d), -.14 * d, z - .035 + .95 * a - (z + 1.05) * c); g.rotation.set(-.05 * d, side * Math.PI / 2 * b, 0, 'YXZ'); } }
 
   const rack = new THREE.Group(); scene.add(rack);
   for (const y of [.05, 1.49, 2.93]) mesh(rb(1.68, .1, 1.6, .03), oak, RX, y, .72, rack);
@@ -364,7 +360,7 @@ export function createScene(stage, on) {
   }
 
   /* ---------- pose: everything the app animates ---------- */
-  const S = {spkL: 1, spkR: 1, side: 0, aside: null, near: 0, grip: 0, tray: 0, lid: 0, flip: 0, fly: 0, pull: 0, spin: 0, power: 1, slot: 0, out: false, eq: BANDS.map(() => 0), led: {}};
+  const S = {side: 0, aside: null, near: 0, grip: 0, tray: 0, lid: 0, flip: 0, fly: 0, pull: 0, spin: 0, power: 1, slot: 0, out: false, eq: BANDS.map(() => 0), led: {}};
   const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), qs = new THREE.Quaternion(), Z = new THREE.Vector3(0, 0, 1), UP = new THREE.Vector3(0, 1, 0), REST = new THREE.Vector3(RX - .02, RTOP + .625, .62);
   const PAIR = {empty: [-.3, .4, -.75], other: [.1, 1, -.75]}; // two cases on top of the box: where each stands, and how far it is turned
   /* the disc goes over in one sweep, leaving the case a little forward first so that it clears the open lid */
@@ -394,7 +390,6 @@ export function createScene(stage, on) {
     goal.yaw = (back ? Math.PI : 0) + LEAN.yaw; goal.yaw = near2(goal.yaw, now.yaw); goal.tip = LEAN.tip; goal.x = wide ? .42 : 0; goal.y = 0; goal.z = wide ? .74 : 1; if (fresh) Object.assign(now, goal, {yaw: goal.yaw - 2.2, tip: .35, z: .55}); wakeUp(90);
   }
   function pose() {
-    grilles();
     if (!down) orbit.enabled = !S.near; if (!S.out) veil.visible = false;
     tray.position.z = 1.46 * S.tray; box.visible = disc.visible = S.out; discFace.material = S.plain ? plainM : S.label ? labelM : discM; // plain grey for the blank CD, printed when there is a picture, otherwise mirror-bright
     if (S.out) {
@@ -522,7 +517,7 @@ export function createScene(stage, on) {
     },
     render(changed) {
       if (!ready) return; orbit.update(); pose(); // shadows are redrawn only while something moves
-      const now = [S.spkL, S.spkR, S.side, S.tray, S.lid, S.flip, S.fly, S.pull, S.out, S.slot, S.eq, S.blank, S.power, S.near, S.near && cam.position.toArray(), S.grip, S.grip && hand.at, slots.map(s => s.id), JSON.stringify(S.led), hover?.id].join(); if (now !== still) { still = now; settle = 24; wakeUp(); } if (settle > 0) { settle--; renderer.shadowMap.needsUpdate = true; }
+      const now = [S.side, S.tray, S.lid, S.flip, S.fly, S.pull, S.out, S.slot, S.eq, S.blank, S.power, S.near, S.near && cam.position.toArray(), S.grip, S.grip && hand.at, slots.map(s => s.id), JSON.stringify(S.led), hover?.id].join(); if (now !== still) { still = now; settle = 24; wakeUp(); } if (settle > 0) { settle--; renderer.shadowMap.needsUpdate = true; }
       if (awake <= 0 && !changed) return; awake--; renderer.render(scene, cam);
     }
   };
