@@ -13,7 +13,7 @@ import {hits, white} from './materials.js';
 import {buildModern} from './modern.js';
 import {pose, setBefore} from './motion.js';
 import {shown} from './pointer.js';
-import {floors, hang, indoors, reflectRoom, setMirrored} from './room-parts.js';
+import {floors, hang, indoors, reflectRoom, setMirrored, startMirror} from './room-parts.js';
 import {shelfCase} from './shelf-cases.js';
 import {sky} from './sky.js';
 import {cones} from './speakers.js';
@@ -72,6 +72,7 @@ function setRoom(id) {
     size.room = r;
     size();
   }
+  if (ready) startMirror();
 }
 export const deck = {
   angle: () => orbit.getAzimuthalAngle(),
@@ -148,6 +149,7 @@ export const deck = {
     spare.forEach(o => scene.remove(o));
     setReady(true);
     wakeUp(60);
+    setTimeout(startMirror, 300); // the first picture goes ahead
   },
   render(changed) {
     if (!ready) return;

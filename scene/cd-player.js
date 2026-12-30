@@ -47,7 +47,7 @@ if (window.CDLOGO) {
     pic.scale.x = t.image.width / t.image.height / 1.64;
   });
 }
-C.label(window.CDLOGO ? '' : 'CD   MP3   FLAC   YOUTUBE', -1.4, 0.185, 0.045);
+C.label(window.CDLOGO ? '' : 'CD   MP3   FLAC   YOUTUBE', -1.4, 0.185, 0.031);
 C.label('COMPATIBLE WITH', window.CDLOGO ? -1.5 : -1.4, 0.27, 0.024);
 export const vfd = screen(C, 1.24, 0.46, 0.72, 0.74, 1488, 552, 'time', 'Elapsed or remaining time');
 C.label('CUSTOM FILE', 0.12, 1.03, 0.042, {align: 'left'});

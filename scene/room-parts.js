@@ -269,9 +269,24 @@ export function polish(floor, id, k, blur) {
   };
 }
 export let mirrored = '';
+/* The reflection needs every material a second time. That takes seconds, so it is done beside the picture that is already there, and the floor shines a moment later */
+export function startMirror() {
+  const f = floors[size.id];
+  if (!f || f.asked) return;
+  f.asked = true;
+  renderer.setRenderTarget(f.mirror.getRenderTarget());
+  const made = renderer.compileAsync(scene, cam);
+  renderer.setRenderTarget(null);
+  made
+    .catch(() => {})
+    .then(() => {
+      f.ready = true;
+      wakeUp();
+    });
+}
 export function reflectRoom() {
   const f = high && built[size.id] && floors[size.id];
-  if (!f) return;
+  if (!f?.ready) return;
   cam.updateMatrixWorld();
   const now = size.id + cam.matrixWorld.elements.join() + cam.fov + cam.aspect;
   if (now === mirrored && settle !== 1) return;
