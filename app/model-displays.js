@@ -3,7 +3,7 @@ import './analyzer-display.js';
 import {BANDS, LAB, MARK, SEVEN} from '../scene/config.js';
 import {deck} from '../scene/index.js';
 import {ac, an, bandsShown, N} from './amplifier.js';
-import {digit, night, peaks, TICK} from './displays.js';
+import {copy, digit, night, peaks, TICK} from './displays.js';
 import {clamp, mmss} from './helpers.js';
 import {fx, st} from './state.js';
 import {src} from './youtube.js';
@@ -111,7 +111,11 @@ function hear7() {
 }
 function equalizer() {
   if (fx.eqon) hear7();
-  const say7 = performance.now() < st.eqT ? st.eqMsg : '',
+  const now = performance.now(),
+    [title, more] = now < st.eqT || st.eqarm ? (st.eqLines ?? []) : [],
+    // the running text: a short wait, then whole steps of its lamps (3 dots), about seven letters a second
+    run = Math.min(Math.max(0, (more?.length ?? 0) * 22 - 520), Math.floor(Math.max(0, now - st.eqAt - 1000) * 0.051) * 3),
+    lit = !st.eqarm || title !== 'MEMORY' || now % 1000 < 600, // waiting for a number it flashes
     bars = SIDES.map(s => s.map(Math.round));
   return {
     key: [
@@ -121,7 +125,10 @@ function equalizer() {
       fx.direct,
       fx.eqview ? bars : bandsShown(),
       Math.round(whole.at),
-      say7,
+      title,
+      more,
+      run,
+      lit,
       fx.preset,
       st.eqarm,
       fx.pre,
@@ -183,17 +190,29 @@ function equalizer() {
       box('IN', 1380, 148, 80, live);
       box('OUT', 1470, 148, 80, on && !live);
       [0, 1, 2].forEach(i => box('M' + (i + 1), 1580 + i * 108, 28, 94, on && !!fx.eqmem[i]));
-      if (!say7) say(g, 'INPUT  ' + Math.round(fx.pre * 12) + ' dB', 1380, 236, 36, ink, 'left');
+      if (!title) say(g, 'INPUT  ' + Math.round(fx.pre * 12) + ' dB', 1380, 236, 36, ink, 'left');
       if (!on) return;
-      const s = say7 || (fx.preset === 'Custom' ? 'YOUR CURVE' : fx.preset).toUpperCase();
-      g.font = '500 72px "DotGothic16"';
-      const w = g.measureText(s).width;
       g.save();
       g.textAlign = 'left';
       g.fillStyle = RED;
-      g.translate(say7 ? 1380 : 1580, say7 ? 296 : 172);
-      g.scale(Math.min(1, (say7 ? 520 : 310) / w), 1);
-      g.fillText(s, 0, 0);
+      const fit = (t, x, y, size, room) => {
+        g.font = `500 ${size}px "DotGothic16"`;
+        g.translate(x, y);
+        g.scale(Math.min(1, room / g.measureText(t).width), 1);
+        g.fillText(t, 0, 0);
+        g.setTransform(1, 0, 0, 1, 0, 0);
+      };
+      if (!title) fit((fx.preset === 'Custom' ? 'YOUR CURVE' : fx.preset).toUpperCase(), 1580, 172, 72, 310);
+      else {
+        if (lit) fit(title, 1380, 250, 60, 520);
+        if (more) {
+          g.font = '500 44px "DotGothic16"';
+          g.beginPath();
+          g.rect(1380, 260, 524, 50);
+          g.clip();
+          g.fillText(more, 1380 - run, 298);
+        }
+      }
       g.restore();
     }
   };
@@ -310,19 +329,25 @@ function tunnel(light) {
 }
 const tint = (c, k) => `rgb(${[1, 3, 5].map(i => Math.round(parseInt(c.slice(i, i + 2), 16) * k)).join()})`;
 
-const MODELS = {cd2: [player, 'vfd2'], eq2: [equalizer, 'spec2'], am: [amplifier, 'watts'], rv2: [tunnel, 'rev2']},
+const MODELS = {
+    cd2: [player, 'vfd2', 'vfdview'],
+    eq2: [equalizer, 'spec2', 'eqview'],
+    am: [amplifier, 'watts', 'amview'],
+    rv2: [tunnel, 'rev2', 'revview']
+  },
   drawn = {};
 /* `due(id)`: whether that machine is in the picture now; `light`: how far the echo shines, from rings(). Tells whether one was drawn */
 export function drawModels(due, fresh, light) {
   let any = false;
   for (const id in MODELS) {
     if (!due(id)) continue;
-    const [read, face] = MODELS[id],
+    const [read, face, view] = MODELS[id],
       {key, draw} = read(light);
     if (key === drawn[id] && !fresh) continue;
     drawn[id] = key;
     draw();
     deck[face].t.needsUpdate = any = true;
+    copy(view); // to the side panel
   }
   return any;
 }

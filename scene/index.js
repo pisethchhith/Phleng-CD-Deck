@@ -6,14 +6,14 @@ import {disp} from './processor.js';
 import {aim, glide, level, setGlide, setMap, setShot, size} from './camera.js';
 import {backM, frontM, inlayM, insideM, labelM, plainM, spineM} from './case.js';
 import {setPlayer, vfd} from './cd-player.js';
-import {BOX, CELL, ROOMS} from './config.js';
+import {BOX, CELL, F, ROOMS, W} from './config.js';
 import {spec} from './equalizer.js';
 import {show, turn, zoom} from './hand.js';
 import {K} from './machine-parts.js';
 import {hits, white} from './materials.js';
 import {buildModern} from './modern.js';
 import {pose, setBefore} from './motion.js';
-import {shown} from './pointer.js';
+import {pick, shown} from './pointer.js';
 import {rev} from './reverb.js';
 import {rev2} from './reverb-80.js';
 import {watts} from './amplifier-58.js';
@@ -105,6 +105,20 @@ export const deck = {
     return Math.abs(c.x) > 1 || Math.abs(c.y) > 1
       ? null
       : [((c.x + 1) / 2) * r.width, ((1 - c.y) / 2) * r.height, ((size / far / Math.tan((cam.fov * Math.PI) / 360)) * r.height) / 2];
+  },
+  /* a free place on the front of a deck, to drag it by: no key or knob there, and nothing of the page over it */
+  grip(id) {
+    const {u, h} = MACHINES[id],
+      r = dom.getBoundingClientRect(),
+      v = new THREE.Vector3();
+    for (const x of [-0.46, 0.46, -0.4, 0.4, -0.3, 0.3, -0.18, 0.18, 0])
+      for (const y of [0.5, 0.22, 0.78]) {
+        u.localToWorld(v.set(x * W, y * h, F)).project(cam);
+        const at = [r.x + ((v.x + 1) / 2) * r.width, r.y + ((1 - v.y) / 2) * r.height];
+        if (document.elementFromPoint(...at) !== dom) continue;
+        if (pick({clientX: at[0], clientY: at[1]})?.userData.act === 'look:' + id) return [at[0] - r.x, at[1] - r.y, 22];
+      }
+    return null;
   },
   setRoom,
   setShot,

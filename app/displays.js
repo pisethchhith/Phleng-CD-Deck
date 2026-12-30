@@ -250,10 +250,8 @@ const along = d => {
   return p + ((q - p) * (d - a)) / (b - a);
 };
 /* The side panel shows the same displays. Copying one takes as long as drawing it, so only those you can see are copied, and at once when they come into view */
-const COPY = {vfdview: deck.vfd, eqview: deck.spec, spview: deck.disp, saview: deck.sa, revview: deck.rev},
-  inView = new Set();
-export const seen = id => inView.has(id);
-export const copy = id => inView.has(id) && $(id).getContext('2d').drawImage(COPY[id].g.canvas, 0, 0);
+const inView = new Set();
+export const copy = id => inView.has(id) && $(id).getContext('2d').drawImage(deck[$(id).dataset.face].g.canvas, 0, 0); // data-face: the display of the model in your stack
 {
   const eye = new IntersectionObserver(l => {
     for (const {target, isIntersecting} of l) {
@@ -261,7 +259,7 @@ export const copy = id => inView.has(id) && $(id).getContext('2d').drawImage(COP
       copy(target.id);
     }
   });
-  for (const id in COPY) eye.observe($(id));
+  for (const id of ['vfdview', 'eqview', 'spview', 'saview', 'revview', 'amview']) eye.observe($(id));
 }
 export function drawVfd() {
   const {g, t} = deck.vfd;
@@ -460,9 +458,9 @@ export const N2 = () => N.comp.reduction + N.lim.reduction; // gain reduction, i
     armed = false,
     since = 0;
   const arm = v => {
-    armed = v;
+    armed = v && c.dataset.face === 'spec'; // the EQ-7's picture only shows: it has keys, not sliders
     since = performance.now();
-    c.parentElement.classList.toggle('armed', v);
+    c.parentElement.classList.toggle('armed', armed);
     $('eqhint').textContent = v
       ? 'Unlocked: drag or scroll a band. Move the mouse away to lock it.'
       : 'Locked: press the display to adjust it.';
@@ -493,6 +491,7 @@ export const N2 = () => N.comp.reduction + N.lim.reduction; // gain reduction, i
   };
   let moved = false;
   c.onpointerdown = e => {
+    if (c.dataset.face !== 'spec') armed = false;
     moved = armed;
     if (!armed || performance.now() - since < 400) return;
     const p = at(e);
@@ -513,13 +512,13 @@ export const N2 = () => N.comp.reduction + N.lim.reduction; // gain reduction, i
   };
   c.ondblclick = e => {
     const p = at(e),
-      q = armed && performance.now() - since > 900 && p.y > 80 && p.y < EQT + EQH + 20 && col(p.x);
+      q = armed && c.dataset.face === 'spec' && performance.now() - since > 900 && p.y > 80 && p.y < EQT + EQH + 20 && col(p.x);
     if (q) knob(q, null);
   };
   c.addEventListener(
     'wheel',
     e => {
-      const q = armed && col(at(e).x);
+      const q = armed && c.dataset.face === 'spec' && col(at(e).x);
       if (q) {
         e.preventDefault();
         knob(q, -Math.sign(e.deltaY), true);

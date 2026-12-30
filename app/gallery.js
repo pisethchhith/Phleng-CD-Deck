@@ -35,6 +35,49 @@ function settleStack(now) {
   }
   if (!inStack('eq2')) fx.eqin = true; // only that model has a key for it
   deck.setPlayer(inStack('cd2') ? 'cd2' : 'cd');
+  panelFollows();
+}
+/* The side panel is your stack: the same decks in the same order, each with its own name, display and controls. The CD with its songs stays on top */
+const FACE = {cd: 'vfd', cd2: 'vfd2', eq: 'spec', eq2: 'spec2', sa: 'sa', sp: 'disp', am: 'watts', rv: 'rev', rv2: 'rev2'},
+  VIEW = {play: 'vfdview', eq: 'eqview', sa: 'saview', sp: 'spview', am: 'amview', rv: 'revview'},
+  part = kind => $(kind === 'play' ? 'cdplate' : 'sec-' + kind);
+function panelFollows() {
+  const top = [...stack].reverse().map(byId),
+    focused = document.activeElement;
+  for (const {id, kind, name, title} of top) {
+    const plate = kind === 'play' ? part(kind) : part(kind).querySelector('.plate');
+    plate.querySelector('b').textContent = name;
+    plate.querySelector('span').textContent = title;
+    if (kind !== 'play') $('steps').before(part(kind)); // the same elements, moved: sliders stay as they are
+    const view = $(VIEW[kind]);
+    if (view.dataset.face === FACE[id]) continue;
+    const from = deck[(view.dataset.face = FACE[id])].g.canvas;
+    view.width = from.width;
+    view.height = from.height;
+    view.getContext('2d').drawImage(from, 0, 0);
+  }
+  for (const el of document.querySelectorAll('aside [data-model]')) el.hidden = !inStack(el.dataset.model);
+  $('jump').replaceChildren(
+    ...top.map(({kind, name, title}) =>
+      button(
+        name,
+        () => {
+          // only up and down, under the row of names: the panel by itself beside the picture, the whole page below it
+          const aside = document.querySelector('aside'),
+            own = getComputedStyle(aside).overflowY !== 'visible';
+          (own ? aside : window).scrollBy({
+            top:
+              part(kind).getBoundingClientRect().top -
+              $('jump').getBoundingClientRect().height -
+              (own ? aside.getBoundingClientRect().top : 0),
+            behavior: 'smooth'
+          });
+        },
+        {ariaLabel: `Show the ${title} ${name}`}
+      )
+    )
+  );
+  focused?.focus?.({preventScroll: true});
 }
 /* Tells what just happened to the stack; the CD player goes on showing the song. The open gallery covers the usual line, so it has its own */
 let noteT;

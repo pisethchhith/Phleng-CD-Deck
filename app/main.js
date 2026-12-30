@@ -5,7 +5,7 @@ import {bandsShown, knob, lit, N, push, reflect, tone} from './amplifier.js';
 import {racks} from './artwork/art.js';
 import {freshen} from './artwork/song-list.js';
 import {act} from './controls.js';
-import {cells, drawSpec, drawVfd, meter, motion, N2, seen, TICK} from './displays.js';
+import {cells, drawSpec, drawVfd, meter, motion, N2, TICK} from './displays.js';
 import {closeLook, inStack, takePictures} from './gallery.js';
 import {$, calm, mmss, store, wait} from './helpers.js';
 import {db, discs, FATHER, save, setDiscs} from './library.js';
@@ -20,7 +20,7 @@ import {goDeck, nextShot, paintRoom} from './room.js';
 import {fileSrc, follow, live} from './sources.js';
 import {hold} from './search.js';
 import {S} from './stage.js';
-import {fx, st} from './state.js';
+import {FINGER, fx, st} from './state.js';
 import {src, yt} from './youtube.js';
 
 /* ---------- keyboard and frame loop ---------- */
@@ -74,6 +74,13 @@ addEventListener('keydown', e => {
   }
 });
 let arrow = '';
+// the list of keys takes the focus, so that each can be tried while it is open (Space would press the button again)
+$('helpkeys').addEventListener('toggle', e => e.newState === 'open' && $('helpkeys').focus());
+if (FINGER) {
+  $('keysbtn').querySelector('span').textContent = 'Touch';
+  $('keysbtn').title = 'What your fingers can do';
+  $('keysbtn').ariaLabel = 'Touch';
+}
 addEventListener('keyup', e => {
   if (arrow && /^Arrow(Left|Right)$/.test(e.key)) act(arrow); // held long enough it was a search, and act() knows
   arrow = '';
@@ -84,7 +91,6 @@ export let vKey = '',
   pKey = '',
   aKey = '';
 let beat = 0;
-const VIEW = {cd: 'vfdview', eq: 'eqview', sp: 'spview', sa: 'saview', rv: 'revview'}; // the side panel shows these
 function showDisplays(now) {
   // a display is redrawn, and sent to the graphics card, only when what it shows has changed
   const D = st.disc,
@@ -135,7 +141,7 @@ function showDisplays(now) {
     fresh = !sKey; // an empty key: the panel opened, or the letters have just arrived
   const held = deck.looking(),
     slow = beat++ % 6 > 0,
-    due = id => fresh || ((inStack(id) || held === id || !!seen(VIEW[id])) && (!held || held === id || !slow)); // while you hold one deck, those in the dark behind it are drawn 5 times a second
+    due = id => fresh || ((inStack(id) || held === id) && (!held || held === id || !slow)); // while you hold one deck, those in the dark behind it are drawn 5 times a second
   if (fresh) sKey = '-'; // once, also when the equalizer that uses this key is not in the stack
   const a = v !== vKey && due('cd'),
     b = q !== sKey && due('eq'),

@@ -34,7 +34,7 @@ const mech = fetch('assets/mech.mp3')
   })
   .catch(e => console.warn('No machine sounds:', e));
 let noises;
-const SOFT = {trayin: 0.5, trayout: 0.5}; // the motor of a real drawer is far quieter than its keys
+const SOFT = {trayin: 0.5, trayout: 0.5, read: 0.17, brake: 0.78}; // the motor of a real drawer is far quieter than its keys; reading the disc is only a whisper, 8 dB under that motor
 export async function sound(kind, key) {
   if (!ac || calm) return;
   const b = await (noises ??= mech.then(f => f && ac.decodeAudioData(f)));

@@ -21,6 +21,8 @@ export const st = {
   band: 0,
   msg: '',
   msgT: 0,
+  eqLines: null, // what the EQ-7's window says, and since when
+  eqAt: 0,
   typed: '' // a digit on the CD-939 that waits for a second one
 };
 /* the knob positions that belong to a program of the reverberation machine */

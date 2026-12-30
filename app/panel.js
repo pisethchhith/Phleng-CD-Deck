@@ -1,24 +1,7 @@
 // The side panel
 import {racks} from './artwork/art.js';
 import {canvas} from '../scene/textures.js';
-import {
-  amp,
-  AMP,
-  BANDS3,
-  bind,
-  NAMES,
-  pickField,
-  pickRate,
-  pickRoom,
-  preset,
-  PROC,
-  REV,
-  STEP,
-  TOG,
-  toggle,
-  TONE,
-  upward
-} from './amplifier.js';
+import {amp, AMP, BANDS3, bind, NAMES, pickField, pickRate, pickRoom, preset, PROC, REV, STEP, TOG, toggle, upward} from './amplifier.js';
 import {codeOf, nameOf, singers} from './artwork/design.js';
 import {act} from './controls.js';
 import {$, clamp, mmss, node, store} from './helpers.js';
@@ -28,7 +11,8 @@ import {hold} from './search.js';
 import {love, loved} from './mixtape.js';
 import {fmtDate, parseCredits, parseTracks} from './names.js';
 import {PROGRAMS} from './reverb.js';
-import {FIELDS, OWN} from './soundfield.js';
+import {FIELDS, SUBS} from './soundfield.js';
+import {BANDS, hz, RANGE, SEVEN} from '../scene/config.js';
 import {choose, playTrack, shownCD} from './player.js';
 import {arrange} from './shelf.js';
 import {live, liveSound} from './sources.js';
@@ -82,12 +66,24 @@ for (const k of TOG) if ($('t-' + k)) $('t-' + k).onclick = () => act(k);
 $('knobs').innerHTML = sliders(['pre']);
 $('spflat').onclick = () => act('spflat');
 $('fs').onchange = e => pickRate(e.target.value);
-$('spknobs').innerHTML = sliders([...OWN, ...TONE]);
+$('spknobs').innerHTML = sliders(['size', 'wall', 'seat', 'bal', 'centre', 'rear']);
+$('echoknobs').innerHTML = sliders(SUBS);
+$('toneknobs').innerHTML = sliders(['bass', 'treb', 'width', 'comp', 'drive']);
+$('eqwknobs').innerHTML = SEVEN.map(
+  (b, i) =>
+    `<label class="sl">${hz(BANDS[b])}Hz <input class="led" id="k-eqw${i}" type="range" min="${-RANGE}" max="${RANGE}" step="any"><output id="o-eqw${i}"></output></label>`
+).join('');
 $('peqknobs').innerHTML = sliders(BANDS3);
 $('revknobs').innerHTML = sliders(REV);
 $('amknobs').innerHTML = sliders(['ambass', 'amtreb', 'ambal']);
 $('saknobs').innerHTML = sliders(['saatt']);
 for (const r of document.querySelectorAll('[id$=knobs] input')) bind(r.id.slice(2), r);
+for (const b of document.querySelectorAll('aside [data-act]')) b.onclick = () => act(b.dataset.act);
+for (const i of [0, 1, 2])
+  $('slope' + i).onclick = () => {
+    st.band = i; // the machine's key turns the slope of the band it stands on
+    act('slope');
+  };
 for (const [id, l, f] of [
   ['revprog', PROGRAMS, pickRoom],
   ['field', {Off: 0, ...FIELDS}, n => (!fx.dsp ? act('fieldup') : n !== 'Off' ? pickField(n) : fx.sur && toggle('sur'))]

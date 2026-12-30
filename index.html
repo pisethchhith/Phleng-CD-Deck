@@ -89,7 +89,9 @@
     <div id="tip" hidden></div>
     <div id="views"><button id="roombtn" type="button" popovertarget="rooms" title="Choose a room"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span id="roomname">Room</span></button>
     <button id="shotbtn" type="button" title="Change the camera (V)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h12v10H3zM15 11l6-4v10l-6-4"/></svg><span id="shotname">Normal</span></button>
-    <button id="gallerybtn" type="button" popovertarget="gallery" title="The machines: discover them and build your own stack"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v4H3zM3 10h18v4H3zM3 16h18v4H3z"/></svg><span>Gallery</span></button></div>
+    <button id="gallerybtn" type="button" popovertarget="gallery" title="The machines: discover them and build your own stack"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v4H3zM3 10h18v4H3zM3 16h18v4H3z"/></svg><span>Gallery</span></button>
+    <button id="keysbtn" type="button" popovertarget="helpkeys" title="Keyboard and mouse" aria-label="Keys"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 6h20v12H2zM6 10h1M11 10h2M17 10h1M7 14h10"/></svg><span>Keys</span></button></div>
+    <div id="helpkeys" popover tabindex="-1" role="group" aria-label="Keys and moves"><div class="desk"><h3 class="sub">Music</h3><ul class="keymap"><li><span><kbd>Space</kbd></span><span>Play or pause</span></li><li><span><kbd>←</kbd><kbd>→</kbd></span><span>Previous or next song. Hold to search</span></li><li><span><kbd>↑</kbd><kbd>↓</kbd></span><span>Volume</span></li><li><span><kbd>S</kbd></span><span>Stop</span></li><li><span><kbd>R</kbd></span><span>Repeat</span></li><li><span><kbd>Z</kbd></span><span>Shuffle</span></li><li><span><kbd>M</kbd></span><span>Mute</span></li><li><span><kbd>F</kbd></span><span>Save the song on your own CD</span></li></ul><h3 class="sub">CDs</h3><ul class="keymap"><li><span><kbd>E</kbd></span><span>Open or close the tray</span></li><li><span><kbd>I</kbd></span><span>Insert a CD</span></li><li><span><kbd>B</kbd></span><span>Read the back cover up close</span></li><li><span><kbd>Alt</kbd><kbd>← →</kbd></span><span>Move a CD on the shelf, in Insert CD</span></li></ul><h3 class="sub">Decks and view</h3><ul class="keymap"><li><span><kbd>V</kbd></span><span>Camera: close, normal, wide</span></li><li><span><kbd>Page Up</kbd><kbd>Page Down</kbd></span><span>Up and down the decks, in Close-up</span></li><li><span><kbd>Drag</kbd></span><span>Turn a knob, move a slider, carry a CD</span></li><li><span><kbd>Drag a deck</kbd></span><span>To another place in the stack</span></li><li><span><kbd>Click</kbd><kbd>Scroll</kbd></span><span>One step of a knob at a time</span></li><li><span><kbd>Double-click</kbd></span><span>Put a knob back to the middle</span></li><li><span><kbd>Right-drag</kbd></span><span>Near the hi-fi: move the picture</span></li><li><span><kbd>Esc</kbd></span><span>Leave the closer look or close a window</span></li></ul><h3 class="sub">With a case in your hand</h3><ul class="keymap"><li><span><kbd>←</kbd><kbd>→</kbd><kbd>↑</kbd><kbd>↓</kbd></span><span>Turn it</span></li><li><span><kbd>+</kbd><kbd>−</kbd></span><span>Nearer or farther</span></li><li><span><kbd>Enter</kbd></span><span>Open or close the case</span></li><li><span><kbd>R</kbd></span><span>Set it straight again</span></li><li><span><kbd>Esc</kbd></span><span>Put it down</span></li></ul></div><div class="fingers"><h3 class="sub">Fingers</h3><ul class="keymap"><li><span><kbd>Tap</kbd></span><span>Press a key, or take a CD</span></li><li><span><kbd>Drag</kbd></span><span>Turn a knob or move a slider</span></li><li><span><kbd>Drag the room</kbd></span><span>Look around</span></li><li><span><kbd>Drag a deck</kbd></span><span>To another place in the stack. From near by, hold it first</span></li><li><span><kbd>Pinch</kbd></span><span>Nearer or farther</span></li><li><span><kbd>Two fingers</kbd></span><span>Near the hi-fi: move the picture</span></li></ul><h3 class="sub">With a case in your hand</h3><ul class="keymap"><li><span><kbd>Drag</kbd></span><span>Turn it</span></li><li><span><kbd>Pinch</kbd></span><span>Nearer or farther</span></li><li><span><kbd>Tap</kbd></span><span>Open or close the case</span></li></ul></div></div>
     <div id="rooms" popover role="group" aria-label="Room"></div>
     <div id="gallery" popover role="group" aria-labelledby="galleryh"><h2 id="galleryh">Build your own system</h2><p id="galsay" class="glass" role="status"></p><p>The music travels through these, from the CD to your ears:</p><div id="path"></div><p>Drag a deck up or down to change the order.</p><div id="theme" class="row"></div><div id="kinds" class="row"></div><div id="cards"></div></div>
     <section id="look" aria-live="polite" aria-label="About this machine" hidden></section>
@@ -101,9 +103,11 @@
   <aside aria-label="Disc and sound">
     <div id="monitor" hidden><div id="yt"></div></div>
     <div class="pad">
-      <div class="plate"><b>PHLENG</b>Disc information<i></i><button id="hide" type="button">Hide</button></div>
-      <div id="readout" class="glass"><canvas id="vfdview" width="1488" height="552" aria-hidden="true"></canvas><p id="now" hidden></p><h1 id="title"></h1><p id="sub"></p><dl id="facts"></dl></div>
+      <nav id="jump" class="row" aria-label="Decks in your stack, from the top"></nav>
+      <div class="plate" id="cdplate"><b>CD-257</b><span>CD player</span><i></i><button id="hide" type="button">Hide</button></div>
+      <div id="readout" class="glass"><canvas id="vfdview" data-face="vfd" width="1488" height="552" aria-hidden="true"></canvas><p id="now" hidden></p><h1 id="title"></h1><p id="sub"></p><dl id="facts"></dl></div>
       <div id="keys"></div>
+      <div class="row" id="cdkeys"><button class="key" type="button" data-act="power">Power</button><button type="button" data-act="time">Time played or left</button><button type="button" data-act="fav" data-model="cd2">♥ Save this song</button></div>
       <label class="sl">Track <input class="led" id="seek" type="range" min="0" max="1000" value="0"><output id="tout">0:00</output></label>
       <label class="sl">Volume <input class="led" id="vol" type="range" min="0" max="1" step="any"><output id="vout"></output></label>
       <div class="plate"><b>TRACKS</b><i></i></div>
@@ -111,42 +115,56 @@
       <p class="note" id="guess" style="margin:10px 0 0" hidden>These songs were read from the back cover, so some names may be misspelled and the start times are estimates. You can correct them under Change the tracklist.</p>
       <p class="note" id="fxnote" style="margin:24px 0 0"></p>
       <section id="sec-eq">
-      <div class="plate"><b>EQ-18</b>Equalizer<i></i></div>
-            <label class="sl" style="grid-template-columns:96px 1fr">Preset <select id="preset"></select></label>
-      <div id="eqbox"><canvas id="eqview" class="glass" width="1400" height="660" aria-hidden="true"></canvas><p class="note" id="eqhint"></p></div>
-      <div id="toggles" class="row"></div>
-      <div id="knobs"></div>
+      <div class="plate"><b>EQ-18</b><span>Graphic equalizer</span><i></i></div>
+      <div id="eqbox"><canvas id="eqview" data-face="spec" class="glass" width="1400" height="660" aria-hidden="true"></canvas><p class="note" id="eqhint" data-model="eq"></p></div>
+      <div class="row"><span id="toggles"></span><button class="key" type="button" data-act="eqin" data-model="eq2">Curve in</button><button class="key" type="button" data-act="eqview" data-model="eq2">Window shows the music</button><button type="button" data-act="eqflat">Flat</button><button type="button" data-act="eqrev" data-model="eq2">Curve reverse</button></div>
+      <h3 class="sub">Ready-made curves</h3>
+      <label class="sl" style="grid-template-columns:96px 1fr">Preset <select id="preset"></select></label>
+      <div class="row"><button type="button" data-act="eqprev">◀ Previous</button><button type="button" data-act="eqnext">Next ▶</button><button class="key" type="button" data-act="eqp:Vocal" data-model="eq2">Vocal</button><button class="key" type="button" data-act="eqp:Bass lift" data-model="eq2">Bass</button><button class="key" type="button" data-act="eqp:Live hall" data-model="eq2">Live</button></div>
+      <div data-model="eq2"><h3 class="sub">Seven bands</h3><div id="eqwknobs"></div></div>
+      <h3 class="sub">Input level</h3>
+      <div id="knobs" data-model="eq"></div>
+      <div class="row" data-model="eq2"><button class="key" type="button" data-act="pre:0">0 dB</button><button class="key" type="button" data-act="pre:-0.5">-6 dB</button><button class="key" type="button" data-act="pre:-1">-12 dB</button></div>
+      <div data-model="eq2"><h3 class="sub">Memory for your curves</h3><div class="row"><button class="key" type="button" data-act="eqmem">Memory</button><button class="key" type="button" data-act="eqm:0">1</button><button class="key" type="button" data-act="eqm:1">2</button><button class="key" type="button" data-act="eqm:2">3</button></div></div>
       </section>
       <section id="sec-sa">
-      <div class="plate"><b>SA-90</b>Spectrum analyzer<i></i></div>
-      <canvas id="saview" class="glass" width="1640" height="600" aria-hidden="true"></canvas>
-      <div id="sakeys" class="row" style="margin:8px 0"></div>
-      <div class="row" role="group" aria-label="Side" style="margin:8px 0"><button class="key" type="button" id="m-L">Left</button><button class="key" type="button" id="m-LR">Left + right</button><button class="key" type="button" id="m-R">Right</button></div>
+      <div class="plate"><b>SA-90</b><span>Spectrum analyzer</span><i></i></div>
+      <canvas id="saview" data-face="sa" class="glass" width="1640" height="600" aria-hidden="true"></canvas>
+      <div id="sakeys" class="row"></div>
+      <h3 class="sub">Side shown</h3>
+      <div class="row" role="group" aria-label="Side"><button class="key" type="button" id="m-L">Left</button><button class="key" type="button" id="m-LR">Left + right</button><button class="key" type="button" id="m-R">Right</button></div>
       <div id="saknobs"></div>
       </section>
       <section id="sec-sp">
-      <div class="plate"><b>SP-1000</b>Sound processor<i></i></div>
-      <canvas id="spview" class="glass" width="2004" height="864" aria-hidden="true"></canvas>
+      <div class="plate"><b>SP-1000</b><span>Sound processor</span><i></i></div>
+      <canvas id="spview" data-face="disp" class="glass" width="2004" height="864" aria-hidden="true"></canvas>
+      <div class="row"><span id="spkeys"></span><button class="key" type="button" data-act="dyn">Dynamics</button><button class="key" type="button" data-act="user">Your own version</button><button class="key" type="button" data-act="dim">Dimmer</button></div>
       <label class="sl" style="grid-template-columns:96px 1fr">Sound field <select id="field"></select></label>
       <label class="sl" style="grid-template-columns:96px 1fr">Sampling <select id="fs"><option value="0">As the disc has it</option><option value="32">32 kHz</option><option value="44">44.1 kHz</option><option value="48">48 kHz</option></select></label>
-      <div id="spkeys" class="row" style="margin:8px 0"></div>
+      <h3 class="sub">Room</h3>
       <div id="spknobs"></div>
+      <h3 class="sub">Echo</h3>
+      <div id="echoknobs"></div>
+      <h3 class="sub">Tone and dynamics</h3>
+      <div id="toneknobs"></div>
       <div class="row"><button id="spflat" type="button">Make the tone flat</button></div>
-      <details><summary>Parametric equalizer</summary><div id="peqknobs"></div></details>
+      <details><summary>Parametric equalizer</summary><div id="peqknobs"></div><div class="row"><button type="button" id="slope0"></button><button type="button" id="slope1"></button><button type="button" id="slope2"></button></div></details>
       </section>
       <section id="sec-am">
-      <div class="plate"><b>AM-58</b>Stereo amplifier<i></i></div>
-      <div id="amkeys" class="row" style="margin:8px 0"></div>
+      <div class="plate"><b>AM-58</b><span>Stereo amplifier</span><i></i></div>
+      <canvas id="amview" data-face="watts" class="glass" width="1380" height="300" aria-hidden="true"></canvas>
+      <div class="row"><span id="amkeys"></span><button class="key" type="button" data-act="mute">Muting</button><button type="button" data-act="ammode" id="m-mode">Mode</button></div>
+      <h3 class="sub">Tone and balance</h3>
       <div id="amknobs"></div>
       </section>
       <section id="sec-rv">
-      <div class="plate"><b>RV-303</b>Reverberation amplifier<i></i></div>
-      <canvas id="revview" class="glass" width="1170" height="420" aria-hidden="true"></canvas>
+      <div class="plate"><b>RV-303</b><span>Reverberation amplifier</span><i></i></div>
+      <canvas id="revview" data-face="rev" class="glass" width="1170" height="420" aria-hidden="true"></canvas>
+      <div id="revkey" class="row"></div>
       <label class="sl" style="grid-template-columns:96px 1fr">Room <select id="revprog"></select></label>
-      <div id="revkey" class="row" style="margin:8px 0"></div>
       <div id="revknobs"></div>
       </section>
-      <details><summary>How far one step of a knob goes</summary>
+      <details id="steps"><summary>How far one step of a knob goes</summary>
       <label class="step">Equalizer and tone step <input class="t" id="s-db" type="number" min="0.1" max="6" step="0.1" inputmode="decimal">dB</label>
       <div id="chips" class="row"></div>
       <label class="step">Volume, balance and width step <input class="t" id="s-pc" type="number" min="1" max="20" step="1" inputmode="numeric">%</label>
@@ -157,9 +175,6 @@
         <div class="row" style="margin-top:8px"><button id="apply" type="button">Use this tracklist</button></div>
       </details>
       <div class="row" style="margin-top:14px"><a id="ytlink" class="btn" target="_blank" rel="noopener" href="#">Open on YouTube</a><button id="newcover" type="button">Change the front</button><button id="newback" type="button">Change the back</button><button id="newdisc" type="button">Change the disc</button><button id="del" type="button">Remove from the box</button></div>
-      <div class="plate"><b>KEYS</b>Keyboard and mouse<i></i></div>
-      <ul class="keymap"><li><kbd>Space</kbd><span>Play or pause</span></li><li><kbd>S</kbd><span>Stop</span></li><li><kbd>←</kbd><kbd>→</kbd><span>Previous, next track</span></li><li><kbd>↑</kbd><kbd>↓</kbd><span>Volume</span></li><li><kbd>M</kbd><span>Mute</span></li><li><kbd>Z</kbd><span>Shuffle</span></li><li><kbd>R</kbd><span>Repeat</span></li><li><kbd>E</kbd><span>Open or close the tray</span></li><li><kbd>I</kbd><span>Insert a CD</span></li><li><kbd>B</kbd><span>Read the back cover up close</span></li><li><kbd>F</kbd><span>Save the song on your own CD</span></li><li><kbd>V</kbd><span>Camera: close, normal, wide</span></li><li><kbd>Page Up</kbd><kbd>Page Down</kbd><span>Up and down along the decks, in Close-up</span></li></ul>
-      <ul class="keymap"><li><kbd>Drag</kbd><span>Turn a knob, move a slider, carry a CD</span></li><li><kbd>Click</kbd><kbd>Scroll</kbd><span>Move a knob one step at a time</span></li><li><kbd>Right-drag</kbd><span>Near the hi-fi: move the picture up, down and sideways</span></li><li><kbd>Drag a deck</kbd><span>Up or down, to another place in the stack</span></li><li><kbd>Double-click</kbd><span>Put a knob back to the middle</span></li></ul>
     </div>
   </aside>
 </main>
@@ -200,7 +215,7 @@
 <dialog id="hello" aria-labelledby="helloh">
   <svg id="hellocd" viewBox="0 0 200 200" aria-hidden="true"><defs><linearGradient id="cdg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f3f6f7"/><stop offset=".3" stop-color="#a9b6bb"/><stop offset=".5" stop-color="#e6d9ee"/><stop offset=".65" stop-color="#bfe0e6"/><stop offset="1" stop-color="#8d9a9f"/></linearGradient></defs><circle cx="100" cy="100" r="96" fill="url(#cdg)" stroke="#dfe7e9" stroke-width="2"/><path d="M100 100 40 28A94 94 0 0 1 84 7Z" fill="#fff" opacity=".45"/><path d="m100 100 60 72a94 94 0 0 1-44 21Z" fill="#fff" opacity=".35"/><circle cx="100" cy="100" r="36" fill="#c9d3d6" stroke="#8d9a9f"/><circle cx="100" cy="100" r="14" fill="#1b1e20" stroke="#eef3f4" stroke-width="3"/></svg>
   <h2 id="helloh"><b lang="km">សួស្តី!</b> Welcome to Phleng</h2>
-  <p>Remember taking a CD out of its case and waiting for the first song? Here you can do it again.</p><p>Pick one up, open it and press play. You learn it by doing it, in about two minutes.</p>
+  <p>Remember taking a CD out of its case and waiting for the first song? Here you can do it again.</p><p>Pick one up, open it and press play. You learn it by doing it, in about three minutes.</p><p>Build your own hi-fi: choose the decks, stack them in your order, and play your CDs.</p>
   <div class="row"><button class="main" id="hellogo" type="button">Show me how</button><button id="hellono" type="button">I’ll look around myself</button></div>
 </dialog>
 <dialog id="cropdlg" aria-labelledby="croph">

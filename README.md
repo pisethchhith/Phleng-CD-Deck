@@ -16,7 +16,7 @@ The same folder works as a website on [Vercel](https://vercel.com). Import this 
 
 ## Use it
 
-- **First visit**: a welcome and a short tour in twelve steps, only for somebody who was never here before; each step waits until you have done it in the room. The **?** button shows it again.
+- **First visit**: a welcome and a short tour in fifteen steps (it also shows moving and choosing decks and the side panel), only for somebody who was never here before; each step waits until you have done it in the room. The **?** button shows it again.
 - **Insert CD**: choose audio files, a folder, or a YouTube link. A playlist link becomes one CD, each video a song (up to 100; public or unlisted). The blank CD in the box does the same.
 - **Save songs you love**: ♡ Save under the hi-fi, or the heart beside a song in the list (or F). They go onto your own CD, **My favourites**, which is made with the first one; out of a long album video only that song is played. Press the heart again to take a song off. Songs from your own files can't be saved there yet.
 - **Mixtape**: in Insert CD, paste YouTube songs one after another, put them in order and burn them onto one CD. **Add songs to this CD** in the panel does the same for a CD with one song or a playlist. The songs keep playing from YouTube; nothing is downloaded.
@@ -42,6 +42,10 @@ The same folder works as a website on [Vercel](https://vercel.com). Import this 
 - **Number keys** (CD-939): 0 to 9, as on a real player. Press 1 and then 2 for song 12; the number flashes while it waits 2.5 seconds for a second digit (`keyIn` in `app/names.js`, `press` in `app/controls.js`).
 - **Keys, not sliders** (EQ-7): the blue rockers are V-shaped and only pressed, and CURVE / SPECTRUM is one switch that rocks, its chosen half staying in.
 - **News of your stack**: a short line says where a deck moved to, or that one was added or taken out. Take out while looking closer puts the view away, so that you see it leave.
+- **Keys**: the button beside Gallery lists what the keyboard and mouse do; on a touch screen it says Touch and shows the finger moves.
+- **The side panel is your stack**: the same decks in the same order, each with its own display and every control it has; a row of names at the top jumps to each (`panelFollows` in `app/gallery.js`).
+- **Messages of the EQ-7**: a title, and under it the explanation, which runs past when it is long.
+- **A quiet drive**: the disc being read is only a whisper behind the clicks of the keys (`SOFT` in `app/machine-sounds.js`).
 - **Black or silver**: in the gallery, for the whole stack or for each machine by itself. Each machine has its own materials (`suit` in `scene/machine-parts.js`), its silver colours stand at the top of its file.
 - **Look closer**: click the front of a machine, or choose it in the gallery, and it comes to you. Drag to turn it, right-drag or two fingers to move it, scroll or pinch to come nearer, click any button to read what it does, Esc to put it back. Beside it stands what it is and how it works, in simple words. The texts are in `app/catalog.js`; a new machine is one more entry there and a file in `scene/`.
 - **Every machine has its own power**: with the equalizer, the processor or the reverberation amplifier off, the music passes it by unchanged. Source direct passes by all three. The volume always works. All of them work on your own files, and on YouTube once live sound is on.

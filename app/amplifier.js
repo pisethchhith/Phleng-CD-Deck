@@ -335,7 +335,9 @@ export function reflect() {
     standby: !fx.dsp,
     dyn: fx.dsp && fx.comp > 0,
     main: fx.dsp && st.page < 3,
-    second: fx.dsp && st.page > 3 && st.page < 7
+    second: fx.dsp && st.page > 3 && st.page < 7,
+    dim: fx.dim,
+    user: fx.dsp && fx.usr
   });
   for (const k of ['satape', 'saout', 'sanoise']) S.led[k] = S.held[k] = fx.sapow && fx[k];
   S.held.sapow = fx.sapow;
@@ -371,6 +373,17 @@ export function reflect() {
     turn(k, angle(k));
   }
   pair().forEach((k, i) => turn(i ? 'pb' : 'pa', angle(k)));
+  // the side panel's keys light as the machine's lamps do
+  for (const b of document.querySelectorAll('aside [data-act]'))
+    if (b.dataset.act in S.led) b.setAttribute('aria-pressed', !!S.led[b.dataset.act]);
+  SEVEN.forEach((b, i) => {
+    const r = $('k-eqw' + i);
+    if (!r) return;
+    r.value = bands[b];
+    $('o-eqw' + i).textContent = `${sign(bands[b], 1)} dB`;
+  });
+  $('m-mode').textContent = `Mode: ${MODES[fx.ammode]}`;
+  for (const b of [0, 1, 2]) $('slope' + b).textContent = `${NAMES['g' + b]}: Q ${SLOPES[fx['q' + b]]}`;
   turn('vol', 2.35 - st.vol * 4.7);
   $('vol').value = st.vol;
   $('vout').textContent = Math.round(st.vol * 100);
@@ -474,6 +487,13 @@ const tell = (t, on = 'sp', ms = 2200) => {
   st.msg = '';
   st[on + 'Msg'] = t;
   st[on + 'T'] = performance.now() + ms;
+  if (on !== 'eq') return;
+  // the EQ-7 shows it on two lines: a short title, and under it the rest, which runs past when it is too long
+  const [title, ...rest] = t.split(/  +|: | (?=(?:on|off)$)/),
+    more = rest.join(' ');
+  st.eqLines = [/Hz/.test(title) ? title : title.toUpperCase(), more && more[0].toUpperCase() + more.slice(1)];
+  st.eqAt = performance.now();
+  st.eqT = st.eqAt + Math.min(9000, Math.max(ms, 2200 + (more.length * 22 - 520) / 0.154)); // long enough to be read once
 }; // a setting is announced on the machine it belongs to, so the CD player keeps showing the song
 const ytNote = () => {
   if (src() === yt && !live.on) {
@@ -635,20 +655,20 @@ export function curve7(a) {
     fx.eq = fx.eq.map(x => -x || 0);
     if (toneLinked()) for (const g of ['g0', 'g1', 'g2']) fx[g] = -fx[g] || 0;
     fx.preset = 'Custom';
-    tell('The curve upside down', 'eq');
+    tell('Reverse: the curve upside down', 'eq');
   } else if (k === 'eqmem') {
     st.eqarm = !st.eqarm;
-    tell(st.eqarm ? 'Now press 1, 2 or 3 to keep this curve' : 'Not kept', 'eq', 5000);
+    tell(st.eqarm ? 'Memory: press 1, 2 or 3 to keep this curve' : 'Not kept', 'eq', 5000);
   } else if (st.eqarm) {
     st.eqarm = false;
     fx.eqmem = fx.eqmem.map((m, i) => (i === +v ? bandsShown().map(x => +x.toFixed(2)) : m));
-    tell(`Your curve is kept in memory ${+v + 1}`, 'eq');
+    tell(`Memory ${+v + 1}: your curve is kept`, 'eq');
   } else if (fx.eqmem[v]) {
     fx.eq = [...fx.eqmem[v]];
     noPeq();
     fx.preset = 'Custom';
-    tell(`Memory ${+v + 1}`, 'eq');
-  } else tell(`Memory ${+v + 1} is empty. Press MEMORY first, then ${+v + 1}`, 'eq', 5000);
+    tell(`Memory ${+v + 1}: your curve is back`, 'eq');
+  } else tell(`Memory ${+v + 1}: empty. Press MEMORY, then ${+v + 1}, to keep a curve here`, 'eq', 5000);
   ytNote();
   reflect();
 }

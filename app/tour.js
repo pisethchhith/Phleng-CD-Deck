@@ -5,6 +5,7 @@ import {amp} from './amplifier.js';
 import {$, clamp, node, store} from './helpers.js';
 import {openAdd} from './insert.js';
 import {discs, FATHER} from './library.js';
+import {open} from './panel.js';
 import {sound} from './machine-sounds.js';
 import {roomId, seeAllDecks, shotId, useShot} from './room.js';
 import {live} from './sources.js';
@@ -43,7 +44,7 @@ const STEPS = [
         (live.on && !live.win.desk ? 'Keep the small sound window open: the music comes out of it. ' : '') +
         'Drag the big volume knob up or down.',
       at: () => 'vol',
-      lost: 'Press Show panel and turn the volume up there. Its big knob is on the sound processor, which is not in your stack now.',
+      lost: 'Press Show panel and turn the volume up there. No deck in your stack has a big volume knob now.',
       begin: () => {
         tour.from = st.vol;
       },
@@ -74,6 +75,46 @@ const STEPS = [
       ok: () => shotId !== tour.from
     },
     {
+      h: 'Move a deck',
+      t: 'Drag a deck up or down. The others make room.',
+      at: () => {
+        const l = decks(),
+          mid = (l.length - 1) / 2; // the one in the middle first: it can go both ways
+        return [...l].sort((a, b) => Math.abs(l.indexOf(a) - mid) - Math.abs(l.indexOf(b) - mid));
+      },
+      spot: l => l.reduce((p, id) => p || deck.grip(id), null),
+      skip: () => decks().length < 2,
+      begin: () => {
+        if (innerWidth <= 860) {
+          open(false); // with the panel below the picture, a finger moving up or down scrolls the page
+          scrollTo(0, 0);
+        }
+        if (shotId !== 'normal') useShot('normal'); // near by, a drag turns the view
+        tour.from = decks().join();
+      },
+      ok: () => decks().join() !== tour.from
+    },
+    {
+      h: 'Choose your decks',
+      t: 'Press Gallery. Swap a deck for another model, add one or take one out.',
+      css: 'gallery',
+      later: 1,
+      begin: () => {
+        tour.from = decks().sort().join();
+      },
+      ok: () => decks().sort().join() !== tour.from
+    },
+    {
+      h: 'Everything in one place',
+      t: () =>
+        $('app').classList.contains('closed')
+          ? 'Press Show panel, then press the name of a deck to see all its settings.'
+          : 'Press the name of a deck at the top of the panel to see all its settings.',
+      css: 'panel',
+      later: 1,
+      ok: () => tour.did
+    },
+    {
       h: 'Visit the other room',
       t: 'Press the button at the top left and choose another room.',
       css: 'room',
@@ -99,6 +140,10 @@ const STEPS = [
     }
   ],
   PLAY = 4;
+const decks = () => store.get('stack', []); // your stack from below, as the gallery keeps it
+$('jump').addEventListener('click', e => {
+  if (e.target.closest('button') && STEPS[tour.i]?.css === 'panel') tour.did = true;
+});
 const HELP = 'If you forget something, press the ? button at the top right to take the tour again.';
 const fingers = t => (FINGER ? t.replace(/\b(c)lick/gi, (_, c) => (c === 'C' ? 'Tap' : 'tap')) : t);
 const words = s => (typeof s.t === 'function' ? s.t() : s.t);
@@ -107,6 +152,7 @@ function tourTo(i) {
   tour.pulled = 0;
   tour.next = 0;
   tour.did = false;
+  if (STEPS[i]?.skip?.()) return tourTo(i + 1);
   const s = STEPS[i],
     end = i === STEPS.length;
   $('app').className = $('app').className.replace(/\s*\bt-\w+/g, '');
@@ -160,7 +206,7 @@ function tourTick() {
     return;
   }
   if ($('dlg').open) tour.did = true;
-  const p = s.at && !st.busy && deck.where(s.at());
+  const p = s.at && !st.busy && (s.spot ? s.spot(s.at()) : deck.where(s.at()));
   ring.hidden = !p;
   if (s.lost && !st.busy) {
     const t = fingers(p ? words(s) : s.lost);
