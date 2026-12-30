@@ -26,12 +26,12 @@ export const st = {
 export function program(name) {
   return Object.fromEntries(Object.entries(TURN).map(([k, t]) => [k, +t.to(PROGRAMS[name][t.key]).toFixed(5)]));
 }
-/* the parametric equalizer at rest: three flat bands at 100 Hz, 1 kHz and 8 kHz */
+/* the parametric equalizer at rest: three flat bands at 67 Hz, 1 kHz and 10 kHz */
 export const FREE = Object.fromEntries(
-  [100, 1000, 8000].flatMap((f, i) => [
+  [67, 1000, 10000].flatMap((f, i) => [
     ['g' + i, 0],
     ['f' + i, +knobOf(f).toFixed(5)],
-    ['q' + i, 1]
+    ['q' + i, 0]
   ])
 );
 export const fx = Object.assign(

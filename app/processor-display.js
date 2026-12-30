@@ -1,148 +1,143 @@
 // The display of the sound processor, and the glowing window of the reverberation amplifier
 import './displays.js';
-import {BANDS} from '../scene/config.js';
+import {LAB} from '../scene/config.js';
 import {deck} from '../scene/index.js';
-import {N, pair, show} from './amplifier.js';
-import {fit, font} from './displays.js';
+import {N, show} from './amplifier.js';
+import {lampsOf} from './dot-letters.js';
 import {$, clamp} from './helpers.js';
 import {fileSrc, live} from './sources.js';
-import {FIELDS, hertz, SLOPES} from './soundfield.js';
+import {FIELDS, filterAt, hertz, SLOPES, THIRDS} from './soundfield.js';
 import {fx, st} from './state.js';
 import {src, yt} from './youtube.js';
 
-const WHITE = '#f4f1ea',
-  AMBER = '#ffc861',
-  FAINT = '#8a6a3c',
+const WHITE = '#f1f3ff',
+  AMBER = '#ffb02e',
+  RED = '#ff3b4e',
   names = Object.keys(FIELDS);
-/* What all tone controls together do at one frequency, in dB: the equalizer's sliders, the three movable bands, bass and treble */
+/* What the processor's own tone controls do at one frequency, in dB. The graphic equalizer is another machine and has its own display */
 export function curve(f) {
-  const x = Math.log2(f);
-  let v = 0;
-  if (fx.eqon && !fx.direct) {
-    let i = 0;
-    while (i < BANDS.length - 2 && BANDS[i + 1] < f) i++;
-    const p = clamp((x - Math.log2(BANDS[i])) / Math.log2(BANDS[i + 1] / BANDS[i]), 0, 1);
-    v += fx.eq[i] + (fx.eq[i + 1] - fx.eq[i]) * p;
-  }
-  if (fx.dsp && !fx.direct) {
-    if (fx.peq)
-      for (let b = 0; b < 3; b++) {
-        const o = f / hertz(fx['f' + b]) - hertz(fx['f' + b]) / f;
-        v += (fx['g' + b] * 12) / (1 + (SLOPES[fx['q' + b]] * o) ** 2);
-      }
-    v += (fx.bass * 10) / (1 + (f / 200) ** 2) + (fx.treb * 10) / (1 + (4000 / f) ** 2);
-  }
+  if (!fx.dsp || fx.direct) return 0;
+  let v = filterAt('lowshelf', 200, fx.bass * 10, 1, f) + filterAt('highshelf', 4000, fx.treb * 10, 1, f);
+  if (fx.loud) v += filterAt('lowshelf', 90, (1 - st.vol) * 9, 1, f) + filterAt('highshelf', 9000, (1 - st.vol) * 4, 1, f);
+  if (fx.peq) for (let b = 0; b < 3; b++) v += filterAt('peaking', hertz(fx['f' + b]), fx['g' + b] * 12, SLOPES[fx['q' + b]], f);
   return v;
 }
-const source = () => (st.loc !== 'in' ? 'NO CD' : src() === yt ? 'YOUTUBE' : 'CD');
+/* The text line, worded and spaced like the machine's own: 22 characters */
+const source = () => (st.loc !== 'in' ? 'No disc' : src() === yt ? 'YouTube' : 'C D'),
+  plus = (v, d = 0) => (v > 0 ? '+' : v < 0 ? '-' : ' ') + Math.abs(v).toFixed(d),
+  side = (v, a, b, n) => (Math.abs(v) < 0.01 ? '0' : (v < 0 ? a : b) + Math.round(Math.abs(v) * n)).padStart(3);
+export function line(page = st.page, b = st.band) {
+  const f = hertz(fx['f' + b]),
+    hz = f < 999.5 ? `${Math.round(f)}Hz` : f < 10000 ? `${(f / 1000).toFixed(2)}kHz` : `${(f / 1000).toFixed(1)}kHz`;
+  return [
+    () => `Room = ${show('size')} Wall = ${show('wall')}`,
+    () => `R-F = ${side(fx.seat, 'R', 'F', 50)}  L-R = ${side(fx.bal, 'L', 'R', 50)}`,
+    () => `C=${plus(fx.centre * 12)}dB  Rear=${plus(fx.rear * 12)}dB`,
+    () => `${b + 1}:${plus(fx['g' + b] * 12, 1).padStart(5)}dB ${hz.padStart(7)} Q${SLOPES[fx['q' + b]].toFixed(1)}`,
+    () => (fx.comp ? `Dynamics = CMP ${Math.round(fx.comp * 100)}%` : 'Dynamics = Linear') + (fx.drive ? ` D${plus(fx.drive * 12)}` : ''),
+    () => `Bass${plus(fx.bass * 10, 1)}  Treble${plus(fx.treb * 10, 1)}`,
+    () => `Width=${show('width')}  L-R=${side(fx.bal, 'L', 'R', 50)}`
+  ][page]();
+}
+const busy = now => now < st.spT,
+  words = now => (!busy(now) ? source() : (st.spMsg ?? line()));
 export const processorKey = now =>
-  [
-    fx.dsp,
-    fx.direct,
-    fx.sur,
-    fx.field,
-    fx.usr,
-    fx.eqon,
-    fx.eq,
-    fx.peq,
-    fx.bass,
-    fx.treb,
-    st.page,
-    st.band,
-    pair().map(k => fx[k]),
-    source(),
-    now < st.spT && st.spMsg,
-    ...[0, 1, 2].flatMap(i => [fx['g' + i], fx['f' + i], fx['q' + i]])
-  ].join();
+  [fx.dsp, fx.direct, fx.sur, fx.field, busy(now), words(now), ...THIRDS.map(f => curve(f).toFixed(1))].join();
+/* The text line in lamps, a little taller than wide; `centre`: x is its middle */
+function dots(g, s, x, y, centre) {
+  const px = Math.min(13.6, 1810 / (s.length * 6)),
+    left = centre ? x - (s.length * 6 - 1) * px * 0.5 : x,
+    lit = lampsOf(s);
+  for (const [r, c] of [
+    [1.05, 'rgba(190, 200, 255, 0.1)'], // the glow around each lamp
+    [0.45, WHITE]
+  ]) {
+    g.fillStyle = c;
+    g.beginPath();
+    for (const [i, j] of lit) {
+      const X = left + (i + 0.5) * px,
+        Y = y + (j + 0.5) * 18.6;
+      g.moveTo(X + r * px, Y);
+      g.ellipse(X, Y, r * px, r * 17, 0, 0, 7);
+    }
+    g.fill();
+  }
+}
+const print = (g, s) => (g.font = `700 ${s}px ${LAB}`); // the small words are fixed print, not lamps
 export function drawProcessor() {
   const {g, t} = deck.disp,
+    now = performance.now(),
     on = fx.dsp;
   t.needsUpdate = true;
   g.fillStyle = '#050506';
   g.fillRect(0, 0, 2004, 864);
   g.textBaseline = 'alphabetic';
   // printed on the glass, so always there
-  const X = f => 180 + ((Math.log(f) - Math.log(20)) / Math.log(1000)) * 1190,
-    Y = v => 520 - (clamp(v, -13, 13) / 12) * 150;
+  const X = f => 233 + ((Math.log(f) - Math.log(20)) / Math.log(1000)) * 1206,
+    Y = v => 432 - clamp(v, -13, 13) * 12.1; // from +12 at the top of the scale to -12 at its foot
   g.fillStyle = '#b9b5ad';
   g.textAlign = 'center';
-  font(g, 56);
+  print(g, 54);
   for (const [f, l] of [
     [20, '20'],
-    [60, '60'],
+    [40, '40'],
+    [100, '100'],
     [200, '200'],
-    [600, '600'],
+    [400, '400'],
+    [1000, '1k'],
     [2000, '2k'],
-    [6000, '6k'],
+    [4000, '4k'],
+    [10000, '10k'],
     [20000, '20k']
   ])
     g.fillText(l, X(f), 822);
-  g.fillText('SURROUND MODE', 1700, 822);
-  g.fillStyle = on ? '#2a1518' : '#120b0d';
+  g.fillText('SURROUND MODE', 1734, 822);
+  const back = g.createLinearGradient(24, 0, 1980, 724);
+  back.addColorStop(0, on ? '#2c1a1a' : '#120b0d');
+  back.addColorStop(0.4, on ? '#43211f' : '#160d0e');
+  back.addColorStop(1, on ? '#2a1a1c' : '#120b0d');
+  g.fillStyle = back;
   g.fillRect(24, 24, 1956, 724);
   if (on) {
-    const msg = performance.now() < st.spT && st.spMsg,
-      tag = (s, x, y, w) => {
-        g.fillStyle = AMBER;
-        g.fillRect(x, y - 8, w, 58);
-        g.fillStyle = '#241205';
-        g.textAlign = 'center';
-        font(g, 50);
-        g.fillText(s, x + w / 2, y + 39);
-      };
-    g.textAlign = 'left';
-    if (msg) {
-      tag('PARAMETER', 180, 48, 280);
-      g.fillStyle = WHITE;
-      g.textAlign = 'left';
-      fit(g, msg.toUpperCase(), 180, 262, 1760, 158);
-    } else {
-      tag('SOURCE', 180, 48, 200);
-      tag('SOUND', 780, 48, 170);
-      g.fillStyle = WHITE;
-      g.textAlign = 'left';
-      fit(g, source(), 180, 262, 560, 158);
-      fit(g, fx.direct ? 'DIRECT' : fx.sur ? fx.field.toUpperCase() : 'STEREO', 780, 262, 870, 158);
-      if (fx.sur && !fx.direct) {
-        g.textAlign = 'right';
-        font(g, 52);
-        g.fillText(fx.usr ? 'USER' : 'PRESET', 1950, 90);
-        font(g, 158);
-        g.fillText(names.indexOf(fx.field) + 1, 1950, 262);
+    const text = words(now);
+    dots(g, text, busy(now) ? 112 : 836, 72, !busy(now));
+    // the two scales, a mark every 3 dB
+    g.fillStyle = WHITE;
+    for (const [x, d] of [
+      [190, 1],
+      [1478, -1]
+    ]) {
+      g.fillRect(x, Y(12) - 3, 6, 24 * 12.1 + 6);
+      for (let v = -12; v <= 12; v += 3) {
+        const l = v % 6 ? 10 : 18;
+        g.fillRect(d > 0 ? x - (v % 6 ? 0 : 8) : x - l + 6, Y(v) - 3, l + (d > 0 ? 6 : 0), 6);
       }
     }
-    // the curve, in dashes like the machine's dot display, between two scales
-    g.fillStyle = WHITE;
-    for (const x of [166, 1384]) {
-      g.fillRect(x, 366, 6, 308);
-      for (let v = -12; v <= 12; v += 6) g.fillRect(x - (x < 200 ? 16 : -6), Y(v) - 3, 16, 6);
-    }
     g.textAlign = 'right';
-    font(g, 50);
-    for (const v of [12, 0, -12]) g.fillText(v > 0 ? '+' + v : v, 142, Y(v) + 18);
-    for (let i = 0; i < 46; i++) {
-      const f = 20 * 1000 ** ((i + 0.5) / 46);
-      g.fillRect(X(f) - 9, Math.round(Y(curve(f)) / 8) * 8 - 4, 18, 9);
-    }
-    if (st.page === 3 && fx.peq) {
-      // the band the knobs are turning
-      g.fillStyle = AMBER;
-      const f = hertz(fx['f' + st.band]);
-      g.fillRect(X(f) - 5, 690, 10, 26);
+    print(g, 48);
+    for (const v of [12, 6, 0, -6, -12]) g.fillText(v > 0 ? '+' + v : v, 172, Y(v) + 17);
+    for (const f of THIRDS) g.fillRect(X(f) - 11, Y(curve(f)) - 5, 22, 10); // one dash for every third of an octave
+    if (fx.direct || fx.sur) {
+      g.fillStyle = RED;
+      g.fillRect(1512, 232, 224, 48);
+      g.fillStyle = '#2a0508';
+      g.textAlign = 'center';
+      print(g, 48);
+      g.fillText(fx.direct ? 'DIRECT' : fx.usr ? 'USER' : 'PRESET', 1624, 272);
     }
     names.forEach((n, i) => {
-      const x = i < 5 ? 1440 : 1716,
-        y = 392 + (i % 5) * 70,
+      const x = i < 5 ? 1610 : 1836,
+        y = 332 + (i % 5) * 54.5,
         here = fx.sur && !fx.direct && n === fx.field;
-      g.textAlign = 'left';
-      g.fillStyle = here ? WHITE : fx.sur ? AMBER : FAINT;
-      font(g, 52);
-      font(g, 52 * Math.min(1, 236 / g.measureText(n.toUpperCase()).width)); // Live concert is printed smaller, as on the machine
+      g.textAlign = 'center';
+      g.fillStyle = fx.sur && !fx.direct ? AMBER : '#8a5f22';
+      print(g, 50);
+      print(g, 50 * Math.min(1, 206 / g.measureText(n.toUpperCase()).width)); // Live concert is printed smaller, as on the machine
       g.fillText(n.toUpperCase(), x, y);
       if (here) {
         g.strokeStyle = WHITE;
-        g.lineWidth = 5;
-        g.strokeRect(x - 12, y - 48, 258, 60);
+        g.lineWidth = 6;
+        g.strokeRect(x - 109, y - 43, 218, 53);
       }
     });
   }

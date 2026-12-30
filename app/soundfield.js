@@ -42,3 +42,29 @@ export const PAGES = [
   ['bass', 'treb'],
   ['width', 'bal']
 ];
+/* What one of the browser's sound filters does at a frequency, in dB: the same formulas the browser uses, so the graph shows what you hear */
+export function filterAt(type, at, dB, Q, f, rate = 48000) {
+  if (!dB) return 0;
+  const A = 10 ** (dB / 40),
+    w = (2 * Math.PI * at) / rate,
+    c = Math.cos(w),
+    al = type === 'peaking' ? Math.sin(w) / (2 * Q) : (Math.sin(w) / 2) * Math.SQRT2,
+    r = 2 * Math.sqrt(A) * al,
+    s = type === 'highshelf' ? -1 : 1,
+    [b0, b1, b2, a0, a1, a2] =
+      type === 'peaking'
+        ? [1 + al * A, -2 * c, 1 - al * A, 1 + al / A, -2 * c, 1 - al / A]
+        : [
+            A * (A + 1 - s * (A - 1) * c + r),
+            s * 2 * A * (A - 1 - s * (A + 1) * c),
+            A * (A + 1 - s * (A - 1) * c - r),
+            A + 1 + s * (A - 1) * c + r,
+            s * -2 * (A - 1 + s * (A + 1) * c),
+            A + 1 + s * (A - 1) * c - r
+          ],
+    x = Math.cos((2 * Math.PI * f) / rate),
+    power = (a, b, d) => a * a + b * b + d * d + 2 * (a * b + b * d) * x + 2 * a * d * (2 * x * x - 1);
+  return 10 * Math.log10(power(b0, b1, b2) / power(a0, a1, a2));
+}
+/* The 31 points of the machine's graph: a third of an octave apart, 20 Hz to 20 kHz */
+export const THIRDS = Array.from({length: 31}, (_, i) => 1000 * 2 ** ((i - 17) / 3));

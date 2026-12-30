@@ -342,7 +342,7 @@ const val = k => (k === 'vol' ? st.vol : k.startsWith('eq') ? fx.eq[+k.slice(2)]
 export function put(k, v) {
   // snaps to the step, stores and announces
   const eq = k.startsWith('eq'),
-    s = eq ? STEP.db : k in DB ? STEP.db / DB[k] : STEP.pc / 100,
+    s = eq ? STEP.db : /^g\d$/.test(k) ? 0.1 / 12 : /^f\d$/.test(k) ? 1 / 90 : k in DB ? STEP.db / DB[k] : STEP.pc / 100, // the parametric bands move in tenths of a dB and 91 places, as on the machine
     lo = eq ? -RANGE : upward(k) ? 0 : -1,
     hi = eq ? RANGE : 1;
   v = +clamp(Math.round(v / s) * s, lo, hi).toFixed(5) || 0;
@@ -362,12 +362,27 @@ export function put(k, v) {
       fx.usr = true; // changed by you: kept as your own version of this field
       fx.user = {...fx.user, [fx.field]: Object.fromEntries(OWN.map(o => [o, fx[o]]))};
     }
-    tell(`${NAMES[k]}  ${show(k)}`, k === 'pre' ? 'eq' : 'sp');
+    if (k.startsWith('rev')) tell(`${NAMES[k]}  ${show(k)}`, 'rv');
+    else if (k === 'pre') tell(`${NAMES[k]}  ${show(k)}`, 'eq');
+    else {
+      turnTo(k);
+      page(`${NAMES[k]}  ${show(k)}`);
+    }
     ytNote();
   }
   reflect();
   return s;
 }
+/* The display and the two knobs go along with what is being changed, also from the side panel */
+function turnTo(k) {
+  const [, p, b] = k.match(/^([gf])(\d)$/) || [0, k];
+  if (b) st.band = +b;
+  if (!PAGES[st.page].includes(p)) st.page = PAGES.findIndex(l => l.includes(p));
+}
+const page = t => {
+  tell(t, 'sp', 5000);
+  st.spMsg = null; // the display writes the pair in the machine's own words
+};
 export function knob(k, d, notch) {
   if (k === 'pa' || k === 'pb') {
     if (!fx.dsp) return say(OFF);
@@ -443,14 +458,13 @@ export function processor(a) {
   if (a === 'slope') {
     st.page = 3;
     fx['q' + st.band] = (fx['q' + st.band] + 1) % 4;
-    tell(`${['Low', 'Mid', 'High'][st.band]} band slope ${fx['q' + st.band] + 1}`);
-  } else if (a === 'dim') fx.dim = !fx.dim;
-  else
-    tell(
-      pair()
-        .map(k => `${NAMES[k].replace(' at', '')} ${show(k)}`)
-        .join('  ')
-    );
+  }
+  if (a === 'dim') fx.dim = !fx.dim;
+  else {
+    const said = pair().map(k => `${NAMES[k].replace(' at', '')} ${show(k)}`);
+    if (st.page === 3) said.push(`Q ${SLOPES[fx['q' + st.band]]}`);
+    page(said.join('  '));
+  }
   reflect();
 }
 export function preset(n) {
