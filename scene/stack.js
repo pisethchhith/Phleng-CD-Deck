@@ -12,7 +12,7 @@ import {on, orbit, setSettle, setStill, wakeUp} from './view.js';
 
 /* from below. y: where it is now, v: how fast it falls, go: 0 in the stack, 1 carried away */
 export const MACHINES = Object.fromEntries(
-  Object.entries({rv: V, sp: A, eq: E, sa: Q, cd: C}).map(([id, {u, h}]) => [id, {u, h, y: 0, v: 0, go: 0, inn: true}])
+  Object.entries({rv: V, sp: A, eq: E, sa: Q, cd: C}).map(([id, {u, h, wear}]) => [id, {u, h, wear, y: 0, v: 0, go: 0, inn: true}])
 );
 const GAP = 0.15, // the height of the feet
   AWAY = 13, // how far towards you a machine is carried

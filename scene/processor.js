@@ -1,20 +1,33 @@
 // The digital sound processor, after a front drawing of the Sony TA-E1000ESD (1989): every part stands where it is on the machine
-import {brand, btn, GOLD, jack, K, knob, lamp, screen, unit, rear} from './machine-parts.js';
+import {brand, btn, jack, K, knob, lamp, screen, unit, rear} from './machine-parts.js';
 import * as THREE from 'three';
 import {AMP, F, W} from './config.js';
-import {dark, M, mesh, quiet, rb, shell, shiny, silver} from './materials.js';
+import {dark, M, mesh, quiet, rb, shiny, silver} from './materials.js';
 import {grain, tex} from './textures.js';
 
 const satin = shiny({color: '#35363b', metalness: 0.6, roughness: 0.32}, 0.8),
   key = shiny({color: '#5a5b62', metalness: 0.45, roughness: 0.32}),
   pit = M({color: '#050506', roughness: 0.6}),
-  side = tex(grain('#4a1f16', '#1d0905', '#7a3d28'));
-side.rotation = Math.PI / 2; // the grain stands upright, as on the real side panels
-export const A = unit(AMP, M({map: side, roughness: 0.42, clearcoat: 0.4}), {skin: satin, sheet: 0.075});
-mesh(new THREE.BoxGeometry(W, 0.04, 3.4), shell, 0, A.h - 0.03, -0.02, A.u);
+  panel = (...tones) => {
+    const map = tex(grain(...tones));
+    map.rotation = Math.PI / 2; // the grain stands upright, as on the real side panels
+    return M({map, roughness: 0.42, clearcoat: 0.4});
+  };
+// in silver it follows the Pioneer SA-5800: a bright brushed front between walnut, under a dark grille
+export const A = unit(AMP, panel('#4a1f16', '#1d0905', '#7a3d28'), {
+  skin: satin,
+  key,
+  silver: {skin: '#cbcfd2', body: '#3a3835', key: '#dedcd7', side: panel('#6b4630', '#3b2214', '#936a4b')}
+});
+mesh(new THREE.BoxGeometry(W, 0.04, 3.4), A.suit.body, 0, A.h - 0.03, -0.02, A.u);
 for (let i = 0; i < 24; i++) quiet(mesh(new THREE.BoxGeometry(1.9, 0.01, 0.045), dark, 0, A.h - 0.008, -1.2 + i * 0.1, A.u));
 const text = (s, x, y, size = 0.034, o) => A.label(s, x, y, size, o),
-  press = (n, tip, x, y, w = 0.14, h = 0.07) => btn(A, n, tip, x, y, w, h, key);
+  press = (n, tip, x, y, w = 0.14, h = 0.07) => btn(A, n, tip, x, y, w, h),
+  named = (n, tip, x, y, w, h) => {
+    const on = press(n, tip, x, y, w, h); // its name is printed on the key itself
+    A.print(x, y, w, h, {on});
+    return on;
+  };
 
 /* left: name, power, standby, headphones */
 rear(A, 'SP-1000', [
@@ -25,7 +38,7 @@ rear(A, 'SP-1000', [
   ['TO SPEAKERS', 1, 0.95]
 ]);
 brand(A, -1.98, 1.5, 0.07);
-press('dsp', 'Power of the sound processor. Off: the music passes it by', -1.9, 1.3, 0.24, 0.16);
+named('dsp', 'Power of the sound processor. Off: the music passes it by', -1.9, 1.3, 0.24, 0.16);
 text('POWER', -1.9, 1.3);
 text('ON/STANDBY', -1.9, 1.178, 0.03);
 quiet(mesh(rb(0.21, 0.13, 0.014, 0.01), pit, -1.9, 1.03, F, A.u));
@@ -63,7 +76,7 @@ quiet(mesh(rb(0.602, 0.098, 0.018, 0.008), pit, 0.884, 1.37, F, A.u));
   ['fielddown', '▽', 'Previous sound field', 0.884],
   ['fieldup', '△', 'Next sound field', 1.078]
 ].forEach(([n, l, t, x]) => {
-  press(n, t, x, 1.37, 0.189, 0.076);
+  named(n, t, x, 1.37, 0.189, 0.076);
   text(l, x, 1.37, l.length > 1 ? 0.024 : 0.04, l.length > 1 ? {max: 0.142} : {f: 'system-ui,sans-serif'});
 });
 
@@ -81,6 +94,7 @@ export const disp = screen(
   'The display. Press EQ BAND and turn the two small knobs to change the line'
 );
 quiet(mesh(rb(0.93, 0.76, 0.03, 0.012), satin, 0.71, 0.859, F, A.u));
+A.print(0.71, 0.859, 0.93, 0.76, {at: 0.0165});
 [
   ['ROOM SIZE', 'WALL', 1.115],
   ['SEAT REAR-FRONT', 'SEAT LEFT-RIGHT', 1.035],
@@ -127,27 +141,28 @@ quiet(mesh(new THREE.BoxGeometry(W - 0.03, 0.13, 0.012), pit, 0, 0.408, F, A.u))
   ].map(([f, l]) => ['field:' + f, l, `Sound field: ${f}. Press it again to switch it off`])
 ].forEach(([n, l, t], i) => {
   const x = -1.459 + 0.0938 + i * 0.1876;
-  press(n, t, x, 0.41, 0.17, 0.085);
+  const on = named(n, t, x, 0.41, 0.17, 0.085);
   text(l, x, 0.404, 0.029, {max: 0.135});
-  lamp(A, n, x, 0.444, '#ffb03a', [0.05, 0.007]);
+  lamp(A, n, x, 0.444, '#ffb03a', [0.05, 0.007], on);
 });
 
 /* the door at the bottom stands a little forward */
 mesh(rb(W - 0.01, 0.335, 0.08, 0.012), satin, 0, 0.17, F + 0.025, A.u);
+A.print(0, 0.17, W - 0.02, 0.33, {at: 0.0665});
 for (let j = 0; j < 7; j++)
-  for (let i = 0; i < 6 - Math.abs(j - 3) * 0.6; i++) text('•', -2.06 + i * 0.026, 0.275 - j * 0.026, 0.022, {c: GOLD});
-text('DIGITAL SIGNAL PROCESSOR', 0, 0.255, 0.04, {c: GOLD});
-text('HI-RESOLUTION SOUNDFIELD', 0, 0.19, 0.026, {c: GOLD});
-A.label('SP-1000', 0, 0.1, 0.075, {c: GOLD, w: 600});
+  for (let i = 0; i < 6 - Math.abs(j - 3) * 0.6; i++) text('•', -2.06 + i * 0.026, 0.275 - j * 0.026, 0.022, {c: 'gold'});
+text('DIGITAL SIGNAL PROCESSOR', 0, 0.255, 0.04, {c: 'gold'});
+text('HI-RESOLUTION SOUNDFIELD', 0, 0.19, 0.026, {c: 'gold'});
+A.label('SP-1000', 0, 0.1, 0.075, {c: 'gold', w: 600});
 text('PULL OPEN', 2.08, 0.295, 0.024, {align: 'right'});
 text('DIGITAL SIGNAL PROCESSOR   PHLENG SP-1000', 2.08, 0.06, 0.034, {align: 'right'});
 
 /* right: the big volume knob with its lit pointer, and muting */
 text('MASTER VOLUME', 1.677, 1.5, 0.038);
 K.vol = knob(A, 'vol', 'Master volume', 1.677, 1.02, 0.283, 0.27, {
-  pointer: '#c4ff3a',
-  skin: shiny({color: '#46474d', metalness: 0.7, roughness: 0.3}),
-  cap: shiny({color: '#606168', metalness: 0.85, roughness: 0.26})
+  pointer: A.add('volmark', new THREE.MeshBasicMaterial({color: '#c4ff3a', toneMapped: false}), '#1b1a19'),
+  skin: A.add('volside', shiny({color: '#46474d', metalness: 0.7, roughness: 0.3}), '#c4c2bd'),
+  cap: A.add('volcap', shiny({color: '#606168', metalness: 0.85, roughness: 0.26}), '#dddbd6')
 });
 quiet(mesh(new THREE.TorusGeometry(0.272, 0.006, 10, 96), silver, 0, 0, 0.281, K.vol)); // the bright edge of the knob
 text('MIN', 1.47, 0.69, 0.03);

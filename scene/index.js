@@ -1,7 +1,7 @@
 // The scene as the app sees it: changing rooms, drawing a picture
 import {buildVintage} from './vintage.js';
 import * as THREE from 'three';
-import {finish, Q, sa} from './analyzer.js';
+import {Q, sa} from './analyzer.js';
 import {A, disp} from './processor.js';
 import {aim, glide, level, setGlide, setMap, setShot, size} from './camera.js';
 import {backM, frontM, inlayM, insideM, labelM, plainM, spineM} from './case.js';
@@ -21,7 +21,7 @@ import {sky} from './sky.js';
 import {cones} from './speakers.js';
 import {ease, hand, hover, S, setCarried} from './state.js';
 import {inspect, look, lookAt, looking, portrait} from './inspect.js';
-import {nextDeck, stackUp, wholeStack} from './stack.js';
+import {MACHINES, nextDeck, stackUp, wholeStack} from './stack.js';
 import {rack, setSlots, slotPos, slots} from './storage-box.js';
 import {tex} from './textures.js';
 import {
@@ -115,7 +115,7 @@ export const deck = {
   rev,
   disp,
   sa,
-  finish,
+  finish: (id, name) => MACHINES[id].wear(name),
   dim(on) {
     for (const s of [vfd, spec, rev, disp, sa]) s.m.color.setScalar(on ? 0.45 : 1); // the dimmer
     wakeUp();
@@ -131,7 +131,6 @@ export const deck = {
     E.paint();
     Q.paint();
     C.paint();
-    tray.userData.paint();
   },
   setArt(a) {
     setMap(frontM, tex(a.front));

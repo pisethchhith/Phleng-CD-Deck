@@ -14,7 +14,7 @@ export const CATALOG = [
       'The player reads these changes as zeros and ones. Together they describe the music 44,100 times every second, for the left and for the right ear.',
       'The disc turns fast when the laser is near the middle and slower towards the edge, so that the pits always pass by at the same speed.'
     ],
-    know: 'The first CD player in the shops was the Sony CDP-101. It came out in Japan on 1 October 1982.',
+    know: 'The first CD player in the shops was the Sony CDP-101. It came out in Japan on 1 October 1982. In silver, this player follows the Akai CD-M939.',
     parts: [
       [['open'], 'The tray', 'Press here and the tray comes out. Lay the disc on it, and press again.'],
       [
@@ -54,7 +54,7 @@ export const CATALOG = [
       'Every slider belongs to one group. Up makes it louder, down makes it softer, the middle leaves it alone.',
       'How much is counted in decibels, dB. 3 dB is a small step you can just hear well; 10 dB sounds about twice as loud.'
     ],
-    know: 'It is called graphic because the sliders draw a picture: their knobs show the shape of the sound.',
+    know: 'It is called graphic because the sliders draw a picture: their knobs show the shape of the sound. In silver, it follows the Akai EA-A7 with its blue sliders.',
     parts: [
       [
         ['eq1', /^eq[0-3]$/],
@@ -80,7 +80,6 @@ export const CATALOG = [
     name: 'SA-90',
     title: 'Spectrum analyzer',
     power: 'sapow',
-    finishes: ['black', 'silver'],
     listens: true, // the music does not pass through it
     lead: 'Shows you the music: how loud the bass, the voices and the high notes are.',
     what: 'It makes no sound and changes none. It listens, sorts the music into ten groups from deep to high, and draws a bar for each. So you can see what you hear.',
@@ -126,7 +125,7 @@ export const CATALOG = [
       'Every room has its own echoes. A jazz club is small and short, a church is long and dark, a stadium answers late.',
       'Its equalizer has three movable bands instead of many sliders. You choose where a band stands (frequency), how much it lifts or lowers (level), and how wide it reaches (Q).'
     ],
-    know: 'Laid out after the Sony TA-E1000ESD from 1989, with the display of its big brother, the TA-E2000ESD: from the first years when homes could have a concert hall in a box.',
+    know: 'Laid out after the Sony TA-E1000ESD from 1989, with the display of its big brother, the TA-E2000ESD: from the first years when homes could have a concert hall in a box. In silver, it follows the Pioneer SA-5800 amplifier with its walnut sides.',
     parts: [
       [['field:Hall 2', /^field/], 'Rooms', 'Press HALL 1, CHURCH or JAZZ to sit there. Press the lit one again to go back home.'],
       [
@@ -174,7 +173,7 @@ export const CATALOG = [
       'REVERB TIME is how long the echo stays. DEPTH is how much of it you hear.',
       'The window shows the echo itself: a quiet one lights only the middle ring, a loud one all of them. When the song stops, watch the light die away with it.'
     ],
-    know: 'Made after the Pioneer SR-303, which made its echo with a chip. The older Pioneer SR-202 sent the music through real metal springs.',
+    know: 'Made after the Pioneer SR-303, which made its echo with a chip. The older Pioneer SR-202 sent the music through real metal springs. In silver, it also follows the Kenwood RA-80.',
     parts: [
       [['revtime'], 'Reverb time', 'From a small room to a great hall. For slow songs turn it up, for fast ones keep it short.'],
       [['revmix'], 'Depth', 'Start at 3. If the singer sounds far away, turn it back.'],

@@ -91,7 +91,7 @@ dom.addEventListener(
   {capture: true, passive: false}
 );
 dom.addEventListener('contextmenu', e => {
-  if (S.near) e.preventDefault();
+  if (S.near || closeBy()) e.preventDefault(); // the right button moves the picture
 });
 dom.addEventListener(
   'dblclick',
@@ -110,6 +110,11 @@ dom.addEventListener(
       if (down?.keep) down.o.userData.t = 0;
       down = {moved: 99, two: true};
       orbit.enabled = false;
+      return;
+    }
+    if (e.button === 2) {
+      down = {moved: 0, right: true, x: e.clientX, y: e.clientY};
+      dom.setPointerCapture(e.pointerId);
       return;
     }
     const o = pick(e);
@@ -143,10 +148,10 @@ dom.addEventListener('pointermove', e => {
     const a = touching.get(e.pointerId),
       b = [...touching.values()].find(p => p !== a);
     touching.set(e.pointerId, e);
-    if (a && b)
-      nearer(
-        Math.hypot(e.clientX - b.clientX, e.clientY - b.clientY) / Math.max(1, Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY))
-      );
+    if (!a || !b) return;
+    const far = p => Math.hypot(p.clientX - b.clientX, p.clientY - b.clientY);
+    nearer(far(e) / Math.max(1, far(a)));
+    if (closeBy()) slide((e.clientX - a.clientX) / 2, (e.clientY - a.clientY) / 2);
     return;
   }
   if (down) {
@@ -172,7 +177,10 @@ dom.addEventListener('pointermove', e => {
       }
       if (down.hold === 'disc') reach();
       if (down.hold === 'slot' && carried) shelve();
-    } else if (!down.keep && down.moved >= 7 && touching.size === 1 && e.buttons === 1 && closeBy()) slide(dy);
+    } else if (down.right && closeBy()) {
+      dom.style.cursor = 'move';
+      slide(dx, dy);
+    }
     return;
   }
   const o = pick(e),
@@ -202,7 +210,7 @@ const up = e => {
   const d = down;
   down = null;
   orbit.enabled = !S.near;
-  if (d.two) return;
+  if (d.two || d.right) return void (dom.style.cursor = 'grab');
   dom.style.cursor = 'grab';
   if (d.keep) d.o.userData.t = 0;
   if (d.hold === 'disc') return on.drop(e.type === 'pointerup' && hand.way);

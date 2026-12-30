@@ -2,27 +2,29 @@
 import './processor.js';
 import * as THREE from 'three';
 import {BANDS, EQ, F, hz, W} from './config.js';
-import {brand, btn, GOLD, K, knob, lamp, screen, unit, rear} from './machine-parts.js';
-import {act, caps, dark, mesh, quiet, rb, shell, trim} from './materials.js';
+import {brand, btn, K, knob, lamp, screen, unit, rear} from './machine-parts.js';
+import {act, caps, dark, mesh, quiet, rb, trim} from './materials.js';
 
 /* ---------- equalizer, on the twin-door chassis from the photo ---------- */
-export const E = unit(EQ, true);
+// in silver it follows the Akai EA-A7: light metal all round, blue sliders
+export const E = unit(EQ, true, {silver: {skin: '#dfe6ed', body: '#c3cad1', key: '#e0e1e1', cap: '#e8e9ea'}}),
+  slide = E.add('slide', trim.clone(), '#2d6fb4');
 rear(E, 'EQ-18', [
   ['IN', 1, -1.2],
   ['OUT', 1, -0.5]
 ]);
 brand(E);
-mesh(new THREE.BoxGeometry(W, 0.04, 3.4), shell, 0, E.h - 0.03, -0.02, E.u);
+mesh(new THREE.BoxGeometry(W, 0.04, 3.4), E.suit.body, 0, E.h - 0.03, -0.02, E.u);
 E.line(-0.68, 0, -0.68, E.h);
 E.line(0.84, 0, 0.84, E.h);
-E.label('GRAPHIC EQUALIZER', -0.95, 1.17, 0.042, {c: GOLD});
-E.label('EIGHTEEN BANDS', 1.5, 1.17, 0.042, {c: GOLD});
+E.label('GRAPHIC EQUALIZER', -0.95, 1.17, 0.042, {c: 'gold'});
+E.label('EIGHTEEN BANDS', 1.5, 1.17, 0.042, {c: 'gold'});
 export const EY = 0.6,
   ET = 0.29; // slider centre and half travel
 BANDS.forEach((f, i) => {
   const x = i < 9 ? -1.96 + i * 0.147 : 0.965 + (i - 9) * 0.138;
   quiet(mesh(rb(0.035, ET * 2 + 0.1, 0.012, 0.005), dark, x, EY, F, E.u));
-  const c = act(mesh(rb(0.098, 0.058, 0.1, 0.012), trim, x, EY, F + 0.06, E.u), 'eq' + i, `${hz(f)} Hz`.replace('k Hz', ' kHz'));
+  const c = act(mesh(rb(0.098, 0.058, 0.1, 0.012), slide, x, EY, F + 0.06, E.u), 'eq' + i, `${hz(f)} Hz`.replace('k Hz', ' kHz'));
   c.userData.knob = 'eq' + i;
   caps.push(c);
   quiet(mesh(new THREE.BoxGeometry(0.098, 0.01, 0.004), new THREE.MeshBasicMaterial({color: '#f4eee4'}), 0, 0, 0.051, c));
@@ -48,7 +50,7 @@ BANDS.forEach((f, i) => {
     [0, '0'],
     [-1, '-15']
   ]) {
-    E.label('–', x - 0.055, EY + v * ET, 0.034, {c: '#8f8780'});
+    E.label('–', x - 0.055, EY + v * ET, 0.034, {c: 'dim'});
     if (i === 0 || i === 9) E.label(s, x - 0.078, EY + v * ET, 0.03, {align: 'right'});
   }
 });

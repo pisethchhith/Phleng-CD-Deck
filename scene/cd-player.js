@@ -2,31 +2,39 @@
 import './equalizer.js';
 import * as THREE from 'three';
 import {CD, F, LAB, MARK, W} from './config.js';
-import {brand, btn, lamp, GOLD, jack, screen, unit, rear} from './machine-parts.js';
-import {act, dark, face, mesh, quiet, rb, shell, trim} from './materials.js';
+import {brand, btn, lamp, jack, screen, unit, rear} from './machine-parts.js';
+import {act, dark, mesh, quiet, rb, shell, shiny} from './materials.js';
 import {canvas, tex} from './textures.js';
 
 /* ---------- CD player, tray on the left, display on the right ---------- */
 export const TX = -0.98,
   TY = 0.7,
-  C = unit(CD, false),
+  // in silver it follows the Akai CD-M939: champagne, between two black panels
+  C = unit(CD, false, {
+    silver: {
+      skin: '#e3e1da',
+      body: '#bdbab2',
+      key: '#e2dfd7',
+      side: shiny({color: '#15130f', metalness: 0.2, roughness: 0.4}, 0.5)
+    }
+  }),
   cd = C.u;
 rear(C, 'CD-257', [
   ['LINE OUT', 1, -1.2],
   ['DIGITAL OUT', 1, -0.2]
 ]);
 brand(C);
-mesh(new THREE.BoxGeometry(W - 0.06, 0.5, 3.18), shell, 0, 0.27, -0.02, cd); // ends just inside the back plate
+mesh(new THREE.BoxGeometry(W - 0.06, 0.5, 3.18), C.suit.body, 0, 0.27, -0.02, cd); // ends just inside the back plate
 quiet(mesh(new THREE.BoxGeometry(W - 0.1, 0.02, 3.2), dark, 0, 0.53, 0, cd));
 {
   // a plain steel lid, as on a real player: cooling slots at the back and a screw in each corner
-  mesh(new THREE.BoxGeometry(W, 0.04, 3.32), shell, 0, C.h - 0.03, 0.06, cd);
+  mesh(new THREE.BoxGeometry(W, 0.04, 3.32), C.suit.body, 0, C.h - 0.03, 0.06, cd);
   for (let r = 0; r < 2; r++)
     for (let i = 0; i < 22; i++)
       quiet(mesh(new THREE.BoxGeometry(0.035, 0.006, 0.3), dark, -1.05 + i * 0.1, C.h - 0.0085, -1.1 + r * 0.42, cd));
   for (const x of [-1.98, 1.98])
     for (const z of [-1.42, 1.5]) {
-      quiet(mesh(new THREE.CylinderGeometry(0.04, 0.045, 0.014, 24), trim, x, C.h - 0.005, z, cd));
+      quiet(mesh(new THREE.CylinderGeometry(0.04, 0.045, 0.014, 24), C.suit.key, x, C.h - 0.005, z, cd));
       quiet(mesh(new THREE.BoxGeometry(0.055, 0.003, 0.009), dark, x, C.h + 0.003, z, cd)).rotation.y = x + z;
     }
 }
@@ -36,11 +44,11 @@ quiet(mesh(rb(1.66, 0.48, 0.012, 0.004), dark, TX, TY, F, cd));
 btn(C, 'power', 'Power', -1.85, 0.2, 0.26, 0.12);
 C.label('POWER', -1.85, 0.09, 0.036);
 lamp(C, 'power', -1.85, 0.3, '#3dff6a', 0.014);
-C.label('4 TIMES OVERSAMPLING', -0.62, 0.25, 0.042, {c: GOLD});
-C.label('CD-257', -0.62, 0.15, 0.085, {c: GOLD, w: 700});
+C.label('4 TIMES OVERSAMPLING', -0.62, 0.25, 0.042, {c: 'gold'});
+C.label('CD-257', -0.62, 0.15, 0.085, {c: 'gold', w: 700});
 if (window.CDLOGO) {
   // what it plays: the disc logo, printed on the front the way disc players do it
-  const m = new THREE.MeshBasicMaterial({transparent: true, depthWrite: false, toneMapped: false, opacity: 0}),
+  const m = C.add('logo', new THREE.MeshBasicMaterial({transparent: true, depthWrite: false, toneMapped: false, opacity: 0}), '#1b1a19'),
     pic = quiet(mesh(new THREE.PlaneGeometry(0.164, 0.1), m, -1.5, 0.185, F + 0.004, cd));
   pic.receiveShadow = false;
   new THREE.TextureLoader().load(window.CDLOGO, t => {
@@ -89,16 +97,18 @@ C.label('PHONES', 2.03, 0.27, 0.034);
 export const tray = new THREE.Group();
 cd.add(tray);
 {
-  act(mesh(rb(1.58, 0.4, 0.05, 0.01), face, TX, TY + 0.015, F + 0.012, tray), 'open', 'Open or close the tray');
+  act(mesh(rb(1.58, 0.4, 0.05, 0.01), C.suit.skin, TX, TY + 0.015, F + 0.012, tray), 'open', 'Open or close the tray');
   const g = canvas(1000, 250),
     t = tex(g);
-  tray.userData.paint = () => {
+  const front = C.paint;
+  C.paint = () => {
+    front();
     g.clearRect(0, 0, 1000, 250);
     g.textAlign = 'center';
-    g.fillStyle = '#c9c2ba';
+    g.fillStyle = C.ink;
     g.font = `700 64px ${LAB}`;
     g.lineWidth = 7;
-    g.strokeStyle = '#c9c2ba';
+    g.strokeStyle = C.ink;
     for (const r of [34, 11]) {
       g.beginPath();
       g.arc(342, 84, r, 0, 7);
@@ -115,7 +125,7 @@ cd.add(tray);
     g.font = `600 27px ${LAB}`;
     g.fillText('DIGITAL DISC', 482, 119);
     g.fillText('DISC DRIVE WITH SYNCHRONOUS CLOCK', 500, 172);
-    g.fillStyle = GOLD;
+    g.fillStyle = C.gold;
     g.font = `600 40px ${LAB}`;
     g.fillText('◇', 90, 110);
     g.fillText('◇', 910, 110);

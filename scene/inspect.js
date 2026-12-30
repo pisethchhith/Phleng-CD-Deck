@@ -38,7 +38,7 @@ scene.add(shade);
 
 let id = null,
   stamp = 0;
-const REST = {yaw: -0.32, tip: 0.13, zoom: 1, x: 0, y: 0},
+const REST = {yaw: -0.32, tip: 0.13, zoom: 1, x: 0, y: 0, px: 0, py: 0}, // px, py: moved aside in the picture
   now = {...REST},
   goal = {...REST};
 export const looking = () => id;
@@ -129,7 +129,7 @@ export function inspect() {
       far = deep - d / 2;
     cam.updateMatrixWorld();
     q.setFromAxisAngle(RIGHT, now.tip).multiply(q2.setFromAxisAngle(UP, now.yaw)).premultiply(cam.quaternion);
-    to.set((free.x * 2 - 1) * ta * far, (1 - free.y * 2) * th * far, -deep).applyMatrix4(cam.matrixWorld);
+    to.set((free.x * 2 - 1) * ta * far + now.px, (1 - free.y * 2) * th * far + now.py, -deep).applyMatrix4(cam.matrixWorld);
     to.sub(shift.set(mid.x + now.x, mid.y + now.y, mid.z).applyQuaternion(q));
     const home = from.copy(x.from);
     if (name !== 'spk') home.y = u.userData.y; // where it really is, as it may still be on its way up or down
@@ -173,6 +173,15 @@ const nearer = k => {
   goal.zoom = Math.min(5, Math.max(0.8, goal.zoom * k));
   wakeUp();
 };
+/* Moves it in the picture, as far as it is wide */
+const aside = (x, y) => {
+  const {w, h, d} = THINGS[id],
+    k = (2 * reach({w, h, d}, now.zoom) * Math.tan((cam.fov * Math.PI) / 360)) / dom.clientHeight,
+    keep = (v, m) => Math.min(m, Math.max(-m, v));
+  goal.px = keep(goal.px + x * k, w * 0.6);
+  goal.py = keep(goal.py - y * k, h * 0.8);
+  wakeUp();
+};
 const catchIt = (t, f) => stage.addEventListener(t, mine(f), {capture: true, passive: false});
 catchIt('pointerdown', e => {
   dom.setPointerCapture(e.pointerId);
@@ -197,8 +206,10 @@ catchIt('pointermove', e => {
   dom.style.cursor = 'grabbing';
   if (other) {
     const far = f => Math.hypot(f.clientX - other.clientX, f.clientY - other.clientY);
-    return nearer(far(e) / Math.max(1, far(a)));
+    nearer(far(e) / Math.max(1, far(a)));
+    return aside(x / 2, y / 2);
   }
+  if (e.buttons === 2) return aside(x, y);
   goal.yaw += x * 0.0075;
   goal.tip = Math.min(1.2, Math.max(-0.6, goal.tip + y * 0.0075));
   wakeUp();
@@ -208,7 +219,7 @@ for (const t of ['pointerup', 'pointercancel'])
     fingers.delete(e.pointerId);
     dom.style.cursor = 'grab';
     if (t === 'pointercancel' || fingers.size || gone >= 6) return;
-    const o = pick(e)?.userData;
+    const o = e.button !== 2 && pick(e)?.userData;
     if (o && !o.act.startsWith('look:')) on.part(o.act, o.tip);
   });
 catchIt('wheel', e => {
@@ -216,6 +227,7 @@ catchIt('wheel', e => {
   nearer(Math.exp(-e.deltaY * (e.deltaMode ? 0.05 : 0.0015)));
 });
 catchIt('dblclick', () => {});
+catchIt('contextmenu', e => e.preventDefault());
 catchIt('touchstart', e => e.preventDefault());
 
 /* A picture of one machine for the gallery, taken with the lamps of the room */

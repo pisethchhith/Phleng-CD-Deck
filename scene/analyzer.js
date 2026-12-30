@@ -4,19 +4,13 @@ import * as THREE from 'three';
 import {F, MARK, SPECTRUM, W} from './config.js';
 import {btn, K, knob, lamp, rear, screen, unit} from './machine-parts.js';
 import {br, brR, dark, mesh, quiet, rb, shiny} from './materials.js';
-import {wakeUp} from './view.js';
 
-/* Its two finishes: front, body, keys and knob, and the ink of its print */
-const FINISH = {
-    black: {skin: '#3d3936', body: '#34302d', key: '#5f5a56', ink: '#fbf6ee'},
-    silver: {skin: '#b9c0c8', body: '#9fa6ad', key: '#cfd6dd', ink: '#1b1a19'}
-  },
-  skin = shiny({color: FINISH.black.skin, metalness: 0.78, roughness: 0.36, map: br, roughnessMap: brR}, 0.8),
-  body = shiny({color: FINISH.black.body, metalness: 0.6, roughness: 0.42}),
-  key = shiny({color: FINISH.black.key, metalness: 0.8, roughness: 0.3}),
+const skin = shiny({color: '#3d3936', metalness: 0.78, roughness: 0.36, map: br, roughnessMap: brR}, 0.8),
+  body = shiny({color: '#34302d', metalness: 0.6, roughness: 0.42}),
+  key = shiny({color: '#5f5a56', metalness: 0.8, roughness: 0.3}),
   glassy = shiny({color: '#0a0b0d', roughness: 0.18}, 0.5),
   blue = new THREE.MeshBasicMaterial({color: '#0a1a30', toneMapped: false});
-export const Q = unit(SPECTRUM, false, {skin, body, sheet: 0.0195}); // the print lies on the black window too
+export const Q = unit(SPECTRUM, false, {skin, body, key});
 const text = (s, x, y, tall = 0.03, o) => Q.label(s, x, y, tall, o),
   LIT = '#a9cfe8'; // print on the black glass, the same in both finishes
 mesh(new THREE.BoxGeometry(W, 0.04, 3.4), body, 0, Q.h - 0.03, -0.02, Q.u);
@@ -46,6 +40,7 @@ export const sa = screen(
   'How loud each part of the music is now, from the deep bass to the highest notes'
 );
 quiet(mesh(new THREE.PlaneGeometry(1.2, 0.2), blue, 0.655, 0.6, F + 0.012, Q.u));
+Q.print(0.655, 0.6, 1.2, 0.2, {at: 0.0135});
 text('INPUT', 0.165, 0.65, 0.028, {c: LIT});
 text('DISPLAY', 0.41, 0.65, 0.028, {c: LIT});
 text('MODE', 0.9, 0.65, 0.028, {c: LIT});
@@ -87,7 +82,7 @@ K.saatt = knob(
   {
     skin: key,
     cap: key,
-    pointer: '#e8503a'
+    pointer: new THREE.MeshBasicMaterial({color: '#e8503a', toneMapped: false})
   }
 );
 for (let i = 0; i <= 10; i++) {
@@ -95,14 +90,3 @@ for (let i = 0; i <= 10; i++) {
   text(i % 5 ? '·' : ['-∞', '-6', '0'][i / 5], 1.89 + Math.cos(a) * 0.225, 0.42 + Math.sin(a) * 0.235, i % 5 ? 0.04 : 0.026);
 }
 text('SPECTRUM ANALYZER INDICATOR', -0.81, 0.045, 0.025);
-
-export function finish(name) {
-  const f = FINISH[name] || FINISH.black;
-  skin.color.set(f.skin);
-  body.color.set(f.body);
-  key.color.set(f.key);
-  Q.ink = f.ink;
-  Q.gold = name === 'silver' ? f.ink : null;
-  Q.paint();
-  wakeUp();
-}

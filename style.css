@@ -633,8 +633,12 @@ button.main:hover {
   margin: 0 9px;
   color: var(--gold);
 }
-#kinds {
+#kinds,
+#theme {
   margin-bottom: 14px;
+}
+#theme {
+  align-items: center;
 }
 #kinds button {
   min-height: 38px;

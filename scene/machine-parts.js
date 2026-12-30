@@ -3,20 +3,41 @@ import {act, cap, dark, face, foot, glass, lamps, M, mesh, pressers, quiet, rb, 
 import * as THREE from 'three';
 import {F, LAB, MARK, W} from './config.js';
 import {canvas, tex} from './textures.js';
-import {scene} from './view.js';
+import {scene, setStill, wakeUp} from './view.js';
 
-export const GOLD = '#d3a45c';
+const GOLD = '#d3a45c';
 /* ---------- building blocks for a component ---------- */
-export function unit([y, h], wood, {skin = face, body = shell, sheet: over = 0.003} = {}) {
-  // skin: the front; over: how far before the front the print lies, over parts that stand forward
+/* Every machine has its own set of materials, so that each can stand there in black or in silver. These are the silver colours; black is what the materials are made with.
+   side: a colour, or a material of its own such as another wood; without it the sides are of the metal of the body */
+const SILVER = {skin: '#d4dde6', body: '#aab3bb', key: '#cfd6dd', cap: '#e2e6ea', mark: '#1b1a19', back: '#24221f'},
+  PRINT = {ink: ['#fbf6ee', '#1b1a19'], gold: [GOLD, '#34322f'], dim: ['#8f8780', '#56524d']};
+export function unit([y, h], wood, {skin = face.clone(), key = trim.clone(), body = shell.clone(), silver = {}} = {}) {
+  const suit = {
+      skin,
+      body,
+      key,
+      cap: cap.clone(),
+      back: body.clone(),
+      mark: new THREE.MeshBasicMaterial({color: '#f4eee4', toneMapped: false})
+    },
+    pale = {...SILVER, ...silver},
+    black = {},
+    sides = {black: wood === true ? rose : wood || body, silver: silver.side || body};
   const u = new THREE.Group();
   u.position.y = y;
   scene.add(u);
   mesh(rb(W, h, 0.14, 0.012), skin, 0, h / 2, F - 0.07, u);
-  mesh(new THREE.BoxGeometry(W - 0.02, h - 0.04, 0.05), body, 0, h / 2, F - 3.4, u);
-  if (wood)
-    for (const s of [-1, 1]) mesh(rb(0.16, h + 0.02, 3.5, 0.02), wood === true ? rose : wood, s * (W / 2 + 0.082), h / 2, F - 1.72, u);
-  else for (const s of [-1, 1]) mesh(new THREE.BoxGeometry(0.04, h - 0.03, 3.4), body, s * (W / 2 - 0.03), h / 2, F - 1.75, u);
+  mesh(new THREE.BoxGeometry(W - 0.02, h - 0.04, 0.05), suit.back, 0, h / 2, F - 3.4, u);
+  const flanks = [-1, 1].map(s =>
+    wood
+      ? mesh(rb(0.16, h + 0.02, 3.5, 0.02), sides.black, s * (W / 2 + 0.082), h / 2, F - 1.72, u)
+      : mesh(new THREE.BoxGeometry(0.04, h - 0.03, 3.4), body, s * (W / 2 - 0.03), h / 2, F - 1.75, u)
+  );
+  if (!wood && silver.side)
+    // panels that belong to the silver finish only
+    for (const s of [-1, 1]) flanks.push(mesh(rb(0.16, h + 0.02, 3.5, 0.02), silver.side, s * (W / 2 + 0.082), h / 2, F - 1.72, u));
+  for (const o of flanks.slice(2)) o.visible = false;
+  for (const o of flanks) o.userData.pic = true; // they change, so they are not joined with others
   // the bottom, closed, with cooling slots; the feet are screwed to it
   mesh(new THREE.BoxGeometry(W - 0.02, 0.04, 3.36), body, 0, 0.021, F - 1.74, u);
   for (let i = 0; i < 9; i++)
@@ -29,24 +50,45 @@ export function unit([y, h], wood, {skin = face, body = shell, sheet: over = 0.0
     }
   const g = canvas(Math.round(W * 600), Math.round(h * 600)),
     t = tex(g),
-    sheet = quiet(
-      mesh(
-        new THREE.PlaneGeometry(W, h),
-        new THREE.MeshBasicMaterial({map: t, transparent: true, depthWrite: false, toneMapped: false}),
-        0,
-        h / 2,
-        F + over,
-        u
-      )
-    );
-  sheet.receiveShadow = false;
+    ink = new THREE.MeshBasicMaterial({map: t, transparent: true, depthWrite: false, toneMapped: false});
+  /* The print lies on the front, and a piece of the same print on each part that stands out from it, x and y being its middle: `on` a key it moves with the key, else it lies `at` some height before the front */
+  const print = (x, y, w, tall, {on = null, at = 0.003} = {}) => {
+    const p = new THREE.PlaneGeometry(w, tall),
+      uv = p.attributes.uv;
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, 0.5 + (x + (uv.getX(i) - 0.5) * w) / W, (y + (uv.getY(i) - 0.5) * tall) / h);
+    quiet(on ? mesh(p, ink, 0, 0, 0.0312, on) : mesh(p, ink, x, y, F + at, u)).receiveShadow = false;
+  };
+  print(0, h / 2, W, h);
   const items = [],
     label = (s, x, y, size = 0.045, o = {}) => items.push({s, x, y, size: size < 0.06 ? size * 1.45 : size * 1.15, ...o}); // printed larger than on a real machine, so that it can be read from the room
   const me = {
     u,
     h,
-    over,
-    ink: '#fbf6ee', // the colour of the print, where a label has none of its own
+    print,
+    ink: PRINT.ink[0], // the colour of the print, where a label has none of its own
+    gold: GOLD,
+    dim: PRINT.dim[0],
+    suit,
+    /* one more material of this machine, and its colour in silver */
+    add(role, m, inSilver) {
+      pale[role] = inSilver;
+      return (suit[role] = m);
+    },
+    wear(name) {
+      const s = name === 'silver';
+      for (const k in suit) {
+        black[k] ??= '#' + suit[k].color.getHexString();
+        suit[k].color.set(s ? pale[k] : black[k]);
+      }
+      flanks.forEach((o, i) => {
+        if (i > 1) o.visible = s;
+        else if (wood) o.material = sides[s ? 'silver' : 'black'];
+      });
+      for (const k in PRINT) me[k] = PRINT[k][+s];
+      me.paint();
+      setStill(''); // the picture in the mirror is taken again
+      wakeUp();
+    },
     label,
     line: (x1, y1, x2, y2) => items.push({l: [x1, y1, x2, y2]}),
     paint() {
@@ -73,7 +115,7 @@ export function unit([y, h], wood, {skin = face, body = shell, sheet: over = 0.0
         g.translate(X(i.x), Y(i.y));
         if (i.wide) g.scale(i.wide, 1);
         g.textAlign = i.align || 'center';
-        g.fillStyle = i.c || me.ink;
+        g.fillStyle = me[i.c] || i.c || me.ink; // 'gold' and 'dim' follow the finish
         g.font = `${i.w || 700} ${i.size * 600}px ${i.f || LAB}`;
         if (i.max) g.scale(Math.min(1, (i.max * 600) / g.measureText(i.s).width), 1); // printed no wider than the key or the gap it stands in
         g.fillText(i.s, 0, 0);
@@ -92,7 +134,7 @@ export function rear(p, name, groups) {
   const b = new THREE.Group(),
     h = p.h,
     g = canvas(1290, Math.round(h * 300)),
-    say = (s, x, y, size = 0.05, c = p.ink, align = 'center') => {
+    say = (s, x, y, size = 0.05, c = PRINT.ink[0], align = 'center') => {
       g.fillStyle = c;
       g.textAlign = align;
       g.font = `700 ${size * 300}px ${LAB}`;
@@ -148,42 +190,34 @@ export function rear(p, name, groups) {
       say('R', left, row - 0.11, 0.05);
     }
     say('AC IN  220V 50Hz', 1.78, 0.49, 0.05);
-    say(`PHLENG ${name}`, -1.95, 0.16, 0.085, p.gold || GOLD, 'left');
+    say(`PHLENG ${name}`, -1.95, 0.16, 0.085, GOLD, 'left');
     t.needsUpdate = true;
   };
 }
 const badge = (p, x, y) => {
-  quiet(mesh(new THREE.RingGeometry(0.018, 0.052, 40), foot, x, y, F + p.over + 0.003, p.u));
-  quiet(mesh(new THREE.CircleGeometry(0.009, 20), foot, x, y, F + p.over + 0.003, p.u));
+  quiet(mesh(new THREE.RingGeometry(0.018, 0.052, 40), foot, x, y, F + 0.006, p.u));
+  quiet(mesh(new THREE.CircleGeometry(0.009, 20), foot, x, y, F + 0.006, p.u));
 };
 export const brand = (p, x = -1.88, y = p.h - (p.h < 1.2 ? 0.085 : 0.13), size = p.h < 1.2 ? 0.074 : 0.092) => {
-  p.label('PHLENG', x, y, size, {f: MARK, w: 400, align: 'left', c: '#f2eee8'});
+  p.label('PHLENG', x, y, size, {f: MARK, w: 400, align: 'left'});
   badge(p, x - 0.08, y);
 };
-export const btn = (p, name, tip, x, y, w, h, m = trim) => {
+export const btn = (p, name, tip, x, y, w, h, m = p.suit.key) => {
   quiet(mesh(rb(w + 0.024, h + 0.024, 0.016, 0.006), dark, x, y, F, p.u));
   const b = act(mesh(rb(w, h, 0.06, 0.01), m, x, y, F + 0.022, p.u), name, tip);
   b.userData.z = b.position.z;
   pressers.push(b);
   return b;
 };
-/* r: a round lamp, or [width, height] for a lit bar */
-export const lamp = (p, id, x, y, c = '#ff3a1c', r = 0.016) => {
+/* r: a round lamp, or [width, height] for a lit bar; on: the key it sits in */
+export const lamp = (p, id, x, y, c = '#ff3a1c', r = 0.016, on = null) => {
   const m = new THREE.MeshStandardMaterial({color: '#1c0906', emissive: c, emissiveIntensity: 0}),
     bar = Array.isArray(r);
-  quiet(
-    mesh(
-      bar ? new THREE.BoxGeometry(...r, 0.01) : new THREE.SphereGeometry(r, 12, 10),
-      m,
-      x,
-      y,
-      F + (bar ? (y < 0.5 ? 0.053 : 0.021) : 0.006),
-      p.u
-    )
-  );
+  const g = bar ? new THREE.BoxGeometry(...r, 0.01) : new THREE.SphereGeometry(r, 12, 10);
+  quiet(on ? mesh(g, m, x - on.position.x, y - on.position.y, 0.031, on) : mesh(g, m, x, y, F + (bar ? 0.021 : 0.006), p.u));
   (lamps[id] ??= []).push(m);
 };
-export function knob(p, name, tip, x, y, r, d, {pointer = '#f4eee4', skin = trim, cap: top = cap} = {}) {
+export function knob(p, name, tip, x, y, r, d, {pointer = p.suit.mark, skin = p.suit.key, cap: top = p.suit.cap} = {}) {
   quiet(mesh(new THREE.CylinderGeometry(r * 1.14, r * 1.14, 0.016, 64).rotateX(Math.PI / 2), dark, x, y, F, p.u));
   const k = new THREE.Group();
   k.position.set(x, y, F);
@@ -197,16 +231,7 @@ export function knob(p, name, tip, x, y, r, d, {pointer = '#f4eee4', skin = trim
   }
   const b = mesh(new THREE.ExtrudeGeometry(s, {depth: d, bevelSize: 0.008, bevelThickness: 0.01, bevelSegments: 2}), skin, 0, 0, 0, k);
   quiet(mesh(new THREE.CircleGeometry(r * 0.93, 64), top, 0, 0, d + 0.012, k));
-  quiet(
-    mesh(
-      new THREE.BoxGeometry(Math.max(0.012, r * 0.06), r * 0.42, 0.008),
-      new THREE.MeshBasicMaterial({color: pointer, toneMapped: false}),
-      0,
-      r * 0.68,
-      d + 0.014,
-      k
-    )
-  );
+  quiet(mesh(new THREE.BoxGeometry(Math.max(0.012, r * 0.06), r * 0.42, 0.008), pointer, 0, r * 0.68, d + 0.014, k));
   act(b, name, tip);
   b.userData.knob = name;
   return k;

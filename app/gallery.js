@@ -33,24 +33,29 @@ export function putDeck(id, isIn) {
   if (deck.looking()) tell(deck.looking());
 }
 
-/* Machines that come in more than one finish */
+/* Every machine comes in black and in silver, each by itself or the whole stack at once */
 const finish = store.get('finish', {}),
-  wear = id => deck.finish(finish[id] || byId(id).finishes[0]);
-function paintIn(id, f) {
-  finish[id] = f;
+  FINISHES = ['black', 'silver'],
+  wears = id => finish[id] || 'black',
+  dressed = CATALOG.filter(m => m.power || m.id === 'cd').map(m => m.id);
+function paintIn(ids, f) {
+  for (const id of ids) {
+    if (wears(id) === f) continue;
+    deck.finish(id, (finish[id] = f));
+    if (!todo.includes(id)) todo.push(id); // its picture is taken again
+  }
   store.set('finish', finish);
-  wear(id);
-  pictures[id]?.getContext('2d').drawImage(deck.portrait(id), 0, 0);
+  takePictures();
   sound('touch');
   draw();
   if (deck.looking()) tell(deck.looking());
 }
-for (const m of CATALOG) if (m.finishes) wear(m.id);
-const finishKeys = m =>
-  (m.finishes || []).map(f =>
-    button(f[0].toUpperCase() + f.slice(1), () => paintIn(m.id, f), {
+for (const id of dressed) if (wears(id) !== 'black') deck.finish(id, wears(id));
+const finishKeys = ids =>
+  FINISHES.map(f =>
+    button(f[0].toUpperCase() + f.slice(1), () => paintIn(ids, f), {
       className: 'finish ' + f,
-      ariaPressed: String((finish[m.id] || m.finishes[0]) === f)
+      ariaPressed: String(ids.every(id => wears(id) === f))
     })
   );
 
@@ -75,6 +80,7 @@ function draw() {
       )
     )
   );
+  $('theme').replaceChildren(node('span', {textContent: 'Whole stack'}), ...finishKeys(dressed));
   // the way of the music, with the machines it passes now
   $('path').replaceChildren(...CATALOG.filter(m => inStack(m.id) && !m.listens).map(m => node('span', {textContent: m.title})));
   $('cards').replaceChildren(
@@ -92,7 +98,7 @@ function draw() {
           {className: 'row'},
           button('Look closer', () => openLook(m.id)),
           stackKey(m.id),
-          ...finishKeys(m)
+          ...(dressed.includes(m.id) ? finishKeys([m.id]) : [])
         )
       );
     })
@@ -105,6 +111,7 @@ export function takePictures() {
   const calm = window.requestIdleCallback || (f => setTimeout(f, 60));
   calm(() => {
     if (st.busy || deck.looking() || S.near) return setTimeout(takePictures, 800);
+    if (!todo.length) return;
     const id = todo.shift(),
       c = (pictures[id] ??= node('canvas', {width: 640, height: 290}));
     c.getContext('2d').drawImage(deck.portrait(id), 0, 0);
@@ -154,8 +161,8 @@ function tell(id) {
       {id: 'part', className: 'glass'},
       node('p', {
         textContent: m.parts.length
-          ? `${FINGER ? 'Tap' : 'Click'} a button or a knob on the machine, and it tells you what it does. Drag to turn the machine.`
-          : `Drag to turn it. ${FINGER ? 'Pinch' : 'Scroll'} to come nearer.`
+          ? `${FINGER ? 'Tap' : 'Click'} a button or a knob on the machine, and it tells you what it does. Drag to turn the machine, ${FINGER ? 'two fingers move it' : 'right-drag to move it'}.`
+          : `Drag to turn it, ${FINGER ? 'two fingers move it. Pinch' : 'right-drag to move it. Scroll'} to come nearer.`
       })
     ),
     node('h3', {textContent: 'What is it?'}),
@@ -170,7 +177,7 @@ function tell(id) {
       : []),
     node('h3', {textContent: 'Good to know'}),
     ...para([m.know]),
-    ...(m.finishes ? [node('h3', {textContent: 'Finish'}), node('div', {className: 'row'}, ...finishKeys(m))] : []),
+    ...(dressed.includes(id) ? [node('h3', {textContent: 'Finish'}), node('div', {className: 'row'}, ...finishKeys([id]))] : []),
     node(
       'div',
       {className: 'row foot'},
