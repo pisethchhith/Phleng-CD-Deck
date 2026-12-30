@@ -1,5 +1,5 @@
 // The app: discs and their information, the storage box, loading, playback, equalizer and amplifier.
-import {createScene, canvas, KH, BANDS, RANGE, hz, ROOMS} from './scene.js';
+import {createScene, canvas, KH, BANDS, RANGE, hz, ROOMS, SHOTS} from './scene.js';
 
 const $ = id => document.getElementById(id);
 const calm = matchMedia('(prefers-reduced-motion:reduce)').matches, WEB = /^https?:$/.test(location.protocol) && !window.claude && !/claude/i.test(location.hostname); // anywhere but inside Claude, which blocks YouTube
@@ -428,8 +428,7 @@ function digit(g, ch, x, y, w, h) {
     else { const X = cx * (w - t), a = cy * (h - t) / 2 + t * .7, b = a + (h - t) / 2 - t * .4; g.moveTo(X + t / 2, a); g.lineTo(X + t, a + t * .5); g.lineTo(X + t, b - t * .5); g.lineTo(X + t / 2, b); g.lineTo(X, b - t * .5); g.lineTo(X, a + t * .5); } g.fill(); }); g.restore();
 }
 const num = (g, s, x, y, w, h) => { for (const c of s) { if (c === ':') { g.fillStyle = VW; g.fillRect(x + 9, y + h * .28, 13, 13); g.fillRect(x + 3, y + h * .66, 13, 13); x += 36; } else { digit(g, c, x, y, w, h); x += w + 16; } } };
-for (const x of [deck.vfd, deck.spec]) x.g.dots = true; // both light displays use the panel's dot font; it has one weight and no Khmer, which falls back to the Khmer font
-const font = (g, s, w = 600) => { g.font = g.dots ? `500 ${s * 1.06}px "DotGothic16",${KH}` : `${w} ${s}px ${KH}`; };
+const font = (g, s, w = 600) => { g.font = `${w} ${s}px ${KH}`; }; // solid strokes: a dot font falls apart when the display is seen from the room
 function fit(g, s, x, y, max, size, w = 500) { font(g, size, w); const m = g.measureText(s).width; if (m > max) font(g, Math.max(size * .72, size * max / m), w); if (g.measureText(s).width > max) { while (s.length > 1 && g.measureText(s + '…').width > max) s = s.slice(0, -1); s += '…'; } g.fillText(s, x, y); }
 const night = (g, w, h) => { const b = g.createLinearGradient(0, 0, 0, h); b.addColorStop(0, '#141b20'); b.addColorStop(.5, '#090d10'); b.addColorStop(1, '#0c1216'); g.fillStyle = b; g.fillRect(0, 0, w, h); };
 const chip = (g, s, x, y, w, h, on) => { g.lineWidth = 3; if (on) { g.fillStyle = VC; g.fillRect(x, y, w, h); } else { g.strokeStyle = '#2f5361'; g.strokeRect(x + 1, y + 1, w - 2, h - 2); } g.textAlign = 'center'; g.fillStyle = on ? '#04161d' : VL; font(g, h * .58); g.fillText(s, x + w / 2, y + h * .7); g.textAlign = 'left'; };
@@ -463,7 +462,7 @@ function levels() { // left and right peaks since the last tick
 /* The track chart: twenty numbers while the disc is being read, then only the ones this album has. The one playing blinks, and those already played go out. */
 function chart(g, x, y, half) {
   const D = st.disc, n = D?.tracks.length || 0, lit = st.loc === 'in', known = lit && st.toc, page = known ? Math.floor(st.i / 20) * 20 : 0, on = st.mode === 'play' || st.mode === 'pause', w = 58, h = 40; g.strokeStyle = known || st.mode === 'read' || st.open ? VC : '#24434f'; g.lineWidth = 2; g.beginPath(); for (let i = 0; i <= 5; i++) { g.moveTo(x + i * w, y); g.lineTo(x + i * w, y + 4 * h); } for (let i = 0; i <= 4; i++) { g.moveTo(x, y + i * h); g.lineTo(x + 5 * w, y + i * h); } g.stroke();
-  g.textAlign = 'center'; font(g, 30); for (let c = 0; c < 20; c++) { const k = page + c, here = known && k === st.i && on, left = st.rand ? k === st.i || !bag || bag.includes(k) : k >= st.i, show = !known ? st.mode === 'read' || st.open : k < n && (here ? half || st.mode === 'pause' : left); if (here && show) { g.fillStyle = VC; g.fillRect(x + c % 5 * w + 3, y + (c / 5 | 0) * h + 3, w - 6, h - 6); } g.fillStyle = here && show ? '#04161d' : show ? VW : VD; if (show || !known) g.fillText(k + 1, x + (c % 5 + .5) * w, y + (c / 5 | 0) * h + 31); } g.textAlign = 'left';
+  g.textAlign = 'center'; font(g, 36, 700); for (let c = 0; c < 20; c++) { const k = page + c, here = known && k === st.i && on, left = st.rand ? k === st.i || !bag || bag.includes(k) : k >= st.i, show = !known ? st.mode === 'read' || st.open : k < n && (here ? half || st.mode === 'pause' : left); if (here && show) { g.fillStyle = VC; g.fillRect(x + c % 5 * w + 3, y + (c / 5 | 0) * h + 3, w - 6, h - 6); } g.fillStyle = here && show ? '#04161d' : show ? VW : VD; if (show || !known) g.fillText(k + 1, x + (c % 5 + .5) * w, y + (c / 5 | 0) * h + 33); } g.textAlign = 'left';
 }
 
 /* CD player: level meter, modes, time and title */
@@ -472,16 +471,16 @@ const along = d => { d = clamp(d + 6, -60, 7); let i = 0; while (i < SCALE.lengt
 function drawVfd() {
   const {g, t} = deck.vfd; night(g, 1488, 552); t.needsUpdate = true; if (!st.power) return; const D = st.disc, lit = st.loc === 'in', s = src(), p = st.mode === 'play' || st.mode === 'pause' ? s?.pos() : null, n = D?.tracks.length || 0;
   g.textBaseline = 'alphabetic'; g.textAlign = 'left'; const X = 120, L = 1320;
-  ['L', 'R'].forEach((c, i) => { const y = i ? 156 : 34; g.fillStyle = VW; font(g, 42); g.fillText(c, 44, y + 28); const v = meter[i].at, h = meter[i].cap - 1; for (let k = 0; k < 44; k++) { const o = k < v || k === h; g.fillStyle = o ? (k > 31 ? VR : VW) : VD; g.fillRect(X + k * L / 44, y + 4, L / 44 - 7, 20); } });
-  g.textAlign = 'center'; font(g, 40); g.fillStyle = VW; g.fillText('-dB', 62, 122); for (const [d, q] of SCALE.slice(1, -1)) { g.fillStyle = d >= 0 ? VR : VW; g.fillText(Math.abs(d), X + q * L, 122); } g.fillStyle = VR; g.fillText('+dB', 1432, 122);
+  ['L', 'R'].forEach((c, i) => { const y = i ? 156 : 34; g.fillStyle = VW; font(g, 48, 700); g.fillText(c, 44, y + 32); const v = meter[i].at, h = meter[i].cap - 1; for (let k = 0; k < 44; k++) { const o = k < v || k === h; g.fillStyle = o ? (k > 31 ? VR : VW) : VD; g.fillRect(X + k * L / 44, y + 4, L / 44 - 7, 20); } });
+  g.textAlign = 'center'; font(g, 48, 700); g.fillStyle = VW; g.fillText('dB', 62, 124); for (const [d, q] of SCALE.slice(1, -1)) { g.fillStyle = d >= 0 ? VR : VW; g.fillText(Math.abs(d), X + q * L, 124); }
   chip(g, st.rep === 2 ? 'LOOP 1' : 'LOOP', 40, 236, 150, 62, st.rep > 0); chip(g, 'RAND', 206, 236, 150, 62, st.rand); chip(g, 'DIRECT', 40, 312, 150, 62, fx.direct); chip(g, 'MUTE', 206, 312, 150, 62, fx.mute);
   g.fillStyle = st.mode === 'play' ? VW : VD; g.beginPath(); g.moveTo(396, 270); g.lineTo(454, 306); g.lineTo(396, 342); g.fill(); if (st.mode === 'pause') { g.fillStyle = VW; g.fillRect(396, 270, 20, 72); g.fillRect(432, 270, 20, 72); }
-  const half = performance.now() % 1000 > 550, blink = st.mode === 'pause' && half, known = lit && st.toc; font(g, 30); g.fillStyle = VL; g.fillText('TRACK', 498, 256); num(g, lit ? String(st.i + 1).padStart(2, '0') : '  ', 498, 272, 56, 104); g.fillStyle = VL; font(g, 36); g.fillText(known ? `/${n}` : '', 648, 374);
-  g.textAlign = 'right'; font(g, 30); g.fillText(st.open ? '' : st.rem ? 'REMAINING' : 'TIME', 1112, 256); g.textAlign = 'left'; num(g, st.open ? 'OPEN' : known && !blink ? mmss(p ? (st.rem ? p.d - p.t : p.t) : 0).padStart(5, '0') : '  :  ', st.open ? 776 : 748, 272, 66, 104);
+  const half = performance.now() % 1000 > 550, blink = st.mode === 'pause' && half, known = lit && st.toc; font(g, 38, 700); g.fillStyle = VL; g.fillText('TRACK', 496, 256); num(g, lit ? String(st.i + 1).padStart(2, '0') : '  ', 498, 272, 56, 104); g.fillStyle = VL; font(g, 44, 700); g.fillText(known ? `/${n}` : '', 646, 376);
+  g.textAlign = 'right'; font(g, 38, 700); g.fillText(st.open ? '' : st.rem ? 'REMAINING' : 'TIME', 1112, 256); g.textAlign = 'left'; num(g, st.open ? 'OPEN' : known && !blink ? mmss(p ? (st.rem ? p.d - p.t : p.t) : 0).padStart(5, '0') : '  :  ', st.open ? 776 : 748, 272, 66, 104);
   chart(g, 1156, 222, half);
   g.textAlign = 'left'; g.fillStyle = '#7fdcff30'; g.fillRect(40, 396, 1408, 2); const T = D?.tracks[st.i], msg = performance.now() < st.msgT && st.msg;
-  g.fillStyle = VW; fit(g, msg || (st.mode === 'read' && !st.toc ? 'Reading the disc' : lit ? T.title : D ? nameOf(D) : 'No disc'), 44, 446, 1400, 52, 600); const q = s === yt && lit ? (live.on ? 'YouTube, live' : 'YouTube') : D?.kind === 'file' ? T?.q || D.q || '' : ''; font(g, 30); g.textAlign = 'right'; g.fillStyle = VL; g.fillText(msg ? '' : q, 1444, 490); const w = g.measureText(q).width; g.textAlign = 'left'; if (!D) { g.fillStyle = VC; fit(g, msg ? '' : 'Insert a CD', 44, 498, 900, 34); return; }
-  [['ARTIST', lit && T.artist || singers(D) || D.artist], ['ALBUM', nameOf(D)]].forEach(([k, v], i) => { const y = i ? 531 : 490; g.fillStyle = VL; font(g, 28); g.fillText(k, 44, y); g.fillStyle = VC; fit(g, v || '', 160, y, i ? 1284 : 1240 - w, 34); });
+  g.fillStyle = VW; fit(g, msg || (st.mode === 'read' && !st.toc ? 'Reading the disc' : lit ? T.title : D ? nameOf(D) : 'No disc'), 44, 462, 1400, 66, 700); const q = msg ? '' : s === yt && lit ? (live.on ? 'YouTube, live' : 'YouTube') : D?.kind === 'file' ? T?.q || D.q || '' : ''; font(g, 40); g.textAlign = 'right'; g.fillStyle = VL; g.fillText(q, 1444, 528); const w = g.measureText(q).width; g.textAlign = 'left'; g.fillStyle = VC;
+  fit(g, D ? [...new Set([lit && T.artist || singers(D) || D.artist, nameOf(D)])].filter(Boolean).join('  ·  ') : msg ? '' : 'Insert a CD', 44, 528, 1360 - w, 46);
 }
 
 /* equalizer: slider handles and spectrum side by side, as in a software player */
@@ -490,15 +489,15 @@ function drawSpec(fresh = true) {
   const {g, t} = deck.spec; if (fresh) { night(g, 1400, 660); t.needsUpdate = true; } if (fresh && st.power) {
     const s = src(), p = st.mode === 'play' || st.mode === 'pause' ? s?.pos() : null, on = fx.eqon && !fx.direct, Y = v => EQT + EQH / 2 - v / RANGE * EQH / 2;
     g.textBaseline = 'alphabetic'; const name = fx.preset in PRESETS ? fx.preset : 'Custom';
-    if (performance.now() < st.eqT) { g.fillStyle = VC; g.fillRect(28, 8, 1344, 56); g.fillStyle = '#04161d'; g.textAlign = 'center'; fit(g, st.eqMsg, 700, 51, 1280, 46, 700); } // lit only while something is being changed
+    if (performance.now() < st.eqT) { g.fillStyle = VC; g.fillRect(28, 8, 1344, 56); g.fillStyle = '#04161d'; g.textAlign = 'center'; fit(g, st.eqMsg, 700, 54, 1280, 52, 700); } // lit only while something is being changed
     g.fillStyle = '#7fdcff55'; for (let x = 28; x < 1372; x += 9) { g.fillRect(x, 70, 3, 3); g.fillRect(x, 556, 3, 3); }
-    font(g, 26); for (const v of [15, 12, 9, 6, 3, 0, -3, -6, -9, -12, -15]) { g.fillStyle = VL; g.textAlign = 'right'; g.fillText(v > 0 ? '+' + v : v, 84, Y(v) + 9); g.fillStyle = v ? '#7fdcff14' : '#7fdcff40'; g.fillRect(94, Y(v) - 1, 1274, 2); }
+    font(g, 40, 700); for (const v of [15, 12, 9, 6, 3, 0, -3, -6, -9, -12, -15]) { g.fillStyle = VL; g.textAlign = 'right'; if (v % 6 === 0) g.fillText(v > 0 ? '+' + v : v, 88, Y(v) + 14); g.fillStyle = v ? '#7fdcff14' : '#7fdcff40'; g.fillRect(94, Y(v) - 1, 1274, 2); }
     const N = ROWS * 2, seg = EQH / N, handle = (x, v, live) => { g.fillStyle = '#7fdcff1c'; g.fillRect(x + 11, EQT, 4, EQH); const y = clamp(Y(v), EQT + 12, EQT + EQH - 12); g.fillStyle = live ? VW : VL; g.fillRect(x, y - 14, 26, 28); g.fillStyle = '#0a2430'; g.fillRect(x + 4, y - 2, 18, 4); };
-    BANDS.forEach((f, i) => { const x = EQX + i * EQW; handle(x, fx.eq[i], on); for (let k = 0; k < N; k++) { const q = (k + .5) / N; g.fillStyle = q < bars[i] ? VC : VD; g.fillRect(x + 31, EQT + EQH - (k + 1) * seg + 2, 24, seg - 4); } if (hold[i] > .03) { g.fillStyle = VR; g.fillRect(x + 31, EQT + EQH - hold[i] * EQH - 3, 24, 6); } g.textAlign = 'center'; font(g, 24); g.fillStyle = VC; g.fillText(hz(f), x + 28, 540); });
-    handle(1290, fx.pre * 12, !fx.direct); g.textAlign = 'center'; g.fillStyle = VC; g.fillText('Preamp', 1303, 540);
-    chip(g, on ? 'ON' : 'OFF', 30, 584, 96, 50, on); g.fillStyle = VC; font(g, 30); g.fillText('EQ', 142, 620); g.fillStyle = VL; g.fillText(fx.direct ? 'DIRECT' : '', 200, 620);
-    g.fillStyle = VC; g.fillText('L', 372, 620); g.fillText('R   BALANCE', 706, 620); g.fillStyle = '#7fdcff24'; g.fillRect(402, 604, 288, 10); g.fillStyle = VW; g.fillRect(402 + (fx.bal + 1) / 2 * 262, 596, 26, 26);
-    const gr = p && (s === fileSrc || live.on) ? N2() : 0; g.fillStyle = VL; g.fillText(`GR ${Math.abs(gr) < .05 ? '0.0' : gr.toFixed(1)}`, 930, 620); chip(g, name, 1090, 584, 280, 50, on && name !== 'Flat');
+    BANDS.forEach((f, i) => { const x = EQX + i * EQW; handle(x, fx.eq[i], on); for (let k = 0; k < N; k++) { const q = (k + .5) / N; g.fillStyle = q < bars[i] ? VC : VD; g.fillRect(x + 31, EQT + EQH - (k + 1) * seg + 2, 24, seg - 4); } if (hold[i] > .03) { g.fillStyle = VR; g.fillRect(x + 31, EQT + EQH - hold[i] * EQH - 3, 24, 6); } if (i % 2 === 0) { g.textAlign = 'center'; font(g, 40, 700); g.fillStyle = VC; g.fillText(hz(f), x + 28, 545); } }); // every second band has its name, large enough to read
+    handle(1290, fx.pre * 12, !fx.direct); g.textAlign = 'center'; g.fillStyle = VC; font(g, 40, 700); g.fillText('PRE', 1318, 545);
+    const base = 630; chip(g, on ? 'ON' : 'OFF', 30, 580, 124, 66, on); g.fillStyle = VC; font(g, 44, 700); g.fillText(fx.direct ? 'DIRECT' : 'EQ', 176, base);
+    g.fillText('L', 384, base); g.fillText('R', 712, base); g.fillStyle = '#7fdcff24'; g.fillRect(418, 608, 280, 12); g.fillStyle = VW; g.fillRect(418 + (fx.bal + 1) / 2 * 250, 598, 30, 32);
+    const gr = p && (s === fileSrc || live.on) ? N2() : 0; g.fillStyle = VL; g.fillText(`GR ${Math.abs(gr) < .05 ? '0.0' : gr.toFixed(1)}`, 780, base); chip(g, name, 986, 580, 386, 66, on && name !== 'Flat');
   }
   if (!$('app').classList.contains('closed')) { $('eqview').getContext('2d').drawImage(g.canvas, 0, 0); $('vfdview').getContext('2d').drawImage(deck.vfd.g.canvas, 0, 0); }
 }
@@ -812,6 +811,9 @@ if (window.caches) WALL().then(async c => { for (const i of [0, 1, 2, 3]) { cons
 let roomId = store.get('room2', 'modern'); if (!(roomId in ROOMS)) roomId = 'modern'; // the rooms of version 1.0 are gone
 function paintRoom() { deck.setRoom(roomId); for (const b of $('rooms').children) b.setAttribute('aria-pressed', b.dataset.r === roomId); $('roomname').textContent = ROOMS[roomId].name; }
 $('rooms').innerHTML = Object.entries(ROOMS).map(([k, r]) => `<button type="button" data-r="${k}">${r.name}</button>`).join(''); for (const b of $('rooms').children) b.onclick = () => { roomId = b.dataset.r; store.set('room2', roomId); paintRoom(); $('rooms').hidePopover?.(); };
+let shotId = store.get('shot', 'normal'); if (!(shotId in SHOTS)) shotId = 'normal'; deck.setShot(shotId, true); const paintShot = () => { $('shotname').textContent = SHOTS[shotId].name; }; paintShot();
+function useShot(id) { shotId = id; store.set('shot', id); paintShot(); deck.setShot(id); }
+function nextShot() { if (S.near) return; const l = Object.keys(SHOTS); useShot(l[(l.indexOf(shotId) + 1) % l.length]); } $('shotbtn').onclick = nextShot;
 function open(v) { vKey = sKey = ''; $('app').classList.toggle('closed', !v); bar(); }
 function panel() {
   const D = shownCD(); $('monitor').hidden = !(D && src() === yt); if (!D) return; $('title').textContent = nameOf(D); $('sub').textContent = [codeOf(D), singers(D) || D.artist].filter(Boolean).join('  ·  ');
@@ -959,6 +961,7 @@ const STEPS = [
   {h: 'Turn it up', t: () => (live.on && !live.win.desk ? 'Keep the small sound window open: the music comes out of it. ' : '') + 'Drag the big volume knob up or down.', at: () => 'vol', begin: () => { tour.from = st.vol; }, ok: () => Math.abs(st.vol - tour.from) > .05},
   {h: 'Save a song you love', t: 'Press ♡ Save at the bottom. It goes on your own CD, My favourites.', css: 'fav', later: 1, ok: () => tour.did},
   {h: 'Look around the room', t: 'Drag an empty part of the room to the side.', begin: () => { tour.from = deck.angle(); }, ok: () => Math.abs(deck.angle() - tour.from) > .12},
+  {h: 'Change the camera', t: () => `Press the camera button${FINGER ? '' : ', or V,'} to see it close, normal or wide.`, css: 'shot', begin: () => { tour.from = shotId; }, ok: () => shotId !== tour.from},
   {h: 'Visit the other room', t: 'Press the button at the top left and choose another room.', css: 'room', begin: () => { tour.from = roomId; }, ok: () => roomId !== tour.from},
   {h: 'Add your own CD', t: 'Two ways: click the blank CD with the ring, or press Insert a CD.', at: () => 'slot:blank', btn: ['Insert a CD', () => openAdd()], ok: () => tour.did && !$('dlg').open && !st.busy},
   {h: 'Hang your own picture', t: 'Click a frame on the wall and choose a photo you like. It stays in your browser, so only you see it.', at: () => [0, 1, 2, 3].map(i => 'frame:' + i).find(n => deck.where(n)), lost: 'Drag the room to the side until you see a frame on the wall.', later: 1, ok: () => tour.did}
@@ -971,6 +974,7 @@ function tourTo(i) {
   $('tourh').textContent = end ? 'Now it’s your deck' : s.h; $('tourt').textContent = fingers(end ? `Enjoy your music! ${HELP}` : typeof s.t === 'function' ? s.t() : s.t);
   const b = end ? [['Done', () => tourTo(-1)]] : s.btn ? [s.btn, ['Not now', () => tourTo(i + 1)]] : s.later ? [['Not now', () => tourTo(i + 1)]] : []; $('tourbtns').replaceChildren(...b.map(([textContent, onclick], k) => node('button', {type: 'button', textContent, onclick, className: k || s?.later ? '' : 'main'})));
   if (end) { $('tourbar').style.width = '100%'; $('app').classList.add('t-help'); return; }
+  if (s.at && shotId === 'wide') useShot('normal'); // from far away the thing to touch is too small, or behind this card
   s.begin?.(); if (s.css) $('app').classList.add('t-' + s.css);
 }
 function tourTick() {
@@ -989,7 +993,7 @@ setInterval(tourTick, 120);
 addEventListener('keydown', e => {
   if (live.study || document.querySelector('dialog[open]') || e.ctrlKey || e.metaKey || e.altKey || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || (e.key === ' ' && /^(BUTTON|A|SUMMARY)$/.test(e.target.tagName))) return;
   if (S.near && (/^(Escape|Enter|r)$|^Arrow|^[+=-]$/i.test(e.key)) && !(e.key === 'Enter' && /^(BUTTON|A)$/.test(e.target.tagName))) { e.preventDefault(); const t = {ArrowLeft: [-.3, 0], ArrowRight: [.3, 0], ArrowUp: [0, -.25], ArrowDown: [0, .25]}[e.key]; return t ? deck.turn(...t) : e.key === 'Escape' ? act('look') : e.key === 'Enter' ? act('case') : /r/i.test(e.key) ? deck.show(false, S.lid > .5) : deck.zoom(e.key === '-' ? .85 : 1.18); }
-  const f = {' ': () => act('toggle'), ArrowRight: () => act('next'), ArrowLeft: () => act('prev'), ArrowUp: () => knob('vol', 1, true), ArrowDown: () => knob('vol', -1, true), e: () => act('open'), i: () => act('insert'), r: () => act('rep'), s: () => act('stop'), m: () => act('mute'), z: () => act('rand'), b: () => act('look'), f: () => act('fav')}[e.key.length === 1 ? e.key.toLowerCase() : e.key]; if (f) { e.preventDefault(); if (!e.repeat && !/^Arrow(Up|Down)$/.test(e.key)) press(); f(); }
+  const f = {' ': () => act('toggle'), ArrowRight: () => act('next'), ArrowLeft: () => act('prev'), ArrowUp: () => knob('vol', 1, true), ArrowDown: () => knob('vol', -1, true), e: () => act('open'), i: () => act('insert'), r: () => act('rep'), s: () => act('stop'), m: () => act('mute'), z: () => act('rand'), b: () => act('look'), f: () => act('fav'), v: nextShot}[e.key.length === 1 ? e.key.toLowerCase() : e.key]; if (f) { e.preventDefault(); if (!e.repeat && !/^Arrow(Up|Down)$/.test(e.key)) press(); f(); }
 });
 let vKey = '', sKey = '';
 function showDisplays(now) { // a display is redrawn, and sent to the graphics card, only when what it shows has changed
@@ -1014,7 +1018,7 @@ function frame(now) {
 }
 if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) setInterval(() => fetch('api/ping').catch(() => {}), 60000); // keeps the local helper awake while the deck is open
 let shown; bar(); reflect(); requestAnimationFrame(frame);
-const fonts = Promise.all(['600 20px "Kantumruy Pro"', '500 20px "Kantumruy Pro"', '700 20px "Kantumruy Pro"', '400 20px Moul', '600 20px "Archivo Narrow"', '700 20px "Archivo Narrow"', '400 20px Michroma', '400 20px DotGothic16'].map(f => document.fonts.load(f, 'Aក'))).catch(() => {});
+const fonts = Promise.all(['600 20px "Kantumruy Pro"', '500 20px "Kantumruy Pro"', '700 20px "Kantumruy Pro"', '400 20px Moul', '600 20px "Archivo Narrow"', '700 20px "Archivo Narrow"', '400 20px Michroma'].map(f => document.fonts.load(f, 'Aក'))).catch(() => {});
 (async () => {
   try { discs = (await db.all()).filter(d => d.kind !== 'sp').sort((a, b) => a.id < b.id ? -1 : 1); } catch { /* start fresh */ } // 'sp': Spotify CDs, tried once and taken out again
   if (!store.get('moved', false)) store.set('toured', store.get('toured', false)); // only somebody who was never here before gets the welcome
