@@ -13,6 +13,7 @@ import {hits, white} from './materials.js';
 import {buildModern} from './modern.js';
 import {pose, setBefore} from './motion.js';
 import {shown} from './pointer.js';
+import {rev, V} from './reverb.js';
 import {floors, hang, indoors, reflectRoom, setMirrored, startMirror} from './room-parts.js';
 import {shelfCase} from './shelf-cases.js';
 import {sky} from './sky.js';
@@ -97,6 +98,7 @@ export const deck = {
   K,
   vfd,
   spec,
+  rev,
   turn,
   zoom,
   show,
@@ -104,6 +106,7 @@ export const deck = {
   hang,
   paint() {
     A.paint();
+    V.paint();
     E.paint();
     C.paint();
     tray.userData.paint();

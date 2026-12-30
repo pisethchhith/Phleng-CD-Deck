@@ -29,6 +29,8 @@ The same folder works as a website on [Vercel](https://vercel.com). Import this 
 - **Three cameras**: Close-up, Normal and Wide, with the camera button at the top left or V. In each of them you can drag to look around and scroll to zoom; the last one is remembered.
 - **Outside**: the Modern room looks out on a town at dusk, the Vintage room on rice fields, sugar palms and hills.
 - **Picture quality**: a computer gets the finest picture (large shadows, reflections in the floor, smoothed edges). Phones, and computers that fall below 24 pictures a second, get a plainer one by themselves.
+- **Reverberation**: the slim RV-90 in the cabinet puts the music in a hall, a room, a plate, a vocal room or a temple. Time, delay, tone and mix are its knobs, and are in the side panel too. Like the equalizer it works on your own files, and on YouTube once live sound is on. Source direct passes it by.
+- **The wooden stand**: the CD that is out stands on a walnut stand on top of the glass box. With two out it turns, and the case of the playing CD goes up to the back step.
 - **The loudspeakers**: a pair after the Spendor Classic 200. Each cone moves with its own part of the sound (woofers below 550 Hz, mid-range, tweeter above 3.8 kHz), after the volume, balance and equalizer. With YouTube they move once live sound is on.
 - **YouTube**: press **Share** once when the browser asks. That turns on the displays, the equalizer and the disc for the whole visit. In the desktop version the sound then comes straight out of your PC. On the website it comes out of a small sound window; keep that open. If you say no, YouTube simply plays on its own.
 - **Equalizer in the side panel**: click it once to unlock it, then drag or scroll a band.
@@ -40,7 +42,7 @@ The same folder works as a website on [Vercel](https://vercel.com). Import this 
 - `app/`: the player. Start reading at `main.js`; the first line of every file says what it does
   - `library.js`, `names.js`, `order.js`, `files.js`: your CDs, their names, their places, and reading audio files
   - `player.js`, `controls.js`, `shelf.js`, `machine-sounds.js`: taking out, loading and playing a CD
-  - `amplifier.js`, `sources.js`, `youtube.js`, `study.js`: the sound, and where it comes from
+  - `amplifier.js`, `reverb.js`, `sources.js`, `youtube.js`, `study.js`: the sound, and where it comes from
   - `displays.js`, `panel.js`, `insert.js`, `mixtape.js`, `own-photo.js`, `room.js`, `tour.js`: everything on the screen
   - `artwork/`: finding, designing and printing covers
 - `scene/`: the 3D. `config.js` has the sizes, rooms and cameras; each machine and each room has its own file; `index.js` puts them together

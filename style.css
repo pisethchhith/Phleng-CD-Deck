@@ -863,6 +863,12 @@ kbd {
   color: var(--dim);
   margin: 0 0 12px;
 }
+#revview {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin: 12px 0 10px;
+}
 #eqview {
   display: block;
   width: 100%;

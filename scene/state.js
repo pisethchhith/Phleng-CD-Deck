@@ -3,7 +3,7 @@ import './shelf-cases.js';
 import * as THREE from 'three';
 import {boxSock} from './case.js';
 import {traySock} from './cd-player.js';
-import {BANDS, RTOP, RX} from './config.js';
+import {BANDS, RTOP, RX, STAND} from './config.js';
 import {P, ray} from './pointer.js';
 import {cam} from './view.js';
 
@@ -32,8 +32,7 @@ export const v1 = new THREE.Vector3(),
   qs = new THREE.Quaternion(),
   Z = new THREE.Vector3(0, 0, 1),
   UP = new THREE.Vector3(0, 1, 0),
-  REST = new THREE.Vector3(RX - 0.02, RTOP + 0.625, 0.62);
-export const PAIR = {empty: [-0.35, 0.335, -0.75], other: [0.011, 0.972, -0.75]}; // two cases on top of the box: where each stands, and how far it is turned. Side by side they are .7 apart, and one behind the other .22, twice a case's thickness: nearer and they cut into each other
+  REST = new THREE.Vector3(RX - 0.02, RTOP + STAND.base + 0.625, 0.62);
 /* the disc goes over in one sweep, leaving the case a little forward first so that it clears the open lid */
 export const hand = {p: new THREE.Vector3(), q: new THREE.Quaternion(), way: 0},
   look = new THREE.Vector3(),

@@ -69,7 +69,7 @@ export function buildVintage() {
     can.rotation.x = -0.25;
     can.castShadow = false;
   }
-  credenza(put, oak2, inner, black, true);
+  credenza(put, oak2, inner, true);
   framed(H, put, 3, black, -7.6, 6.9, BACK + 0.02);
   // plants: a sea grape with round leaves, a bamboo in a stone jar
   const ROUND = [

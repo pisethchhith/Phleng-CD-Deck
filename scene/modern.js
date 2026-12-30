@@ -96,7 +96,7 @@ export function buildModern() {
     pane.castShadow = pane.receiveShadow = false;
     town(H);
   }
-  credenza(put, walnut, inner, black);
+  credenza(put, walnut, inner);
   const heart = leaf([
       [0, 0],
       [-0.16, -0.2, -0.56, -0.12, -0.5, 0.28],

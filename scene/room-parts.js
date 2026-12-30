@@ -81,7 +81,7 @@ export function framed(H, put, i, lath, x, y, z) {
   return f;
 }
 /* The cabinet: 12 wide, open at both sides for CDs, an amplifier shelf in the middle over three drawers or two doors */
-export function credenza(put, wood, inner, black, doors) {
+export function credenza(put, wood, inner, doors) {
   const CWD = 12.2,
     CHT = 3.15,
     D0 = -2.35,
@@ -100,7 +100,6 @@ export function credenza(put, wood, inner, black, doors) {
   put(new THREE.BoxGeometry(CWD - 0.2, CHT - 0.2, 0.06), inner, MID, -CHT / 2, D0 + 0.06);
   const DW = CWD - bay * 2 - t * 3;
   plank(DW, t * 0.7, DP - 0.1, MID, -0.82, ZC - 0.05);
-  put(rb(DW - 0.35, 0.42, 2.6, 0.03), black, MID, -0.52, 0.55);
   if (doors) {
     for (const s of [-1, 1]) {
       plank(DW / 2 - 0.05, CHT - t * 2 - 0.72, 0.12, MID + (s * DW) / 4, -(CHT - t + 0.88) / 2 + 0.02, D1 - 0.1);

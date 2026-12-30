@@ -1,0 +1,9 @@
+// node test/reverb.mjs : the reverberation dies away in the time the knob says, waits as long as asked, and the tone knob makes it darker
+import assert from 'assert'; import {PROGRAMS, TURN, echo} from '../app/reverb.js';
+let seed = 7; const dice = () => (seed = (seed * 16807) % 2147483647) / 2147483647, rate = 24000, power = (l, a, b) => { let s = 0; for (let i = Math.round(a * rate); i < b * rate; i++) s += l[i] ** 2; return 10 * Math.log10(s / (b - a) / rate); };
+for (const [name, p] of Object.entries(PROGRAMS)) for (const time of [p.time, 0.4, 6]) {
+  const q = {...p, time, early: 0, rise: 0.001}, [l, r] = echo(rate, q, dice); assert(l.every(Number.isFinite) && r.every(Number.isFinite), name); assert(l.slice(0, Math.round(p.pre * rate)).every(v => v === 0), name + ' answers too soon');
+  const a = p.pre + time * 0.1, b = p.pre + time * 0.6, w = time * 0.15, slope = (power(l, a, a + w) - power(l, b, b + w)) / (time * 0.5) * time; assert(slope > 57 && slope < 75, `${name} at ${time} s dies away by ${slope.toFixed(1)} dB, not about 60`); assert(Math.abs(l.reduce((s, v) => s + v * v, 0) - 1) < 0.001, name + ' changes the volume'); assert.notDeepEqual(l.slice(-50), r.slice(-50), 'left and right are alike');
+}
+const bright = f => { const [l] = echo(rate, {...PROGRAMS.Hall, tone: f, early: 0}, dice); let d = 0, s = 0; for (let i = 1; i < l.length; i++) { d += (l[i] - l[i - 1]) ** 2; s += l[i] ** 2; } return d / s; }; assert(bright(1500) < bright(5000) && bright(5000) < bright(12000), 'the tone knob');
+for (const [k, t] of Object.entries(TURN)) for (const v of [0, 0.3, 1]) assert(Math.abs(t.to(t.of(v)) - v) < 1e-9, k); for (const p of Object.values(PROGRAMS)) for (const t of Object.values(TURN)) { const v = t.to(p[t.key]); assert(v >= 0 && v <= 1, 'a program outside the knobs'); } console.log('reverb: right');

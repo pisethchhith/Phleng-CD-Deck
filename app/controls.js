@@ -1,7 +1,7 @@
 // What every button and key does
 import './shelf.js';
 import {deck} from '../scene/index.js';
-import {preset, TOG, toggle} from './amplifier.js';
+import {pickRoom, preset, TOG, toggle} from './amplifier.js';
 import {takeBlank} from './artwork/art.js';
 import {codeOf, nameOf, singers} from './artwork/design.js';
 import {$, node, store} from './helpers.js';
@@ -94,6 +94,7 @@ export async function act(a) {
   if (a === 'power') return power();
   if (!st.power) return say('The power is off. Press Power first.');
   if (TOG.includes(a)) return toggle(a);
+  if (a.startsWith('rev:')) return pickRoom(a.slice(4));
   if (a === 'eqflat') return preset('Flat');
   if (a === 'eqprev' || a === 'eqnext') {
     const n = Object.keys(PRESETS),

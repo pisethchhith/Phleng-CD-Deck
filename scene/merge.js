@@ -6,6 +6,7 @@ import {C, tray} from './cd-player.js';
 import {E} from './equalizer.js';
 import {K} from './machine-parts.js';
 import {caps, hits, pressers} from './materials.js';
+import {V} from './reverb.js';
 import {spk} from './speakers.js';
 import {panes, rack} from './storage-box.js';
 
@@ -71,4 +72,4 @@ export function still2one(root) {
   }
   return root;
 }
-for (const g of [A.u, E.u, C.u, rack, ...spk.map(k => k.u)]) still2one(g);
+for (const g of [A.u, E.u, C.u, V.u, rack, ...spk.map(k => k.u)]) still2one(g);

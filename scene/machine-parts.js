@@ -1,25 +1,29 @@
 // What a hi-fi component is made of: chassis, buttons, knobs, lamps, displays
 import {act, cap, dark, face, foot, lamps, M, mesh, pressers, quiet, rb, rose, shell, trim} from './materials.js';
 import * as THREE from 'three';
-import {F, LAB, MARK, W} from './config.js';
+import {F, LAB, MARK, W as WIDE} from './config.js';
 import {canvas, tex} from './textures.js';
 import {scene} from './view.js';
 
 /* ---------- building blocks for a component ---------- */
-export function unit([y, h], wood) {
+export function unit([y, h], wood, {w: W = WIDE, x: ux = 0, z: uz = 0, low} = {}) {
+  // W, ux, uz: its width and place; low: small feet, for a machine in the cabinet
   const u = new THREE.Group();
-  u.position.y = y;
+  u.position.set(ux, y, uz);
   scene.add(u);
   mesh(rb(W, h, 0.14, 0.012), face, 0, h / 2, F - 0.07, u);
   mesh(new THREE.BoxGeometry(W - 0.02, h - 0.04, 0.05), shell, 0, h / 2, F - 3.4, u);
   if (wood) for (const s of [-1, 1]) mesh(rb(0.16, h + 0.02, 3.5, 0.02), rose, s * (W / 2 + 0.082), h / 2, F - 1.72, u);
   else for (const s of [-1, 1]) mesh(new THREE.BoxGeometry(0.04, h - 0.03, 3.4), shell, s * (W / 2 - 0.03), h / 2, F - 1.75, u);
-  for (const x of [-1.72, 1.72])
-    for (const z of [1.4, -1.3]) {
-      mesh(new THREE.CylinderGeometry(0.23, 0.23, 0.1, 48), foot, x, -0.06, z, u);
-      mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.15, 48), foot, x, -0.075, z, u);
-    }
-  const g = canvas(2580, Math.round(h * 600)),
+  if (low)
+    for (const x of [-1.4, 1.4]) for (const z of [1.4, -1.3]) mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.07, 32), dark, x, -0.03, z, u);
+  else
+    for (const x of [-1.72, 1.72])
+      for (const z of [1.4, -1.3]) {
+        mesh(new THREE.CylinderGeometry(0.23, 0.23, 0.1, 48), foot, x, -0.06, z, u);
+        mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.15, 48), foot, x, -0.075, z, u);
+      }
+  const g = canvas(Math.round(W * 600), Math.round(h * 600)),
     t = tex(g),
     sheet = quiet(
       mesh(
@@ -42,7 +46,7 @@ export function unit([y, h], wood) {
     paint() {
       const X = x => (x + W / 2) * 600,
         Y = y => (h - y) * 600;
-      g.clearRect(0, 0, 2580, h * 600);
+      g.clearRect(0, 0, W * 600, h * 600);
       g.textBaseline = 'middle';
       for (const i of items) {
         if (i.l) {

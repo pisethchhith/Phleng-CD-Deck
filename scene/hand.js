@@ -1,4 +1,5 @@
 // A case held in your hands: turn, move, zoom
+import './stand.js';
 import {S, v1, v2} from './state.js';
 import * as THREE from 'three';
 import {backM, box, CH, CW, disc, discM, frontM, inlayM, insideM, labelM, lid, plainM, rim, shinyM, spineM, strip} from './case.js';

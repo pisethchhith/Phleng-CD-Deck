@@ -18,6 +18,8 @@ export const RX = 3.52,
   CELL = 15,
   CELLS = [-4.94, -2.897, 2.954, 4.997]; // storage box: centre x, top surface, discs per tier
 
+/* The wooden stand for the CD that is out: how high its front step lies above the box, how much higher the back one is, how far that is behind, and half the shift between two cases on it. `turn`: the way it faces with one case and with two */
+export const STAND = {base: 0.17, step: 0.12, behind: 0.22, apart: 0.35, turn: [-0.1, -0.75]};
 /* Rooms: each is built around the same cabinet. The hi-fi itself never changes. */
 
 export const ROOMS = {

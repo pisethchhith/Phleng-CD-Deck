@@ -1,5 +1,5 @@
 // The pair of loudspeakers and the movement of their cones
-import './cd-player.js';
+import './reverb.js';
 import * as THREE from 'three';
 import {MARK} from './config.js';
 import {M, mesh, quiet, rb} from './materials.js';

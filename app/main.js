@@ -5,7 +5,7 @@ import {knob, lit, N, push, reflect, tone} from './amplifier.js';
 import {racks} from './artwork/art.js';
 import {freshen} from './artwork/song-list.js';
 import {act} from './controls.js';
-import {cells, drawSpec, drawVfd, meter, motion, N2, TICK} from './displays.js';
+import {cells, drawRev, drawSpec, drawVfd, meter, motion, N2, TICK} from './displays.js';
 import {$, calm, mmss, store, wait} from './helpers.js';
 import {db, discs, FATHER, save, setDiscs} from './library.js';
 import {press} from './machine-sounds.js';
@@ -66,7 +66,8 @@ addEventListener('keydown', e => {
   }
 });
 export let vKey = '',
-  sKey = '';
+  sKey = '',
+  rKey = '';
 function showDisplays(now) {
   // a display is redrawn, and sent to the graphics card, only when what it shows has changed
   const D = st.disc,
@@ -111,8 +112,14 @@ function showDisplays(now) {
     p && N && (s === fileSrc || live.on) ? N2().toFixed(1) : 0,
     ...cells.map(b => b.at + '/' + b.cap)
   ].join();
+  const r = [st.power, fx.direct, fx.revon, fx.revprog, fx.revtime, fx.revpre].join();
   const a = v !== vKey,
-    b = q !== sKey;
+    b = q !== sKey,
+    c = r !== rKey || !sKey; // an empty key: the panel opened, or the letters have just arrived
+  if (c) {
+    rKey = r;
+    drawRev();
+  }
   if (a) {
     vKey = v;
     drawVfd();
@@ -121,7 +128,7 @@ function showDisplays(now) {
     sKey = q;
     drawSpec(b);
   }
-  return a || b;
+  return a || b || c;
 }
 let last = 0,
   tick = 0,

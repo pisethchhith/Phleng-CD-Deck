@@ -30,6 +30,7 @@
 <link rel="modulepreload" href="app/own-photo.js">
 <link rel="modulepreload" href="app/panel.js">
 <link rel="modulepreload" href="app/player.js">
+<link rel="modulepreload" href="app/reverb.js">
 <link rel="modulepreload" href="app/room.js">
 <link rel="modulepreload" href="app/shelf.js">
 <link rel="modulepreload" href="app/sources.js">
@@ -54,10 +55,12 @@
 <link rel="modulepreload" href="scene/motion.js">
 <link rel="modulepreload" href="scene/plants.js">
 <link rel="modulepreload" href="scene/pointer.js">
+<link rel="modulepreload" href="scene/reverb.js">
 <link rel="modulepreload" href="scene/room-parts.js">
 <link rel="modulepreload" href="scene/shelf-cases.js">
 <link rel="modulepreload" href="scene/sky.js">
 <link rel="modulepreload" href="scene/speakers.js">
+<link rel="modulepreload" href="scene/stand.js">
 <link rel="modulepreload" href="scene/state.js">
 <link rel="modulepreload" href="scene/storage-box.js">
 <link rel="modulepreload" href="scene/textures.js">
@@ -99,6 +102,11 @@
       <label class="step">Volume, balance and width step <input class="t" id="s-pc" type="number" min="1" max="20" step="1" inputmode="numeric">%</label>
       <div id="toggles" class="row"></div>
       <div id="knobs"></div>
+      <div class="plate"><b>RV-90</b>Reverberation<i></i></div>
+      <canvas id="revview" class="glass" width="1032" height="360" aria-hidden="true"></canvas>
+      <label class="sl" style="grid-template-columns:96px 1fr">Room <select id="revprog"></select></label>
+      <div id="revkey" class="row" style="margin:8px 0"></div>
+      <div id="revknobs"></div>
       <details id="edit"><summary>Change the tracklist</summary>
         <p class="note">Paste lines with a time, such as 03:59 Song name (Singer). Each one becomes a track.</p>
         <textarea id="f-edit" rows="5" aria-label="Tracklist"></textarea><p class="err" id="editerr" role="alert"></p>

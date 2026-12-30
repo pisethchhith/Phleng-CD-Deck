@@ -3,7 +3,7 @@ import {arm, goal, layers, now, RIGHT, roomLight, setStamp, stamp, veil} from '.
 import * as THREE from 'three';
 import {box, boxSock, disc, discFace, discM, labelM, lid, plainM} from './case.js';
 import {tray, traySock} from './cd-player.js';
-import {BOX, CELL, CELLS, makeRoom, PER, RANGE, rowOf, RX} from './config.js';
+import {BOX, CELL, CELLS, makeRoom, PER, RANGE, rowOf, RX, STAND} from './config.js';
 import {ET, EY} from './equalizer.js';
 import {caps, lamps, pressers} from './materials.js';
 import {down, P, ray} from './pointer.js';
@@ -12,7 +12,6 @@ import {
   ease,
   hand,
   hover,
-  PAIR,
   q1,
   q2,
   qs,
@@ -30,6 +29,7 @@ import {
   v2,
   Z
 } from './state.js';
+import {stand, turnStand} from './stand.js';
 import {slotPos, slots} from './storage-box.js';
 import {cam, orbit, setSettle, settle, wakeUp} from './view.js';
 
@@ -43,7 +43,9 @@ export function pose() {
     const a = slotPos(S.slot),
       p = S.pull,
       k = Math.min(1, p / 0.42),
-      m = ease(Math.max(0, (p - 0.42) / 0.58));
+      m = ease(Math.max(0, (p - 0.42) / 0.58)),
+      two = ease(S.side),
+      yaw = STAND.turn[0] + (STAND.turn[1] - STAND.turn[0]) * two; // the case turns with the stand under it
     v1.copy(a).setZ(a.z + 1.62 * ease(k));
     box.position.lerpVectors(v1, REST, m);
     const late = m ** 6;
@@ -51,15 +53,14 @@ export function pose() {
     /* stays in front until it is past the corner of the hi-fi */ box.position.y =
       v1.y + (REST.y - v1.y) * ease(Math.min(1, Math.max(0, (p - 0.42) / 0.58) * 1.5));
     box.position.z += Math.sin(Math.PI * m);
-    /* rises a little ahead, so it goes over the shelf and not through it */ box.position.x += 0.16 * S.lid + PAIR.other[0] * S.side * m;
-    box.position.z += (PAIR.other[1] - REST.z) * S.side * late;
-    box.position.z += 0.1 * S.lid + 1.1 * Math.sin(Math.PI * S.flip) * S.side; /* turned round in front of the other case */ // an open case stands clear of the player
-    box.rotation.set(
-      -0.12 * m * Math.cos(Math.PI * S.flip),
-      (Math.PI / 2) * (1 - m) + (S.side ? PAIR.other[2] : -0.1) * m + Math.PI * S.flip,
-      0,
-      'YXZ'
-    );
+    /* rises a little ahead, so it goes over the shelf and not through it */ box.position.x +=
+      0.16 * S.lid + STAND.apart * two * Math.cos(yaw) * m;
+    box.position.z -= STAND.apart * two * Math.sin(yaw) * late;
+    box.position.z +=
+      0.1 * S.lid +
+      1.1 * Math.sin(Math.PI * S.flip) +
+      0.035 * S.flip; /* turned round in front of the stand; its other side is a little thicker */ // an open case stands clear of the player
+    box.rotation.set(-0.12 * m * Math.cos(Math.PI * S.flip), (Math.PI / 2) * (1 - m) + yaw * m + Math.PI * S.flip, 0, 'YXZ');
     lid.rotation.y = (-1.8 + 0.5 * S.side * (1 - S.near)) * S.lid; // the lid stops before it would touch the player, sooner where the case stands turned
     if (S.near) {
       // held up in front of you to read
@@ -139,8 +140,7 @@ const free = (s, x, y, z) =>
       in3 = (x, y, z) => Math.abs(x - q.x) < THICK && Math.abs(y - q.y) < TALL && Math.abs(z - q.z) < DEEP;
     return in3(x, y, z) && !in3(p.x, p.y, p.z);
   });
-const lone = new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.12, -0.1, 0, 'YXZ')),
-  turned = new THREE.Quaternion().setFromAxisAngle(UP, -Math.PI / 2);
+const turned = new THREE.Quaternion().setFromAxisAngle(UP, -Math.PI / 2);
 export let guest = null;
 function besides() {
   // the empty case of the playing CD makes room for another one: its shelf case stands in for it, in the same colours as when it is in use
@@ -159,17 +159,15 @@ function besides() {
     guest?.position.copy(slotPos(guest.userData.at));
     guest = o;
   }
-  if (!o) return;
   const e = ease(S.side),
-    [x, z, yaw] = PAIR.empty,
-    up = hover === o && S.side === 1 ? 1 : 0;
+    at = turnStand(e);
+  if (!o) return;
+  const up = hover === o && S.side === 1 ? 1 : 0;
   setRise(rise + (up - rise) * soft);
   if (Math.abs(up - rise) > 0.01) wakeUp(2);
-  o.position.set(REST.x + x * e, REST.y + Math.sin(Math.PI * e) * 0.05 + rise * 0.09, REST.z + (z - REST.z) * e);
-  o.quaternion
-    .copy(lone)
-    .slerp(q2.setFromEuler(new THREE.Euler(-0.12, yaw, 0, 'YXZ')), e)
-    .multiply(turned);
+  o.position.copy(REST).add(at);
+  o.position.y += rise * 0.09;
+  o.quaternion.setFromEuler(new THREE.Euler(-0.12, stand.rotation.y, 0, 'YXZ')).multiply(turned);
 }
 function step(s) {
   if (s === guest) return;

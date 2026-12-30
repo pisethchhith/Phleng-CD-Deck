@@ -1,7 +1,7 @@
 // The side panel
 import {racks} from './artwork/art.js';
 import {canvas} from '../scene/textures.js';
-import {amp, bind, NAMES, preset, STEP, TOG, toggle} from './amplifier.js';
+import {amp, bind, NAMES, pickRoom, preset, REV, STEP, TOG, toggle, upward} from './amplifier.js';
 import {codeOf, nameOf, singers} from './artwork/design.js';
 import {act} from './controls.js';
 import {$, clamp, mmss, node, store} from './helpers.js';
@@ -9,6 +9,7 @@ import {discs, save} from './library.js';
 import {setSKey, setVKey} from './main.js';
 import {love, loved} from './mixtape.js';
 import {fmtDate, parseCredits, parseTracks} from './names.js';
+import {PROGRAMS} from './reverb.js';
 import {choose, playTrack, shownCD} from './player.js';
 import {arrange} from './shelf.js';
 import {live, liveSound} from './sources.js';
@@ -42,17 +43,24 @@ $('keys').innerHTML = [
   )
   .join('');
 for (const b of $('keys').children) b.onclick = () => act(b.id.slice(2));
-$('toggles').innerHTML = TOG.map(k => `<button class="key" type="button" id="t-${k}">${NAMES[k]}</button>`).join('');
-TOG.forEach(k => {
-  $('t-' + k).onclick = () => toggle(k);
-});
-$('knobs').innerHTML = ['pre', 'bass', 'treb', 'bal', 'width', 'comp', 'drive']
-  .map(
-    k =>
-      `<label class="sl">${NAMES[k]} <input class="led" id="k-${k}" type="range" min="${k === 'comp' || k === 'drive' ? 0 : -1}" max="1" step="any"><output id="o-${k}"></output></label>`
-  )
+const key = k => `<button class="key" type="button" id="t-${k}">${NAMES[k]}</button>`,
+  sliders = l =>
+    l
+      .map(
+        k =>
+          `<label class="sl">${NAMES[k]} <input class="led" id="k-${k}" type="range" min="${upward(k) ? 0 : -1}" max="1" step="any"><output id="o-${k}"></output></label>`
+      )
+      .join('');
+$('toggles').innerHTML = TOG.filter(k => k !== 'revon')
+  .map(key)
   .join('');
-for (const r of $('knobs').querySelectorAll('input')) bind(r.id.slice(2), r);
+$('revkey').innerHTML = key('revon');
+for (const k of TOG) $('t-' + k).onclick = () => toggle(k);
+$('knobs').innerHTML = sliders(['pre', 'bass', 'treb', 'bal', 'width', 'comp', 'drive']);
+$('revknobs').innerHTML = sliders(REV);
+for (const r of document.querySelectorAll('#knobs input, #revknobs input')) bind(r.id.slice(2), r);
+$('revprog').append(...Object.keys(PROGRAMS).map(p => node('option', {value: p, textContent: p})));
+$('revprog').onchange = e => pickRoom(e.target.value);
 $('preset').append(...[...Object.keys(PRESETS), 'Custom'].map(p => node('option', {value: p, textContent: p})));
 $('preset').onchange = e => preset(e.target.value);
 for (const [id, k, lo, hi] of [

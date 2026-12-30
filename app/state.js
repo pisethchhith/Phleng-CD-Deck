@@ -2,6 +2,7 @@
 import './files.js';
 import {BANDS} from '../scene/config.js';
 import {$, clamp, store} from './helpers.js';
+import {PROGRAMS, TURN} from './reverb.js';
 
 /* ---------- state ---------- */
 export const st = {
@@ -18,6 +19,10 @@ export const st = {
   msg: '',
   msgT: 0
 };
+/* the knob positions that belong to a program of the reverberation machine */
+export function program(name) {
+  return Object.fromEntries(Object.entries(TURN).map(([k, t]) => [k, +t.to(PROGRAMS[name][t.key]).toFixed(5)]));
+}
 export const fx = Object.assign(
   {
     eq: BANDS.map(() => 0),
@@ -35,10 +40,15 @@ export const fx = Object.assign(
     sub: false,
     loud: false,
     lim: true,
-    mute: false
+    mute: false,
+    revon: false,
+    revprog: 'Hall',
+    ...program('Hall'),
+    revmix: 0.3
   },
   store.get('fx', {})
 );
+if (!(fx.revprog in PROGRAMS)) fx.revprog = 'Hall';
 // Presets are written for ten classic bands and spread over the eighteen here.
 const TEN = [31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
 const spread = v =>
