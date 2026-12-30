@@ -81,6 +81,7 @@ body {
 aside,
 #bar,
 #rooms,
+#decks,
 dialog {
   background: repeating-linear-gradient(0deg, #ffffff05 0 1px, #0000 1px 3px), var(--face);
 }
@@ -561,7 +562,8 @@ button.main:hover {
   stroke: var(--mid);
   stroke-width: 2.4;
 }
-#rooms {
+#rooms,
+#decks {
   position: fixed;
   inset: 60px auto auto 12px;
   margin: 0;
@@ -572,6 +574,44 @@ button.main:hover {
     0 10px 30px #0009;
   border-radius: 4px;
   color: var(--ink);
+}
+#decks:popover-open {
+  display: grid;
+  gap: 4px;
+  width: min(360px, calc(100vw - 24px));
+}
+#decks p {
+  margin: 4px 8px 6px;
+  color: var(--dim);
+}
+.deck {
+  display: grid;
+  grid-template-columns: 78px 1fr auto;
+  gap: 10px;
+  align-items: center;
+  min-height: 48px;
+  padding: 0 12px;
+  text-align: left;
+  justify-content: stretch;
+  font: 500 16px var(--ui);
+}
+.deck b {
+  font: 600 17px var(--label);
+}
+.deck i {
+  font: 16px var(--vfd);
+  color: var(--dim);
+}
+.deck[aria-pressed='true'] i {
+  color: var(--lit);
+}
+.deck[aria-pressed='false'] {
+  opacity: 0.62;
+}
+@media (max-width: 520px) {
+  #decksbtn span {
+    display: none;
+  }
 }
 #rooms:popover-open {
   display: grid;

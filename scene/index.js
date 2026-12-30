@@ -19,6 +19,7 @@ import {shelfCase} from './shelf-cases.js';
 import {sky} from './sky.js';
 import {cones} from './speakers.js';
 import {ease, hand, hover, S, setCarried} from './state.js';
+import {stackUp} from './stack.js';
 import {rack, setSlots, slotPos, slots} from './storage-box.js';
 import {tex} from './textures.js';
 import {
@@ -79,7 +80,7 @@ export const deck = {
   angle: () => orbit.getAzimuthalAngle(),
   where(name) {
     // where a thing stands on the screen: x, y and how big it looks there, in pixels
-    const l = K[name] ? [K[name]] : hits.filter(h => h.userData.act === name && shown(h));
+    const l = (K[name] ? [K[name]] : hits.filter(h => h.userData.act === name)).filter(shown);
     if (!l.length) return null;
     const b = new THREE.Box3();
     l.forEach(o => b.expandByObject(o));
@@ -94,6 +95,7 @@ export const deck = {
   },
   setRoom,
   setShot,
+  stackUp,
   S,
   K,
   vfd,

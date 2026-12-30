@@ -17,6 +17,7 @@
 <link rel="modulepreload" href="app/artwork/print.js">
 <link rel="modulepreload" href="app/artwork/song-list.js">
 <link rel="modulepreload" href="app/controls.js">
+<link rel="modulepreload" href="app/decks.js">
 <link rel="modulepreload" href="app/displays.js">
 <link rel="modulepreload" href="app/dot-letters.js">
 <link rel="modulepreload" href="app/files.js">
@@ -63,6 +64,7 @@
 <link rel="modulepreload" href="scene/shelf-cases.js">
 <link rel="modulepreload" href="scene/sky.js">
 <link rel="modulepreload" href="scene/speakers.js">
+<link rel="modulepreload" href="scene/stack.js">
 <link rel="modulepreload" href="scene/stand.js">
 <link rel="modulepreload" href="scene/state.js">
 <link rel="modulepreload" href="scene/storage-box.js">
@@ -79,8 +81,10 @@
     <div id="wait">Warming up the hi-fi…</div>
     <div id="tip" hidden></div>
     <div id="views"><button id="roombtn" type="button" popovertarget="rooms" title="Choose a room"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span id="roomname">Room</span></button>
-    <button id="shotbtn" type="button" title="Change the camera (V)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h12v10H3zM15 11l6-4v10l-6-4"/></svg><span id="shotname">Normal</span></button></div>
+    <button id="shotbtn" type="button" title="Change the camera (V)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h12v10H3zM15 11l6-4v10l-6-4"/></svg><span id="shotname">Normal</span></button>
+    <button id="decksbtn" type="button" popovertarget="decks" title="Choose the machines in your stack"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v4H3zM3 10h18v4H3zM3 16h18v4H3z"/></svg><span>Decks</span></button></div>
     <div id="rooms" popover role="group" aria-label="Room"></div>
+    <div id="decks" popover role="group" aria-label="Machines in the stack"></div>
     <div id="held" hidden><p></p><ul><li><kbd>Drag</kbd>Rotate</li><li><kbd>Scroll</kbd>Zoom</li><li><kbd>Right-drag</kbd>Move</li><li><kbd>Click</kbd>Open the case</li><li><kbd>R</kbd>Reset</li><li><kbd>Esc</kbd>Put it down</li></ul></div>
     <button id="tourbtn" type="button" title="Show me around" aria-label="Show me around">?</button><div id="ring" hidden aria-hidden="true"></div>
     <div id="dock"><section id="tour" aria-live="polite" aria-label="Tour" hidden><p id="tourno"></p><h2 id="tourh"></h2><p id="tourt"></p><div id="tourbtns" class="row"></div><button id="tourskip" type="button">Skip the tour</button><div id="tourbar" aria-hidden="true"></div></section><p id="say" class="glass" role="status" aria-live="polite"></p><div id="bar"></div></div>
@@ -96,15 +100,15 @@
       <div class="plate"><b>TRACKS</b><i></i></div>
       <ol id="list" class="glass"></ol><button id="mixadd" type="button" style="margin-top:10px" hidden>Add songs to this CD</button>
       <p class="note" id="guess" style="margin:10px 0 0" hidden>These songs were read from the back cover, so some names may be misspelled and the start times are estimates. You can correct them under Change the tracklist.</p>
+      <p class="note" id="fxnote" style="margin:24px 0 0"></p>
+      <section id="sec-eq">
       <div class="plate"><b>EQ-18</b>Equalizer<i></i></div>
-      <p class="note" id="fxnote"></p>
-      <label class="sl" style="grid-template-columns:96px 1fr">Preset <select id="preset"></select></label>
+            <label class="sl" style="grid-template-columns:96px 1fr">Preset <select id="preset"></select></label>
       <div id="eqbox"><canvas id="eqview" class="glass" width="1400" height="660" aria-hidden="true"></canvas><p class="note" id="eqhint"></p></div>
-      <label class="step">Equalizer and tone step <input class="t" id="s-db" type="number" min="0.1" max="6" step="0.1" inputmode="decimal">dB</label>
-      <div id="chips" class="row"></div>
-      <label class="step">Volume, balance and width step <input class="t" id="s-pc" type="number" min="1" max="20" step="1" inputmode="numeric">%</label>
       <div id="toggles" class="row"></div>
       <div id="knobs"></div>
+      </section>
+      <section id="sec-sp">
       <div class="plate"><b>SP-1000</b>Sound processor<i></i></div>
       <canvas id="spview" class="glass" width="2004" height="864" aria-hidden="true"></canvas>
       <label class="sl" style="grid-template-columns:96px 1fr">Sound field <select id="field"></select></label>
@@ -112,11 +116,19 @@
       <div id="spknobs"></div>
       <div class="row"><button id="spflat" type="button">Make the tone flat</button></div>
       <details><summary>Parametric equalizer</summary><div id="peqknobs"></div></details>
+      </section>
+      <section id="sec-rv">
       <div class="plate"><b>RV-303</b>Reverberation amplifier<i></i></div>
       <canvas id="revview" class="glass" width="1170" height="420" aria-hidden="true"></canvas>
       <label class="sl" style="grid-template-columns:96px 1fr">Room <select id="revprog"></select></label>
       <div id="revkey" class="row" style="margin:8px 0"></div>
       <div id="revknobs"></div>
+      </section>
+      <details><summary>How far one step of a knob goes</summary>
+      <label class="step">Equalizer and tone step <input class="t" id="s-db" type="number" min="0.1" max="6" step="0.1" inputmode="decimal">dB</label>
+      <div id="chips" class="row"></div>
+      <label class="step">Volume, balance and width step <input class="t" id="s-pc" type="number" min="1" max="20" step="1" inputmode="numeric">%</label>
+      </details>
       <details id="edit"><summary>Change the tracklist</summary>
         <p class="note">Paste lines with a time, such as 03:59 Song name (Singer). Each one becomes a track.</p>
         <textarea id="f-edit" rows="5" aria-label="Tracklist"></textarea><p class="err" id="editerr" role="alert"></p>

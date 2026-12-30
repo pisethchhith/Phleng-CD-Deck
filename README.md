@@ -31,6 +31,7 @@ The same folder works as a website on [Vercel](https://vercel.com). Import this 
 - **Picture quality**: a computer gets the finest picture (large shadows, reflections in the floor, smoothed edges). Phones, and computers that fall below 24 pictures a second, get a plainer one by themselves.
 - **Sound processor** (third deck, laid out after the Sony TA-E1000ESD): ten sound fields, from Hall 1 to Surround (press a lit one again to switch it off), with room size, wall, seat, center and rear level; a parametric equalizer of three bands with four slopes; dynamics, loudness, limiter and mono. MAIN PARAM, SUB PARAM and EQ BAND choose what its two knobs turn. PRESET/USER changes between a field as it comes and your own version. Its display works like the real one: the graph shows the parametric equalizer at 31 frequencies, worked out with the same formulas as the sound, and the text line names what is being turned. Double-click a knob to put it back; click the display to make every tone control of the processor flat.
 - **Reverberation amplifier** (at the foot of the stack, after the Pioneer SR-303): ROOM changes between hall, room, plate, vocal and temple; REVERB TIME and DEPTH are its knobs. The rings in its window follow the reverberation. Delay and tone are in the side panel.
+- **Decks**: the button at the top left puts the equalizer, the sound processor and the reverberation amplifier in the stack or takes them out. The rest moves together, the Close-up camera follows, and a machine that is out does nothing to the sound. Your choice is remembered.
 - **Every machine has its own power**: with the equalizer, the processor or the reverberation amplifier off, the music passes it by unchanged. Source direct passes by all three. The volume always works. All of them work on your own files, and on YouTube once live sound is on.
 - **The wooden stand**: the CD that is out stands on a walnut stand on top of the glass box. With two out it turns, and the case of the playing CD goes up to the back step.
 - **The loudspeakers**: a pair after the Spendor Classic 200. Each cone moves with its own part of the sound (woofers below 550 Hz, mid-range, tweeter above 3.8 kHz), after the volume, balance and equalizer. With YouTube they move once live sound is on.
@@ -45,7 +46,7 @@ The same folder works as a website on [Vercel](https://vercel.com). Import this 
   - `library.js`, `names.js`, `order.js`, `files.js`: your CDs, their names, their places, and reading audio files
   - `player.js`, `controls.js`, `shelf.js`, `machine-sounds.js`: taking out, loading and playing a CD
   - `amplifier.js`, `soundfield.js`, `reverb.js`, `sources.js`, `youtube.js`, `study.js`: the sound, and where it comes from
-  - `displays.js`, `processor-display.js`, `dot-letters.js`, `panel.js`, `insert.js`, `mixtape.js`, `own-photo.js`, `room.js`, `tour.js`: everything on the screen
+  - `displays.js`, `processor-display.js`, `dot-letters.js`, `panel.js`, `insert.js`, `mixtape.js`, `own-photo.js`, `room.js`, `decks.js`, `tour.js`: everything on the screen
   - `artwork/`: finding, designing and printing covers
 - `scene/`: the 3D. `config.js` has the sizes, rooms and cameras; each machine and each room has its own file; `index.js` puts them together
 - `assets/mech.mp3`: the sounds of the tray, the disc and the buttons

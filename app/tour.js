@@ -43,6 +43,7 @@ const STEPS = [
         (live.on && !live.win.desk ? 'Keep the small sound window open: the music comes out of it. ' : '') +
         'Drag the big volume knob up or down.',
       at: () => 'vol',
+      lost: 'Press Show panel and turn the volume up there. Its big knob is on the sound processor, which is not in your stack now.',
       begin: () => {
         tour.from = st.vol;
       },
@@ -100,6 +101,7 @@ const STEPS = [
   PLAY = 4;
 const HELP = 'If you forget something, press the ? button at the top right to take the tour again.';
 const fingers = t => (FINGER ? t.replace(/\b(c)lick/gi, (_, c) => (c === 'C' ? 'Tap' : 'tap')) : t);
+const words = s => (typeof s.t === 'function' ? s.t() : s.t);
 function tourTo(i) {
   tour.i = i;
   tour.pulled = 0;
@@ -116,7 +118,7 @@ function tourTo(i) {
   $('tourbar').style.width = (i / STEPS.length) * 100 + '%';
   $('tourskip').textContent = end ? 'Close' : 'Skip the tour';
   $('tourh').textContent = end ? 'Now it’s your deck' : s.h;
-  $('tourt').textContent = fingers(end ? `Enjoy your music! ${HELP}` : typeof s.t === 'function' ? s.t() : s.t);
+  $('tourt').textContent = fingers(end ? `Enjoy your music! ${HELP}` : words(s));
   const b = end
     ? [['Done', () => tourTo(-1)]]
     : s.btn
@@ -160,7 +162,7 @@ function tourTick() {
   const p = s.at && !st.busy && deck.where(s.at());
   ring.hidden = !p;
   if (s.lost && !st.busy) {
-    const t = fingers(p ? s.t : s.lost);
+    const t = fingers(p ? words(s) : s.lost);
     if ($('tourt').textContent !== t) $('tourt').textContent = t;
   }
   if (p) {

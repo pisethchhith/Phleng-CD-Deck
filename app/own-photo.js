@@ -1,5 +1,5 @@
 // Your own photo of a cover: crop it and pull it straight
-import './room.js';
+import './decks.js';
 import {canvas} from '../scene/textures.js';
 import {art, racks, wear} from './artwork/art.js';
 import {img} from './files.js';
