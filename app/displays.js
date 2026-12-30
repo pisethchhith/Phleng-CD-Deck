@@ -70,9 +70,10 @@ const num = (g, s, x, y, w, h) => {
     }
   }
 };
+for (const x of [deck.vfd, deck.spec]) x.g.dots = true; // both light displays use the panel's dot font; it has one weight and no Khmer, which falls back to the Khmer font. Printed covers use this function too, in the normal font
 export const font = (g, s, w = 600) => {
-  g.font = `${w} ${s}px Display,${KH}`;
-}; // the display's own digital letters (see style.css); they have no Khmer, which falls back to the Khmer font
+  g.font = g.dots ? `500 ${s * 1.06}px "DotGothic16",${KH}` : `${w} ${s}px ${KH}`;
+};
 export function fit(g, s, x, y, max, size, w = 500) {
   font(g, size, w);
   const m = g.measureText(s).width;
