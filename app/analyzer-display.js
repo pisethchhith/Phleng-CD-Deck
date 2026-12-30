@@ -69,7 +69,7 @@ const bars = Array(10).fill(0),
 export function spectrum() {
   const on = fx.sapow && N?.sa,
     now = on ? N.sa.hear() : [];
-  for (let i = 0; i < 10; i++) bars[i] = Math.max(on ? lines(now[i], fx.saatt) : 0, bars[i] - FALL, 0);
+  for (let i = 0; i < 10; i++) bars[i] = Math.max(on ? lines(now[i], fx.saatt) || 0 : 0, bars[i] - FALL, 0);
   const out = on ? N.out.gain.value : 0,
     watts = peaks().map(p => (on ? lampsFor(p * out) : 0));
   return [fx.sapow, watts, ...bars.map(Math.round)].join();

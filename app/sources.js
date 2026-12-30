@@ -134,9 +134,8 @@ export const live = {
 };
 export function route() {
   if (!ac) return;
-  N.out.disconnect();
-  N.out.connect(N.speakers);
-  N.out.connect(live.on ? live.dst : ac.destination);
+  N.send.disconnect();
+  N.send.connect(live.on ? live.dst : ac.destination);
   if (live.node) {
     live.node.disconnect();
     if (live.on && st.disc?.kind === 'yt') live.node.connect(N.line);

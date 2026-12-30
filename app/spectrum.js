@@ -60,6 +60,7 @@ export function spectrumUnit(ac, taps, into) {
         from = taps[tap] || null;
         from?.connect(inp);
       }
+      inp.gain.value = tap === 'out' ? 5 : 1; // the loudspeakers' input is less sensitive on the machine too: at a usual volume the bars stand as high as for the CD
       sides[0].gain.value = {L: 1, LR: 0.5, R: 0}[mode];
       sides[1].gain.value = {L: 0, LR: 0.5, R: 1}[mode];
       if (loud && !noise) {

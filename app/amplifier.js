@@ -49,7 +49,8 @@ export function amp() {
     lim: C({knee: 0, attack: 0.001, release: 0.09}),
     post: G(),
     clip: new WaveShaperNode(ac),
-    out: G()
+    out: G(),
+    send: G() // the only wire that is moved, to the PC or to the sound window: whatever listens at `out` stays connected
   };
   let n = ac.createMediaElementSource(el);
   for (const x of [N.line, N.pre, ...N.eq, ...N.conv, ...N.peq, ...N.sub, N.bass, N.treb, N.lo, N.hi]) {
@@ -74,7 +75,7 @@ export function amp() {
   N.LR.connect(mg, 0, 1);
   N.RR.connect(mg, 0, 1);
   n = mg;
-  for (const x of [N.comp, N.bal, N.drive, N.lim, N.post, N.clip, N.out, ac.destination]) {
+  for (const x of [N.comp, N.bal, N.drive, N.lim, N.post, N.clip, N.out, N.send, ac.destination]) {
     n.connect(x);
     n = x;
   }
@@ -96,7 +97,7 @@ export function amp() {
     }
   });
   /* The loudspeakers get what the amplifier sends out, volume and balance included, split at 550 Hz and 3.8 kHz like the real ones */
-  const sp3 = (N.speakers = new ChannelSplitterNode(ac, {numberOfOutputs: 2}));
+  const sp3 = new ChannelSplitterNode(ac, {numberOfOutputs: 2});
   N.out.connect(sp3);
   N.ways = [0, 1].map(c =>
     Object.fromEntries(
