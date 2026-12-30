@@ -16,6 +16,7 @@ import {bar, facts, ICON, panel} from './panel.js';
 import {bag, ended} from './player.js';
 import {nextShot, paintRoom} from './room.js';
 import {fileSrc, follow, live} from './sources.js';
+import {hold} from './search.js';
 import {S} from './stage.js';
 import {fx, st} from './state.js';
 import {src, yt} from './youtube.js';
@@ -48,8 +49,8 @@ addEventListener('keydown', e => {
   }
   const f = {
     ' ': () => act('toggle'),
-    ArrowRight: () => act('next'),
-    ArrowLeft: () => act('prev'),
+    ArrowRight: () => e.repeat || hold((arrow = 'next')),
+    ArrowLeft: () => e.repeat || hold((arrow = 'prev')),
     ArrowUp: () => knob('vol', 1, true),
     ArrowDown: () => knob('vol', -1, true),
     e: () => act('open'),
@@ -68,10 +69,16 @@ addEventListener('keydown', e => {
     f();
   }
 });
+let arrow = '';
+addEventListener('keyup', e => {
+  if (arrow && /^Arrow(Left|Right)$/.test(e.key)) act(arrow); // held long enough it was a search, and act() knows
+  arrow = '';
+});
 export let vKey = '',
   sKey = '',
   rKey = '',
   pKey = '';
+let beat = 0;
 function showDisplays(now) {
   // a display is redrawn, and sent to the graphics card, only when what it shows has changed
   const D = st.disc,
@@ -119,10 +126,13 @@ function showDisplays(now) {
   const r = rings(),
     p3 = processorKey(now),
     fresh = !sKey; // an empty key: the panel opened, or the letters have just arrived
-  const a = v !== vKey,
-    b = q !== sKey,
-    c = r !== rKey || fresh,
-    d = p3 !== pKey || fresh;
+  const held = deck.looking(),
+    slow = beat++ % 6 > 0,
+    due = id => !held || held === id || !slow; // while you hold one deck, those in the dark behind it are drawn 5 times a second
+  const a = v !== vKey && due('cd'),
+    b = q !== sKey && due('eq'),
+    c = (r !== rKey || fresh) && due('rv'),
+    d = (p3 !== pKey || fresh) && due('sp');
   if (c) {
     rKey = r;
     drawRings();
@@ -135,9 +145,9 @@ function showDisplays(now) {
     vKey = v;
     drawVfd();
   }
-  if (a || b) {
+  if (b) {
     sKey = q;
-    drawSpec(b);
+    drawSpec();
   }
   return a || b || c || d;
 }

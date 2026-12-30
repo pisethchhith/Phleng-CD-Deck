@@ -2,6 +2,7 @@
 import './controls.js';
 import {BANDS, hz, KH, RANGE} from '../scene/config.js';
 import {deck} from '../scene/index.js';
+import {canvas} from '../scene/textures.js';
 import {ac, an, anS, knob, N, put} from './amplifier.js';
 import {nameOf, singers} from './artwork/design.js';
 import {$, clamp, mmss} from './helpers.js';
@@ -84,13 +85,19 @@ export function fit(g, s, x, y, max, size, w = 500) {
   }
   g.fillText(s, x, y);
 }
+/* The dark glass, painted once per size: its soft shading took over half the time of a display, 30 times a second */
+const glass = {};
 const night = (g, w, h) => {
-  const b = g.createLinearGradient(0, 0, 0, h);
-  b.addColorStop(0, '#141b20');
-  b.addColorStop(0.5, '#090d10');
-  b.addColorStop(1, '#0c1216');
-  g.fillStyle = b;
-  g.fillRect(0, 0, w, h);
+  if (!glass[w]) {
+    const n = (glass[w] = canvas(w, h, true)),
+      b = n.createLinearGradient(0, 0, 0, h);
+    b.addColorStop(0, '#141b20');
+    b.addColorStop(0.5, '#090d10');
+    b.addColorStop(1, '#0c1216');
+    n.fillStyle = b;
+    n.fillRect(0, 0, w, h);
+  }
+  g.drawImage(glass[w].canvas, 0, 0);
 };
 const chip = (g, s, x, y, w, h, on) => {
   g.lineWidth = 3;
@@ -241,11 +248,24 @@ const along = d => {
     [b, q] = SCALE[i + 1];
   return p + ((q - p) * (d - a)) / (b - a);
 };
+/* The side panel shows the same displays. Copying one takes as long as drawing it, so only those you can see are copied, and at once when they come into view */
+const COPY = {vfdview: deck.vfd, eqview: deck.spec, spview: deck.disp, revview: deck.rev},
+  inView = new Set();
+export const copy = id => inView.has(id) && $(id).getContext('2d').drawImage(COPY[id].g.canvas, 0, 0);
+{
+  const eye = new IntersectionObserver(l => {
+    for (const {target, isIntersecting} of l) {
+      inView[isIntersecting ? 'add' : 'delete'](target.id);
+      copy(target.id);
+    }
+  });
+  for (const id in COPY) eye.observe($(id));
+}
 export function drawVfd() {
   const {g, t} = deck.vfd;
   night(g, 1488, 552);
   t.needsUpdate = true;
-  if (!st.power) return;
+  if (!st.power) return copy('vfdview');
   const D = st.disc,
     lit = st.loc === 'in',
     s = src(),
@@ -337,6 +357,7 @@ export function drawVfd() {
     1360 - w,
     46
   );
+  copy('vfdview');
 }
 
 /* equalizer: slider handles and spectrum side by side, as in a software player */
@@ -344,13 +365,11 @@ const EQX = 104,
   EQW = 63,
   EQT = 96,
   EQH = 408; // columns start, column width, top and height of the ±15 dB field
-export function drawSpec(fresh = true) {
+export function drawSpec() {
   const {g, t} = deck.spec;
-  if (fresh) {
-    night(g, 1400, 660);
-    t.needsUpdate = true;
-  }
-  if (fresh && fx.eqon) {
+  night(g, 1400, 660);
+  t.needsUpdate = true;
+  if (fx.eqon) {
     const s = src(),
       p = st.mode === 'play' || st.mode === 'pause' ? s?.pos() : null,
       on = fx.eqon && !fx.direct,
@@ -428,10 +447,7 @@ export function drawSpec(fresh = true) {
     g.fillText(`GR ${Math.abs(gr) < 0.05 ? '0.0' : gr.toFixed(1)}`, 780, base);
     chip(g, name, 986, 580, 386, 66, on && name !== 'Flat');
   }
-  if (!$('app').classList.contains('closed')) {
-    $('eqview').getContext('2d').drawImage(g.canvas, 0, 0);
-    $('vfdview').getContext('2d').drawImage(deck.vfd.g.canvas, 0, 0);
-  }
+  copy('eqview');
 }
 export const N2 = () => N.comp.reduction + N.lim.reduction; // gain reduction, in dB
 {

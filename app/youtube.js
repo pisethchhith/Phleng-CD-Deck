@@ -11,6 +11,7 @@ import {say, st} from './state.js';
 
 export const yt = {
   name: 'YouTube',
+  loud: 1, // less while searching
   ok: false,
   ready: false,
   p: null,
@@ -156,7 +157,16 @@ export const yt = {
     if (this.ready) this.p.pauseVideo();
   },
   seek(i, t) {
-    this.p.seekTo(st.disc.tracks[i].s + t, true);
+    this.quiet = performance.now() + 1500; // jumping can look like a pause for a moment
+    this.p.seekTo((st.disc.tracks[i].s || 0) + t, true);
+  },
+  snip: 400,
+  slow() {
+    return this.p.getPlayerState() === 3;
+  },
+  soft(v) {
+    this.loud = v;
+    tone();
   },
   pos() {
     return this.ready && this.p.getCurrentTime && st.disc ? chapter(this.p.getCurrentTime() || 0, this.p.getDuration()) : null;

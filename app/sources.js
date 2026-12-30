@@ -64,6 +64,11 @@ export const fileSrc = {
   seek(i, t) {
     el.currentTime = (this.many ? 0 : st.disc.tracks[i].s) + t;
   },
+  snip: 110, // how long a snippet lasts while searching, in ms
+  slow: () => el.seeking,
+  soft(v) {
+    el.volume = v;
+  },
   pos() {
     return !el || this.cur < 0 || !st.disc
       ? null

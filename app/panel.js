@@ -7,6 +7,7 @@ import {act} from './controls.js';
 import {$, clamp, mmss, node, store} from './helpers.js';
 import {discs, save} from './library.js';
 import {setSKey, setVKey} from './main.js';
+import {hold} from './search.js';
 import {love, loved} from './mixtape.js';
 import {fmtDate, parseCredits, parseTracks} from './names.js';
 import {PROGRAMS} from './reverb.js';
@@ -30,10 +31,10 @@ export const ICON = {
   rep: 'M7 6h10V3l5 5-5 5v-3H7v4H3V6zM17 18H7v3l-5-5 5-5v3h10v-4h4v8z'
 };
 $('keys').innerHTML = [
-  ['prev', 'Previous track'],
+  ['prev', 'Previous track. Hold to search back'],
   ['toggle', 'Play or pause'],
   ['stop', 'Stop'],
-  ['next', 'Next track'],
+  ['next', 'Next track. Hold to search forward'],
   ['open', 'Open or close tray'],
   ['rand', 'Shuffle'],
   ['rep', 'Repeat']
@@ -44,6 +45,7 @@ $('keys').innerHTML = [
   )
   .join('');
 for (const b of $('keys').children) b.onclick = () => act(b.id.slice(2));
+for (const a of ['prev', 'next']) $('p-' + a).onpointerdown = () => hold(a);
 const key = k => `<button class="key" type="button" id="t-${k}">${NAMES[k]}</button>`,
   sliders = l =>
     l

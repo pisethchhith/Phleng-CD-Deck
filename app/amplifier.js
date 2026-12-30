@@ -160,7 +160,7 @@ export function tone() {
   clearTimeout(fxT);
   fxT = setTimeout(() => store.set('fx', fx), 300);
   if (yt.ready) {
-    yt.p.setVolume(live.on ? 100 : Math.round(st.vol * 100 * (fx.mute ? 0.1 : 1)));
+    yt.p.setVolume(Math.round((live.on ? 1 : st.vol * (fx.mute ? 0.1 : 1)) * 100 * yt.loud));
     st.loc === 'in' && (st.vol > 0 || live.on) ? yt.p.unMute() : yt.p.mute();
   } // with live sound the amplifier sets the volume; no CD in the player, no sound
   if (!ac) return;

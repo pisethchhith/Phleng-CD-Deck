@@ -4,7 +4,7 @@ import base64, collections, ctypes, hashlib, http.server, json, os, re, struct, 
 PORT = 8257
 URL = f"http://localhost:{PORT}/"
 IDLE = 3 * 3600  # seconds without an open deck before it stops by itself
-PAGES = re.compile(r"/|/(?:[\w-]+/){0,2}[\w-]+\.(?:html|js|css|mp3)")  # the deck's own files; new ones work without a restart
+PAGES = re.compile(r"/|/(?:[\w-]+/){0,2}[\w-]+\.(?:html|js|css|mp3|jpg)")  # the deck's own files; new ones work without a restart
 
 
 def lookup(vid):

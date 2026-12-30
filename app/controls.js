@@ -1,5 +1,5 @@
 // What every button and key does
-import './shelf.js';
+import {searched} from './search.js';
 import {deck} from '../scene/index.js';
 import {OFF, pickRoom, preset, PROC, processor, TOG, toggle} from './amplifier.js';
 import {takeBlank} from './artwork/art.js';
@@ -112,6 +112,7 @@ export async function act(a) {
     return preset(n[(i + (a === 'eqnext' ? 1 : -1) + n.length + (i < 0 && a !== 'eqnext' ? 1 : 0)) % n.length]);
   }
   if (!st.power) return say('The CD player is off. Press its Power first.');
+  if (/^(next|prev)$/.test(a) && searched()) return;
   if (/^t\d+$/.test(a)) {
     const i = a.slice(1) - 1;
     return !st.disc

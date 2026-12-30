@@ -118,10 +118,11 @@ dom.addEventListener(
     down = {o, x: e.clientX, y: e.clientY, moved: 0, can: movable(o), draw: o?.userData.act === 'graph'};
     if (down.draw) on.draw(...spot(o, e), true);
     if (o && !o.userData.knob && !down.can && !down.draw && !/^(case|slot:.*|frame:.|look:.*)$/.test(o.userData.act)) {
-      o.userData.t = performance.now() + 130;
+      down.keep = /^(next|prev)$/.test(o.userData.act); // these can be held
+      o.userData.t = down.keep ? Infinity : performance.now() + 130;
       on.press(o.userData.act);
     }
-    if (o?.userData.knob || down.can || down.draw) {
+    if (o?.userData.knob || down.can || down.draw || down.keep) {
       orbit.enabled = false;
       dom.setPointerCapture(e.pointerId);
     }
@@ -195,6 +196,7 @@ const up = e => {
   orbit.enabled = !S.near;
   dom.style.cursor = 'grab';
   if (d.draw) return;
+  if (d.keep) d.o.userData.t = 0;
   if (d.hold === 'disc') return on.drop(e.type === 'pointerup' && hand.way);
   if (d.hold === 'slot') {
     if (carried) {

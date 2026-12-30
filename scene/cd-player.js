@@ -77,8 +77,8 @@ for (let i = 0; i < 20; i++) {
   ['play', '▶', 'Play', 0.7, 0.36],
   ['pause', '❚❚', 'Pause', 1.0, 0.19],
   ['stop', '■', 'Stop', 1.22, 0.19],
-  ['prev', '◀◀', 'Previous track', 1.5, 0.2],
-  ['next', '▶▶', 'Next track', 1.73, 0.2]
+  ['prev', '◀◀', 'Previous track. Hold to search back', 1.5, 0.2],
+  ['next', '▶▶', 'Next track. Hold to search forward', 1.73, 0.2]
 ].forEach(([n, l, t, x, w]) => {
   btn(C, n, t, x, 0.16, w, 0.14);
   C.label(l, x, 0.285, 0.05, {f: 'system-ui,sans-serif'});

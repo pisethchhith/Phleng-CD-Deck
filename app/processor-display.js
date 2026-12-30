@@ -1,5 +1,5 @@
 // The display of the sound processor, and the glowing window of the reverberation amplifier
-import './displays.js';
+import {copy} from './displays.js';
 import {LAB} from '../scene/config.js';
 import {deck} from '../scene/index.js';
 import {N, OFF, pickField, put, show, toggle} from './amplifier.js';
@@ -40,7 +40,7 @@ export function line(page = st.page, b = st.band) {
 const busy = now => now < st.spT,
   words = now => (!busy(now) ? source() : (st.spMsg ?? line()));
 export const processorKey = now =>
-  [fx.dsp, fx.direct, fx.sur, fx.field, st.page === 3 && st.band, busy(now), words(now), ...THIRDS.map(f => curve(f).toFixed(1))].join();
+  [fx.dsp, fx.direct, fx.sur, fx.field, busy(now), words(now), ...THIRDS.map(f => curve(f).toFixed(1))].join();
 /* The text line in lamps, a little taller than wide; `centre`: x is its middle */
 function dots(g, s, x, y, centre) {
   const px = Math.min(13.6, 1810 / (s.length * 6)),
@@ -154,19 +154,6 @@ export function drawProcessor() {
     print(g, 48);
     for (const v of [12, 6, 0, -6, -12]) g.fillText(v > 0 ? '+' + v : v, 172, Y(v) + 17);
     for (const f of THIRDS) g.fillRect(X(f) - 11, Y(curve(f)) - 5, 22, 10); // one dash for every third of an octave
-    if (st.page === 3 && fx.peq && !fx.direct)
-      for (const b of [0, 1, 2]) {
-        // the three bands as points on the curve; the one in your hands is lit
-        const f = hertz(fx['f' + b]),
-          mine = b === st.band;
-        g.beginPath();
-        g.arc(X(f), Y(curve(f)), mine ? 17 : 12, 0, 7);
-        g.fillStyle = mine ? AMBER : '#43211f';
-        g.fill();
-        g.lineWidth = 5;
-        g.strokeStyle = mine ? WHITE : AMBER;
-        g.stroke();
-      }
     if (fx.direct || fx.sur) {
       g.fillStyle = RED;
       g.fillRect(1512, 232, 224, 48);
@@ -191,7 +178,7 @@ export function drawProcessor() {
       }
     });
   }
-  if (!$('app').classList.contains('closed')) $('spview').getContext('2d').drawImage(g.canvas, 0, 0);
+  copy('spview');
 }
 
 /* How far the rings reach, 0 to 20: with the sound of the reverberation itself where it can be measured, else with its depth */
@@ -247,5 +234,5 @@ export function drawRings() {
     g.fill();
     g.restore();
   }
-  if (!$('app').classList.contains('closed')) $('revview').getContext('2d').drawImage(g.canvas, 0, 0);
+  copy('revview');
 }

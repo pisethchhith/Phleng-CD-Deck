@@ -85,7 +85,7 @@ export const CATALOG = [
     how: [
       'When somebody sings in a hall, you hear the voice first, then the first echoes from the walls, then a long soft tail. The machine works out those echoes and adds them.',
       'Every room has its own echoes. A jazz club is small and short, a church is long and dark, a stadium answers late.',
-      'Its equalizer has three points instead of many sliders. You choose where a point stands (frequency), how much it lifts or lowers (level), and how wide it reaches (Q).'
+      'Its equalizer has three movable bands instead of many sliders. You choose where a band stands (frequency), how much it lifts or lowers (level), and how wide it reaches (Q).'
     ],
     know: 'Laid out after the Sony TA-E1000ESD from 1989, from the first years when homes could have a concert hall in a box.',
     parts: [
@@ -99,7 +99,7 @@ export const CATALOG = [
       [
         ['main', 'second', 'band', 'slope'],
         'What the knobs turn',
-        'MAIN PARAM is the room, EQ BAND the equalizer, SUB PARAM the rest. EQ SLOPE makes a point wide or narrow.'
+        'MAIN PARAM is the room, EQ BAND the equalizer, SUB PARAM the rest. EQ SLOPE makes a band wide or narrow.'
       ],
       [['dyn'], 'Dynamics', 'Makes quiet parts louder and loud parts softer. Good at night.'],
       [['vol'], 'Master volume', 'How loud everything is. It works even when the machine is off.'],

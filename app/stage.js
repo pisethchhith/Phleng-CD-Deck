@@ -7,6 +7,7 @@ import {act} from './controls.js';
 import {$, calm, clamp} from './helpers.js';
 import {press, sound} from './machine-sounds.js';
 import {touchGraph} from './processor-display.js';
+import {hold} from './search.js';
 import {arrange, letGo, pickUp, slide} from './shelf.js';
 
 /* ---------- handling the disc ---------- */
@@ -15,7 +16,10 @@ Object.assign(on, {
     amp();
     act(a);
   },
-  press,
+  press: a => {
+    press(a);
+    if (/^(next|prev)$/.test(a)) hold(a);
+  },
   touch: () => sound('touch'),
   knob,
   draw: touchGraph,
