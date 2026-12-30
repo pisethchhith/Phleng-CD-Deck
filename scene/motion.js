@@ -7,6 +7,7 @@ import {BOX, CELL, CELLS, makeRoom, PER, RANGE, rowOf, RX, STAND} from './config
 import {ET, EY} from './equalizer.js';
 import {caps, lamps, pressers} from './materials.js';
 import {looking} from './inspect.js';
+import {walking} from './walk.js';
 import {down, P, ray} from './pointer.js';
 import {
   carried,
@@ -35,7 +36,7 @@ import {slotPos, slots} from './storage-box.js';
 import {cam, orbit, setSettle, settle, wakeUp} from './view.js';
 
 export function pose() {
-  if (!down) orbit.enabled = !S.near && !looking();
+  if (!down) orbit.enabled = !S.near && !looking() && !walking();
   if (!S.out) veil.visible = false;
   tray.position.z = 1.46 * S.tray;
   box.visible = disc.visible = S.out;

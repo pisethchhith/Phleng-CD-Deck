@@ -66,7 +66,7 @@ const STEPS = [
     },
     {
       h: 'Change the camera',
-      t: () => `Press the camera button${FINGER ? '' : ', or V,'} to see it close, normal or wide.`,
+      t: () => `Press the camera button${FINGER ? '' : ', or V,'} to see it close, normal or wide, or to walk through the room yourself.`,
       css: 'shot',
       begin: () => {
         tour.from = shotId;
@@ -134,7 +134,7 @@ function tourTo(i) {
     $('app').classList.add('t-help');
     return;
   }
-  if (s.at && shotId === 'wide') useShot('normal'); // from far away the thing to touch is too small, or behind this card
+  if (shotId === 'walk' || (s.at && shotId === 'wide')) useShot('normal'); // from far away the thing to touch is too small, or behind this card
   s.begin?.();
   if (s.css) $('app').classList.add('t-' + s.css);
 }

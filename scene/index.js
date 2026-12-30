@@ -2,7 +2,7 @@
 import {buildVintage} from './vintage.js';
 import * as THREE from 'three';
 import {A, disp} from './processor.js';
-import {aim, glide, setGlide, setMap, setShot, size} from './camera.js';
+import {aim, glide, setGlide, setMap, size} from './camera.js';
 import {backM, frontM, inlayM, insideM, labelM, plainM, spineM} from './case.js';
 import {C, tray, vfd} from './cd-player.js';
 import {BOX, CELL, ROOMS} from './config.js';
@@ -14,12 +14,13 @@ import {buildModern} from './modern.js';
 import {pose, setBefore} from './motion.js';
 import {shown} from './pointer.js';
 import {rev, V} from './reverb.js';
-import {floors, hang, indoors, reflectRoom, setMirrored, startMirror} from './room-parts.js';
+import {floors, hang, indoors, reflectRoom, seeAll, seeInMirror, setMirrored, startMirror} from './room-parts.js';
 import {shelfCase} from './shelf-cases.js';
 import {sky} from './sky.js';
 import {cones} from './speakers.js';
 import {ease, hand, hover, S, setCarried} from './state.js';
 import {inspect, look, lookAt, looking, portrait} from './inspect.js';
+import {camera, press, stepBack, stroll, use, using, walking, wholeHifi} from './walk.js';
 import {stackUp} from './stack.js';
 import {rack, setSlots, slotPos, slots} from './storage-box.js';
 import {tex} from './textures.js';
@@ -64,7 +65,11 @@ function setRoom(id) {
     first = !built[id];
   built[id] ??= build[id]();
   for (const k in built) built[k].visible = k === id;
-  if (first && ready) renderer.compileAsync(scene, cam).catch(() => {}); // the lamps of this room change every material; those of a closed case would otherwise be made when the first CD comes out
+  if (first && ready)
+    renderer
+      .compileAsync(scene, cam)
+      .then(() => seeAll(() => renderer.render(scene, cam), 8))
+      .catch(() => {}); // the lamps of this room change every material; those of a closed case would otherwise be made when the first CD comes out
   scene.background.set(r.bg);
   key.color.set(r.key[0]);
   key.intensity = r.key[1];
@@ -95,7 +100,13 @@ export const deck = {
       : [((c.x + 1) / 2) * r.width, ((1 - c.y) / 2) * r.height, ((size / far / Math.tan((cam.fov * Math.PI) / 360)) * r.height) / 2];
   },
   setRoom,
-  setShot,
+  setShot: camera,
+  walking,
+  using,
+  use,
+  press,
+  stepBack,
+  wholeHifi,
   stackUp,
   look,
   lookAt,
@@ -146,6 +157,7 @@ export const deck = {
       });
     }
     setSlots(list.map(d => shelfCase(d, slotPos(d.at))));
+    seeInMirror(rack);
   },
   capacity: BOX + CELL * 8,
   async prepare() {
@@ -162,20 +174,24 @@ export const deck = {
       /* it is then done on the first frame */
     }
     spare.forEach(o => scene.remove(o));
+    seeAll(() => renderer.render(scene, cam));
     setReady(true);
     wakeUp(60);
     setTimeout(startMirror, 300); // the first picture goes ahead
   },
   render(changed) {
     if (!ready) return;
-    if (glide) {
+    const strolls = stroll();
+    if (glide && !strolls) {
       const k = Math.min(1, (performance.now() - glide.at) / 1100);
       aim(ease(k));
       if (k === 1) setGlide(null);
       wakeUp(4);
     }
-    indoors();
-    orbit.update();
+    if (!strolls) {
+      indoors();
+      orbit.update();
+    }
     inspect();
     pose();
     sky.drift(performance.now()); // shadows are redrawn only while something moves

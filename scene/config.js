@@ -31,7 +31,8 @@ export const ROOMS = {
     lamp: ['#ffb57a', 13],
     wash: 0.3,
     view: [13.6, 13.6, 3, 1.2],
-    sides: [1, 1]
+    sides: [1, 1],
+    walk: {x: [-10.6, 15], z: [4.8, 27], round: [[13.1, 1.6, 4]], wall: [-13.4, 17.6]}
   },
   vintage: {
     name: 'Vintage',
@@ -41,7 +42,16 @@ export const ROOMS = {
     wash: 0.22,
     view: [13.6, 13.8, 1.75, 1.2],
     sides: [1.32, 0.86],
-    inside: [-9.9, 10.9]
+    inside: [-9.9, 10.9],
+    walk: {
+      x: [-9.4, 15],
+      z: [4.8, 27],
+      round: [
+        [13.2, 2.4, 4],
+        [-9.9, 1.4, 3.6]
+      ],
+      wall: [-13.4, 17.6]
+    }
   }
 };
 
@@ -49,7 +59,8 @@ export const ROOMS = {
 export const SHOTS = {
   close: {name: 'Close-up', view: [11, 7.7, 2.15, 2.2, 25], from: [0, 0.071, 1]},
   normal: {name: 'Normal', from: [-0.2, 0.27, 1]},
-  wide: {name: 'Wide', view: [27, 19, 3.4, 1.15, 42], from: [-0.2, 0.27, 1]}
+  wide: {name: 'Wide', view: [27, 19, 3.4, 1.15, 42], from: [-0.2, 0.27, 1]},
+  walk: {name: 'Walk'} // no fixed place: you go through the room yourself, see walk.js
 };
 
 /* Room for a CD at place `to`: its row moves up towards the nearest gap; in a full row it changes places with the CD that stands there */

@@ -36,7 +36,9 @@ export function size() {
   dom.style.width = sliding ? full + 'px' : '';
   dom.style.left = sliding ? (w - full) / 2 + 'px' : '';
   cam.aspect = full / h;
-  if (!glide) aim(1);
+  if (size.mine)
+    cam.updateProjectionMatrix(); // you walk, or stand before something: the place is yours
+  else if (!glide) aim(1);
   const free = innerWidth > 860 || stage.parentElement.classList.contains('closed');
   orbit.enableZoom = free || navigator.maxTouchPoints > 0;
   /* two fingers never scroll the page */ dom.style.touchAction = free ? 'none' : 'pan-y'; // leave swipes to the page when it scrolls
@@ -66,7 +68,8 @@ export function aim(k) {
   orbit.maxDistance = k < 1 ? Infinity : dist * away;
 }
 export function setShot(id, now) {
-  shot = id in SHOTS ? id : 'normal';
+  shot = SHOTS[id]?.from ? id : 'normal';
+  if (size.mine) return;
   if (now || calm2) size.done = false;
   glide =
     now || calm2

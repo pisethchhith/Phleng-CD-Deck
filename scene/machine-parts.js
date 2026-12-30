@@ -74,6 +74,7 @@ export function unit([y, h], wood, {skin = face, sheet: over = 0.003} = {}) {
         g.textAlign = i.align || 'center';
         g.fillStyle = i.c || '#fbf6ee';
         g.font = `${i.w || 700} ${i.size * 600}px ${i.f || LAB}`;
+        if (i.max) g.scale(Math.min(1, (i.max * 600) / g.measureText(i.s).width), 1); // printed no wider than the key or the gap it stands in
         g.fillText(i.s, 0, 0);
         g.restore();
       }

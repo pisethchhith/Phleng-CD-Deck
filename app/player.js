@@ -1,5 +1,6 @@
 // Taking out, loading, playing and putting back a CD
 import {sound} from './machine-sounds.js';
+import {deck} from '../scene/index.js';
 import {amp, reflect, tone} from './amplifier.js';
 import {art, wear} from './artwork/art.js';
 import {caption} from './controls.js';
@@ -52,6 +53,7 @@ const lift = async d => {
   S.slot = spot(d);
   S.pull = S.lid = S.fly = S.flip = S.spin = 0;
   S.out = true;
+  deck.wholeHifi();
   sound('pull');
   setTimeout(() => sound('put'), calm ? 0 : 1290);
   await tween('pull', 1, 1440);

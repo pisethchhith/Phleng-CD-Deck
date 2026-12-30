@@ -55,14 +55,16 @@ text('SAMPLING', -0.79, 1.45, 0.03);
   lamp(A, n, x - 0.115, 1.37, '#ff3018', 0.013);
   text(l, x, 1.45, 0.03);
 });
+// three keys joined in one strip, as on the machine, each with its name inside it
 text('SOUNDFIELD PROGRAM', 0.884, 1.45, 0.03);
+quiet(mesh(rb(0.602, 0.098, 0.018, 0.008), pit, 0.884, 1.37, F, A.u));
 [
-  ['user', 'PRESET/USER', 'The field as it comes, or your own version of it', 0.686],
+  ['user', 'PRESET/USER', 'The field as it comes, or your own version of it', 0.69],
   ['fielddown', '▽', 'Previous sound field', 0.884],
-  ['fieldup', '△', 'Next sound field', 1.081]
+  ['fieldup', '△', 'Next sound field', 1.078]
 ].forEach(([n, l, t, x]) => {
-  press(n, t, x, 1.37, 0.186, 0.07);
-  text(l, x, 1.37, l.length > 1 ? 0.024 : 0.04, l.length > 1 ? {} : {f: 'system-ui,sans-serif'});
+  press(n, t, x, 1.37, 0.189, 0.076);
+  text(l, x, 1.37, l.length > 1 ? 0.024 : 0.04, l.length > 1 ? {max: 0.142} : {f: 'system-ui,sans-serif'});
 });
 
 /* the window: a deep black frame, the display on the left and the parameters on the right */
@@ -85,8 +87,8 @@ quiet(mesh(rb(0.93, 0.76, 0.03, 0.012), satin, 0.71, 0.859, F, A.u));
   ['CENTER LEVEL', 'REAR LEVEL', 0.955],
   ['EQ LEVEL', 'EQ FREQUENCY', 0.875]
 ].forEach(([l, r, y], i) => {
-  text(l, 0.425, y, 0.026);
-  text(r, 0.79, y, 0.026);
+  text(l, 0.42, y, 0.026, {max: 0.265});
+  text(r, 0.795, y, 0.026, {max: 0.265});
   quiet(mesh(rb(0.058, 0.026, 0.012, 0.004), pit, 0.608, y, F + 0.014, A.u));
   lamp(A, 'row' + i, 0.608, y, '#ff9a1a', [0.046, 0.016]);
 });
@@ -126,7 +128,7 @@ quiet(mesh(new THREE.BoxGeometry(W - 0.03, 0.13, 0.012), pit, 0, 0.408, F, A.u))
 ].forEach(([n, l, t], i) => {
   const x = -1.459 + 0.0938 + i * 0.1876;
   press(n, t, x, 0.41, 0.17, 0.085);
-  text(l, x, 0.404, 0.029);
+  text(l, x, 0.404, 0.029, {max: 0.135});
   lamp(A, n, x, 0.444, '#ffb03a', [0.05, 0.007]);
 });
 

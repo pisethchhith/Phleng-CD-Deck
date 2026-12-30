@@ -268,7 +268,44 @@ export function polish(floor, id, k, blur) {
       );
   };
 }
+/* Draws everything once, also what is outside the picture or still hidden, such as the blur of a bass cone. What the graphics card has never drawn costs it a moment you would feel when you turn your head.
+   A few things at a time, with pictures in between */
+export async function seeAll(draw, some = 1e9, of = scene) {
+  const l = [],
+    away = Object.values(built).filter(r => !r.visible); // the other room
+  of.traverse(o => {
+    if (!o.isMesh) return;
+    const up = [];
+    for (let p = o; p; p = p.parent) up.push(p);
+    if (!up.some(p => away.includes(p))) l.push([o, up.filter(p => !p.visible)]);
+  });
+  while (l.length) {
+    const now = l.splice(0, some).map(([o, hidden]) => [o, o.frustumCulled, hidden]);
+    for (const [o, , hidden] of now) {
+      o.frustumCulled = false;
+      for (const p of hidden) p.visible = true;
+    }
+    draw();
+    for (const [o, was, hidden] of now) {
+      o.frustumCulled = was;
+      for (const p of hidden) p.visible = false;
+    }
+    draw(); // and at once again as it should be, so nothing flashes
+    if (l.length) await new Promise(r => setTimeout(r, 40));
+  }
+}
 export let mirrored = '';
+/* The same for the floor's reflection: once for the room, and for every CD that is put on the shelf later */
+export const seeInMirror = of =>
+  floors[size.id]?.ready &&
+  seeAll(
+    () => {
+      mirrored = '';
+      reflectRoom();
+    },
+    8,
+    of
+  );
 /* The reflection needs every material a second time. That takes seconds, so it is done beside the picture that is already there, and the floor shines a moment later */
 export function startMirror() {
   const f = floors[size.id];
@@ -281,6 +318,7 @@ export function startMirror() {
     .catch(() => {})
     .then(() => {
       f.ready = true;
+      seeInMirror();
       wakeUp();
     });
 }
