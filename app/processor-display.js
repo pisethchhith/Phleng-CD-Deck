@@ -10,9 +10,10 @@ import {bandAt, FIELDS, hertz, SLOPES, THIRDS} from './soundfield.js';
 import {fx, st} from './state.js';
 import {src, yt} from './youtube.js';
 
-const WHITE = '#f1f3ff',
-  AMBER = '#ffb02e',
-  RED = '#ff3b4e',
+/* The display follows the Sony TA-E2000ESD, studied from photos and film: a black window, cool white lamps, and the name of the sound field written large behind the graph */
+const WHITE = '#d3ecff',
+  FAINT = '#4d6172',
+  AMBER = '#ffa21f',
   names = Object.keys(FIELDS);
 /* What the parametric equalizer does at one frequency, in dB. Only that, as on the machine: with its three bands at 0 the line is flat, whatever else is turned */
 export function curve(f) {
@@ -40,41 +41,48 @@ const busy = now => now < st.spT,
   words = now => (!busy(now) ? source() : (st.spMsg ?? line()));
 export const processorKey = now =>
   [fx.dsp, fx.direct, fx.sur, fx.field, busy(now), words(now), ...THIRDS.map(f => curve(f).toFixed(1))].join();
-/* The text line in lamps, a little taller than wide; `centre`: x is its middle */
-function dots(g, s, x, y, centre) {
-  const px = Math.min(13.6, 1810 / (s.length * 6)),
-    left = centre ? x - (s.length * 6 - 1) * px * 0.5 : x,
-    lit = lampsOf(s);
-  for (const [r, c] of [
-    [1.05, 'rgba(190, 200, 255, 0.1)'], // the glow around each lamp
-    [0.45, WHITE]
+/* A text in lamps of 5 by 7, a little taller than wide; `centre`: x is its middle */
+function dots(g, s, x, y, px, centre, c = WHITE) {
+  const left = centre ? x - (s.length * 6 - 1) * px * 0.5 : x,
+    lit = lampsOf(s),
+    tall = px * 1.38;
+  for (const [r, col] of [
+    [1.05, c === WHITE ? 'rgba(140, 195, 255, 0.11)' : '#0000'], // the glow around each lamp
+    [0.45, c]
   ]) {
-    g.fillStyle = c;
+    g.fillStyle = col;
     g.beginPath();
     for (const [i, j] of lit) {
       const X = left + (i + 0.5) * px,
-        Y = y + (j + 0.5) * 18.6;
+        Y = y + (j + 0.5) * tall;
       g.moveTo(X + r * px, Y);
-      g.ellipse(X, Y, r * px, r * 17, 0, 0, 7);
+      g.ellipse(X, Y, r * px, r * tall * 0.93, 0, 0, 7);
     }
     g.fill();
   }
 }
-const print = (g, s) => (g.font = `700 ${s}px ${LAB}`); // the small words are fixed print, not lamps
-const X = f => 233 + ((Math.log(f) - Math.log(20)) / Math.log(1000)) * 1206,
-  Y = v => 432 - clamp(v, -13, 13) * 12.1; // from +12 at the top of the scale to -12 at its foot
+const print = (g, s) => (g.font = `700 ${s}px ${LAB}`); // the small words are fixed signs, not lamps
+const L = 176, // the two scales left and right of the graph
+  R = 1216,
+  X = f => L + 52 + ((Math.log(f) - Math.log(20)) / Math.log(1000)) * (R - L - 104),
+  Y = v => 460 - clamp(v, -13, 13) * 12.4; // from +12 at the top of the scale to -12 at its foot
 export function drawProcessor() {
   const {g, t} = deck.disp,
     now = performance.now(),
-    on = fx.dsp;
+    on = fx.dsp,
+    lit = on && fx.sur && !fx.direct;
   t.needsUpdate = true;
-  g.fillStyle = '#050506';
+  const back = g.createLinearGradient(0, 0, 2004, 500);
+  back.addColorStop(0, '#07060a');
+  back.addColorStop(0.45, '#120b0f');
+  back.addColorStop(1, '#070609');
+  g.fillStyle = back;
   g.fillRect(0, 0, 2004, 864);
   g.textBaseline = 'alphabetic';
   // printed on the glass, so always there
-  g.fillStyle = '#b9b5ad';
+  g.fillStyle = '#9d9a96';
   g.textAlign = 'center';
-  print(g, 54);
+  print(g, 50);
   for (const [f, l] of [
     [20, '20'],
     [40, '40'],
@@ -84,59 +92,43 @@ export function drawProcessor() {
     [1000, '1k'],
     [2000, '2k'],
     [4000, '4k'],
-    [10000, '10k'],
-    [20000, '20k']
+    [10000, '10k']
   ])
-    g.fillText(l, X(f), 822);
-  g.fillText('SURROUND MODE', 1734, 822);
-  const back = g.createLinearGradient(24, 0, 1980, 724);
-  back.addColorStop(0, on ? '#2c1a1a' : '#120b0d');
-  back.addColorStop(0.4, on ? '#43211f' : '#160d0e');
-  back.addColorStop(1, on ? '#2a1a1c' : '#120b0d');
-  g.fillStyle = back;
-  g.fillRect(24, 24, 1956, 724);
+    g.fillText(l, X(f), 800);
+  g.textAlign = 'left';
+  g.fillText('20k(Hz)', X(20000) - 34, 800);
   if (on) {
     const text = words(now);
-    dots(g, text, busy(now) ? 112 : 836, 72, !busy(now));
-    // the two scales, a mark every 3 dB
+    dots(g, text, busy(now) ? L - 20 : 860, 84, Math.min(13.4, 1780 / (text.length * 6)), !busy(now));
+    // the two scales, a mark every 3 dB, pointing outwards at the left and inwards at the right
     g.fillStyle = WHITE;
     for (const [x, d] of [
-      [190, 1],
-      [1478, -1]
+      [L, -1],
+      [R, 1]
     ]) {
-      g.fillRect(x, Y(12) - 3, 6, 24 * 12.1 + 6);
+      g.fillRect(x - 3, Y(12) - 3, 6, 24 * 12.4 + 6);
       for (let v = -12; v <= 12; v += 3) {
-        const l = v % 6 ? 10 : 18;
-        g.fillRect(d > 0 ? x - (v % 6 ? 0 : 8) : x - l + 6, Y(v) - 3, l + (d > 0 ? 6 : 0), 6);
+        const l = v % 6 ? 11 : 22;
+        g.fillRect(d < 0 ? x - l : x, Y(v) - 3, l, 6);
       }
     }
     g.textAlign = 'right';
-    print(g, 48);
-    for (const v of [12, 6, 0, -6, -12]) g.fillText(v > 0 ? '+' + v : v, 172, Y(v) + 17);
-    for (const f of THIRDS) g.fillRect(X(f) - 11, Y(curve(f)) - 5, 22, 10); // one dash for every third of an octave
-    if (fx.direct || fx.sur) {
-      g.fillStyle = RED;
-      g.fillRect(1512, 232, 224, 48);
-      g.fillStyle = '#2a0508';
-      g.textAlign = 'center';
-      print(g, 48);
-      g.fillText(fx.direct ? 'DIRECT' : fx.usr ? 'USER' : 'PRESET', 1624, 272);
+    print(g, 44);
+    for (const v of [12, 6, 0, -6, -12]) g.fillText(v > 0 ? '+' + v : v, L - 34, Y(v) + 15);
+    for (const f of THIRDS) g.fillRect(X(f) - 9, Y(curve(f)) - 5, 18, 10); // one dash for every third of an octave
+    // behind the graph: the sound field, bright when it is on, and the signs under it
+    dots(g, fx.field.toUpperCase(), R + 36, Y(12) - 6, 10.2, false, lit ? WHITE : FAINT);
+    g.fillStyle = WHITE;
+    g.textAlign = 'left';
+    print(g, 46);
+    if (fx.peq && !fx.direct) g.fillText('FRONT EQ', R + 40, 480);
+    const sign = fx.direct ? 'SOURCE DIRECT' : lit ? (fx.usr ? 'USER' : 'PRESET') + ' ' + (names.indexOf(fx.field) + 1) : '';
+    if (sign) {
+      g.fillStyle = AMBER;
+      g.fillRect(R + 40, 520, g.measureText(sign).width + 36, 58);
+      g.fillStyle = '#1b0c00';
+      g.fillText(sign, R + 58, 565);
     }
-    names.forEach((n, i) => {
-      const x = i < 5 ? 1610 : 1836,
-        y = 332 + (i % 5) * 54.5,
-        here = fx.sur && !fx.direct && n === fx.field;
-      g.textAlign = 'center';
-      g.fillStyle = fx.sur && !fx.direct ? AMBER : '#8a5f22';
-      print(g, 50);
-      print(g, 50 * Math.min(1, 206 / g.measureText(n.toUpperCase()).width)); // Live concert is printed smaller, as on the machine
-      g.fillText(n.toUpperCase(), x, y);
-      if (here) {
-        g.strokeStyle = WHITE;
-        g.lineWidth = 6;
-        g.strokeRect(x - 109, y - 43, 218, 53);
-      }
-    });
   }
   copy('spview');
 }

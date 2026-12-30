@@ -7,18 +7,18 @@ import {scene} from './view.js';
 
 export const GOLD = '#d3a45c';
 /* ---------- building blocks for a component ---------- */
-export function unit([y, h], wood, {skin = face, sheet: over = 0.003} = {}) {
+export function unit([y, h], wood, {skin = face, body = shell, sheet: over = 0.003} = {}) {
   // skin: the front; over: how far before the front the print lies, over parts that stand forward
   const u = new THREE.Group();
   u.position.y = y;
   scene.add(u);
   mesh(rb(W, h, 0.14, 0.012), skin, 0, h / 2, F - 0.07, u);
-  mesh(new THREE.BoxGeometry(W - 0.02, h - 0.04, 0.05), shell, 0, h / 2, F - 3.4, u);
+  mesh(new THREE.BoxGeometry(W - 0.02, h - 0.04, 0.05), body, 0, h / 2, F - 3.4, u);
   if (wood)
     for (const s of [-1, 1]) mesh(rb(0.16, h + 0.02, 3.5, 0.02), wood === true ? rose : wood, s * (W / 2 + 0.082), h / 2, F - 1.72, u);
-  else for (const s of [-1, 1]) mesh(new THREE.BoxGeometry(0.04, h - 0.03, 3.4), shell, s * (W / 2 - 0.03), h / 2, F - 1.75, u);
+  else for (const s of [-1, 1]) mesh(new THREE.BoxGeometry(0.04, h - 0.03, 3.4), body, s * (W / 2 - 0.03), h / 2, F - 1.75, u);
   // the bottom, closed, with cooling slots; the feet are screwed to it
-  mesh(new THREE.BoxGeometry(W - 0.02, 0.04, 3.36), shell, 0, 0.021, F - 1.74, u);
+  mesh(new THREE.BoxGeometry(W - 0.02, 0.04, 3.36), body, 0, 0.021, F - 1.74, u);
   for (let i = 0; i < 9; i++)
     for (const x of [-0.62, 0.62]) quiet(mesh(new THREE.BoxGeometry(0.9, 0.004, 0.05), dark, x, -0.0005, F - 1.2 - i * 0.14, u));
   for (const x of [-1.72, 1.72])
@@ -42,10 +42,11 @@ export function unit([y, h], wood, {skin = face, sheet: over = 0.003} = {}) {
   sheet.receiveShadow = false;
   const items = [],
     label = (s, x, y, size = 0.045, o = {}) => items.push({s, x, y, size: size < 0.06 ? size * 1.45 : size * 1.15, ...o}); // printed larger than on a real machine, so that it can be read from the room
-  return {
+  const me = {
     u,
     h,
     over,
+    ink: '#fbf6ee', // the colour of the print, where a label has none of its own
     label,
     line: (x1, y1, x2, y2) => items.push({l: [x1, y1, x2, y2]}),
     paint() {
@@ -72,7 +73,7 @@ export function unit([y, h], wood, {skin = face, sheet: over = 0.003} = {}) {
         g.translate(X(i.x), Y(i.y));
         if (i.wide) g.scale(i.wide, 1);
         g.textAlign = i.align || 'center';
-        g.fillStyle = i.c || '#fbf6ee';
+        g.fillStyle = i.c || me.ink;
         g.font = `${i.w || 700} ${i.size * 600}px ${i.f || LAB}`;
         if (i.max) g.scale(Math.min(1, (i.max * 600) / g.measureText(i.s).width), 1); // printed no wider than the key or the gap it stands in
         g.fillText(i.s, 0, 0);
@@ -81,6 +82,7 @@ export function unit([y, h], wood, {skin = face, sheet: over = 0.003} = {}) {
       t.needsUpdate = true;
     }
   };
+  return me;
 }
 /* The back: groups of sockets, a red and a white one for the right and the left side, a plate with the name, and the mains. groups: [text, how many pairs, x] */
 const red = M({color: '#a3211b', roughness: 0.45}),
@@ -90,7 +92,7 @@ export function rear(p, name, groups) {
   const b = new THREE.Group(),
     h = p.h,
     g = canvas(1290, Math.round(h * 300)),
-    say = (s, x, y, size = 0.05, c = '#d8d2c8', align = 'center') => {
+    say = (s, x, y, size = 0.05, c = p.ink, align = 'center') => {
       g.fillStyle = c;
       g.textAlign = align;
       g.font = `700 ${size * 300}px ${LAB}`;
@@ -146,7 +148,7 @@ export function rear(p, name, groups) {
       say('R', left, row - 0.11, 0.05);
     }
     say('AC IN  220V 50Hz', 1.78, 0.49, 0.05);
-    say(`PHLENG ${name}`, -1.95, 0.16, 0.085, GOLD, 'left');
+    say(`PHLENG ${name}`, -1.95, 0.16, 0.085, p.gold || GOLD, 'left');
     t.needsUpdate = true;
   };
 }

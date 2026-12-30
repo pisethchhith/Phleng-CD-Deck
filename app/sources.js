@@ -139,7 +139,7 @@ export function route() {
   N.out.connect(live.on ? live.dst : ac.destination);
   if (live.node) {
     live.node.disconnect();
-    if (live.on && st.disc?.kind === 'yt') live.node.connect(N.pre);
+    if (live.on && st.disc?.kind === 'yt') live.node.connect(N.line);
   }
 }
 export function liveSound(id = st.disc?.yt) {

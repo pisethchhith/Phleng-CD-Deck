@@ -66,9 +66,16 @@ export const fx = Object.assign(
     revon: false,
     revprog: 'Hall',
     ...program('Hall'),
-    revmix: 0.3
+    revmix: 0.3,
+    sapow: true, // the spectrum analyzer: its power, where it listens, which side, how far its bars are held down, its hiss
+    satape: false,
+    saout: false,
+    sam: 'LR',
+    saatt: 1,
+    sanoise: false
   },
-  store.get('fx', {})
+  store.get('fx', {}),
+  {sanoise: false} // never hisses by itself
 );
 if (!(fx.revprog in PROGRAMS)) fx.revprog = 'Hall';
 if (!(fx.field in FIELDS)) fx.field = 'Hall 1';

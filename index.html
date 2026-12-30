@@ -11,6 +11,7 @@
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.186.1/examples/jsm/"}}</script>
 <!-- every file of the app, so that the browser fetches them all at once; test/structure.mjs checks this list -->
 <link rel="modulepreload" href="app/amplifier.js">
+<link rel="modulepreload" href="app/analyzer-display.js">
 <link rel="modulepreload" href="app/artwork/art.js">
 <link rel="modulepreload" href="app/artwork/design.js">
 <link rel="modulepreload" href="app/artwork/find-covers.js">
@@ -41,12 +42,14 @@
 <link rel="modulepreload" href="app/shelf.js">
 <link rel="modulepreload" href="app/soundfield.js">
 <link rel="modulepreload" href="app/sources.js">
+<link rel="modulepreload" href="app/spectrum.js">
 <link rel="modulepreload" href="app/stage.js">
 <link rel="modulepreload" href="app/state.js">
 <link rel="modulepreload" href="app/study.js">
 <link rel="modulepreload" href="app/tour.js">
 <link rel="modulepreload" href="app/youtube.js">
 <link rel="modulepreload" href="scene/processor.js">
+<link rel="modulepreload" href="scene/analyzer.js">
 <link rel="modulepreload" href="scene/camera.js">
 <link rel="modulepreload" href="scene/case.js">
 <link rel="modulepreload" href="scene/cd-player.js">
@@ -113,6 +116,13 @@
       <div id="eqbox"><canvas id="eqview" class="glass" width="1400" height="660" aria-hidden="true"></canvas><p class="note" id="eqhint"></p></div>
       <div id="toggles" class="row"></div>
       <div id="knobs"></div>
+      </section>
+      <section id="sec-sa">
+      <div class="plate"><b>SA-90</b>Spectrum analyzer<i></i></div>
+      <canvas id="saview" class="glass" width="1640" height="600" aria-hidden="true"></canvas>
+      <div id="sakeys" class="row" style="margin:8px 0"></div>
+      <div class="row" role="group" aria-label="Side" style="margin:8px 0"><button class="key" type="button" id="m-L">Left</button><button class="key" type="button" id="m-LR">Left + right</button><button class="key" type="button" id="m-R">Right</button></div>
+      <div id="saknobs"></div>
       </section>
       <section id="sec-sp">
       <div class="plate"><b>SP-1000</b>Sound processor<i></i></div>

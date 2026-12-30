@@ -6,6 +6,7 @@ import {$, calm, clamp, store} from './helpers.js';
 import {ended} from './player.js';
 import {PROGRAMS, roomUnit, TURN} from './reverb.js';
 import {field, FIELDS, hertz, lampOf, OWN, PAGES, POLES, RATES, SLOPES} from './soundfield.js';
+import {spectrumUnit} from './spectrum.js';
 import {live} from './sources.js';
 import {src, yt} from './youtube.js';
 
@@ -28,6 +29,7 @@ export function amp() {
     C = o => new DynamicsCompressorNode(ac, o),
     st2 = {channelCount: 2, channelCountMode: 'explicit', channelInterpretation: 'speakers'};
   N = {
+    line: G(st2), // the music as it comes in
     pre: G(st2),
     eq: BANDS.map((f, i) => B({type: i === 0 ? 'lowshelf' : i === BANDS.length - 1 ? 'highshelf' : 'peaking', frequency: f, Q: 2.4})),
     conv: POLES.map(Q => B({type: 'lowpass', Q, frequency: 24000})),
@@ -50,7 +52,7 @@ export function amp() {
     out: G()
   };
   let n = ac.createMediaElementSource(el);
-  for (const x of [N.pre, ...N.eq, ...N.conv, ...N.peq, ...N.sub, N.bass, N.treb, N.lo, N.hi]) {
+  for (const x of [N.line, N.pre, ...N.eq, ...N.conv, ...N.peq, ...N.sub, N.bass, N.treb, N.lo, N.hi]) {
     n.connect(x);
     n = x;
   }
@@ -83,6 +85,7 @@ export function amp() {
     s2.connect(a, c);
     return a;
   });
+  N.sa = spectrumUnit(ac, {line: N.line, tape: N.clip, out: N.out}, N.line);
   anS = new AnalyserNode(ac, {fftSize: 4096, smoothingTimeConstant: 0});
   N.clip.connect(anS);
   el.addEventListener('ended', () => ended());
@@ -216,6 +219,7 @@ export function tone() {
     N.clip.curve = k;
   } // -0.5 dBFS ceiling
   set(N.out.gain, st.vol ** 2 * (fx.mute ? 0.1 : 1));
+  N.sa.set(fx.sapow ? (fx.saout ? 'out' : fx.satape ? 'tape' : 'line') : null, fx.sam, fx.sapow && fx.sanoise);
 }
 export const lit = () => {
   for (const r of document.querySelectorAll('.led')) r.style.setProperty('--p', ((r.value - r.min) / (r.max - r.min)) * 100 + '%');
@@ -226,6 +230,12 @@ export function sampling() {
   if (st.loc !== 'in') return 0;
   const said = st.disc.kind === 'file' && (st.disc.tracks[st.i]?.q || st.disc.q || '').match(/([\d.]+) kHz/);
   return st.disc.kind === 'yt' ? 48 : said ? lampOf(+said[1]) : 44; // YouTube sends its sound at 48 kHz
+}
+/* Which side the analyzer shows */
+export function pickSide(m) {
+  fx.sam = m;
+  tell({L: 'The left side', LR: 'Both sides together', R: 'The right side'}[m], 'sa');
+  reflect();
 }
 export function pickRate(v) {
   fx.fs = v in RATES ? +v : 0;
@@ -260,6 +270,12 @@ export function reflect() {
     main: fx.dsp && st.page < 3,
     second: fx.dsp && st.page > 3
   });
+  for (const k of ['satape', 'saout', 'sanoise']) S.led[k] = S.held[k] = fx.sapow && fx[k];
+  S.held.sapow = fx.sapow;
+  for (const m of ['L', 'LR', 'R']) {
+    S.led['sam:' + m] = S.held['sam:' + m] = fx.sapow && fx.sam === m;
+    $('m-' + m).setAttribute('aria-pressed', fx.sam === m);
+  }
   for (const k in RATES) S.led['k' + k] = fx.dsp && sampling() === +k;
   $('fs').value = fx.fs;
   for (let i = 0; i < 4; i++) S.led['row' + i] = fx.dsp && st.page === i;
@@ -285,12 +301,12 @@ export function reflect() {
   tone();
 }
 export const PROC = ['peq', 'sur', 'direct', 'mono', 'sub', 'loud', 'lim'], // switches on the processor
-  TOG = ['eqon', 'dsp', ...PROC, 'mute', 'revpow', 'revon'],
+  TOG = ['eqon', 'dsp', ...PROC, 'mute', 'revpow', 'revon', 'sapow', 'satape', 'saout', 'sanoise'],
   REV = ['revtime', 'revmix', 'revpre', 'revtone'],
   TONE = ['bass', 'treb', 'bal', 'width', 'comp', 'drive'],
   BANDS3 = [0, 1, 2].flatMap(i => ['g' + i, 'f' + i]),
-  ALL = ['pre', ...TONE, ...OWN, ...BANDS3, ...REV],
-  upward = k => /^(vol|comp|drive|f\d|rev.*)$/.test(k), // these go up from nothing; the others stand in the middle
+  ALL = ['pre', ...TONE, ...OWN, ...BANDS3, ...REV, 'saatt'],
+  upward = k => /^(vol|comp|drive|f\d|rev.*|saatt)$/.test(k), // these go up from nothing; the others stand in the middle
   pair = () => PAGES[st.page].map(k => (k === 'g' || k === 'f' ? k + st.band : k)),
   NAMES = {
     pre: 'Input level',
@@ -326,10 +342,16 @@ export const PROC = ['peq', 'sur', 'direct', 'mono', 'sub', 'loud', 'lim'], // s
     revtime: 'Reverb time',
     revpre: 'Delay',
     revtone: 'Tone',
-    revmix: 'Depth'
+    revmix: 'Depth',
+    sapow: 'Analyzer power',
+    satape: 'Listen after the machines',
+    saout: 'Show what the speakers get',
+    sanoise: 'Pink noise',
+    saatt: 'Attenuator'
   };
 export function show(k) {
   if (k === 'revtime') return `${TURN[k].of(fx[k]).toFixed(1)} s`;
+  if (k === 'saatt') return fx[k] ? `${(20 * Math.log10(fx[k])).toFixed(1)} dB`.replace('-0.0', '0.0') : '-∞ dB';
   if (k === 'revpre') return `${Math.round(TURN[k].of(fx[k]) * 1000)} ms`;
   if (k === 'revtone') return `${(TURN[k].of(fx[k]) / 1000).toFixed(1)} kHz`;
   if (k === 'size' || k === 'wall') return (2 ** fx[k]).toFixed(1);
@@ -388,6 +410,7 @@ export function put(k, v) {
       fx.usr = true; // changed by you: kept as your own version of this field
       fx.user = {...fx.user, [fx.field]: Object.fromEntries(OWN.map(o => [o, fx[o]]))};
     }
+    if (k === 'saatt') return (tell(`${NAMES[k]}  ${show(k)}`, 'sa'), reflect(), s);
     if (k.startsWith('rev')) tell(`${NAMES[k]}  ${show(k)}`, 'rv');
     else if (k === 'pre') tell(`${NAMES[k]}  ${show(k)}`, 'eq');
     else {
@@ -418,7 +441,7 @@ export function knob(k, d, notch) {
   const v = val(k);
   if (d === null) {
     delete raw[k];
-    if (k !== 'vol') put(k, k === 'revmix' ? 0.3 : (program(fx.revprog)[k] ?? FREE[k] ?? 0));
+    if (k !== 'vol') put(k, k === 'revmix' ? 0.3 : k === 'saatt' ? 1 : (program(fx.revprog)[k] ?? FREE[k] ?? 0));
     return;
   }
   const eq = k.startsWith('eq'),
@@ -446,6 +469,18 @@ export function bind(k, r) {
 export const OFF = 'The sound processor is off, so the music passes it by. Press its Power to use it';
 export function toggle(k) {
   fx[k] = !fx[k];
+  if (k.startsWith('sa')) {
+    tell(
+      {
+        satape: ['Input LINE: the CD itself', 'Input TAPE: after all your machines'],
+        saout: ['Display SOURCE', 'Display SP OUT: what goes to the loudspeakers'],
+        sanoise: ['Pink noise off', 'Pink noise: every band equally loud. Turn the equalizer and watch']
+      }[k]?.[+fx[k]] || `${NAMES[k]} ${fx[k] ? 'on' : 'off'}`,
+      'sa',
+      5000
+    );
+    return reflect();
+  }
   tell(`${NAMES[k]} ${fx[k] ? 'on' : 'off'}`, k === 'eqon' ? 'eq' : 'sp');
   if (k !== 'mute') ytNote();
   reflect();

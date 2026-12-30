@@ -1,6 +1,7 @@
 // Joins small parts that never move, so a picture takes fewer drawings
 import './inspect.js';
 import * as THREE from 'three';
+import {Q} from './analyzer.js';
 import {A} from './processor.js';
 import {C, tray} from './cd-player.js';
 import {E} from './equalizer.js';
@@ -72,4 +73,4 @@ export function still2one(root) {
   }
   return root;
 }
-for (const g of [A.u, E.u, C.u, V.u, rack, ...spk.map(k => k.u)]) still2one(g);
+for (const g of [A.u, E.u, Q.u, C.u, V.u, rack, ...spk.map(k => k.u)]) still2one(g);

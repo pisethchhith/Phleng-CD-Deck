@@ -693,6 +693,20 @@ button.main:hover {
   margin: 2px 14px 0;
   align-items: center;
 }
+.finish::before {
+  content: '';
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  margin-right: 8px;
+  border-radius: 50%;
+  border: 1px solid #0008;
+  vertical-align: -1px;
+  background: linear-gradient(#4a4745, #191817);
+}
+.finish.silver::before {
+  background: linear-gradient(#f0eee9, #a8a49d);
+}
 .card .row i,
 #look .foot i {
   font-style: normal;
@@ -1073,6 +1087,7 @@ section > .plate:first-child {
   margin-top: 28px;
 }
 #spview,
+#saview,
 #revview {
   display: block;
   width: 100%;

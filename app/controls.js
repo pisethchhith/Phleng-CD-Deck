@@ -1,7 +1,7 @@
 // What every button and key does
 import {searched} from './search.js';
 import {deck} from '../scene/index.js';
-import {OFF, pickRoom, preset, PROC, processor, TOG, toggle} from './amplifier.js';
+import {OFF, pickRoom, pickSide, preset, PROC, processor, TOG, toggle} from './amplifier.js';
 import {takeBlank} from './artwork/art.js';
 import {codeOf, nameOf, singers} from './artwork/design.js';
 import {$, node, store} from './helpers.js';
@@ -97,6 +97,9 @@ export async function act(a) {
   if (a === 'power') return power();
   if (PROC.includes(a) && !fx.dsp) return say(OFF);
   if (a === 'revon' && !fx.revpow) return say('The reverberation amplifier is off. Press its Power first.');
+  if (/^sa(?!pow)/.test(a) && !fx.sapow) return say('The spectrum analyzer is off. Press its Power first.');
+  if (a === 'sanoise' && !fx.sanoise && st.mode === 'play') await act('pause'); // the hiss alone, or you can't read it
+  if (a.startsWith('sam:')) return pickSide(a.slice(4));
   if (TOG.includes(a)) return toggle(a);
   if (a === 'revoff') return fx.revon ? toggle('revon') : undefined;
   if (a === 'revroom') {

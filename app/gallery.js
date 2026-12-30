@@ -33,6 +33,27 @@ export function putDeck(id, isIn) {
   if (deck.looking()) tell(deck.looking());
 }
 
+/* Machines that come in more than one finish */
+const finish = store.get('finish', {}),
+  wear = id => deck.finish(finish[id] || byId(id).finishes[0]);
+function paintIn(id, f) {
+  finish[id] = f;
+  store.set('finish', finish);
+  wear(id);
+  pictures[id]?.getContext('2d').drawImage(deck.portrait(id), 0, 0);
+  sound('touch');
+  draw();
+  if (deck.looking()) tell(deck.looking());
+}
+for (const m of CATALOG) if (m.finishes) wear(m.id);
+const finishKeys = m =>
+  (m.finishes || []).map(f =>
+    button(f[0].toUpperCase() + f.slice(1), () => paintIn(m.id, f), {
+      className: 'finish ' + f,
+      ariaPressed: String((finish[m.id] || m.finishes[0]) === f)
+    })
+  );
+
 /* ---------- the panel ---------- */
 let kind = 'all';
 const pictures = {};
@@ -55,7 +76,7 @@ function draw() {
     )
   );
   // the way of the music, with the machines it passes now
-  $('path').replaceChildren(...CATALOG.filter(m => inStack(m.id)).map(m => node('span', {textContent: m.title})));
+  $('path').replaceChildren(...CATALOG.filter(m => inStack(m.id) && !m.listens).map(m => node('span', {textContent: m.title})));
   $('cards').replaceChildren(
     ...CATALOG.filter(m => kind === 'all' || m.kind === kind).map(m => {
       const pic = button('', () => openLook(m.id), {className: 'pic', ariaLabel: 'Look closer: ' + m.title});
@@ -70,7 +91,8 @@ function draw() {
           'div',
           {className: 'row'},
           button('Look closer', () => openLook(m.id)),
-          stackKey(m.id)
+          stackKey(m.id),
+          ...finishKeys(m)
         )
       );
     })
@@ -148,6 +170,7 @@ function tell(id) {
       : []),
     node('h3', {textContent: 'Good to know'}),
     ...para([m.know]),
+    ...(m.finishes ? [node('h3', {textContent: 'Finish'}), node('div', {className: 'row'}, ...finishKeys(m))] : []),
     node(
       'div',
       {className: 'row foot'},

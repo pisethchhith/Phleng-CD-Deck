@@ -1,6 +1,6 @@
 // The machines of the gallery and what is told about them, in words for somebody who never owned a hi-fi. Text only.
 // A new machine is one more entry here, plus its file in scene/. parts: [its buttons and knobs, title, text]; the first name is where the picture goes when you choose it
-export const KINDS = {play: 'CD players', eq: 'Equalizers', sp: 'Sound processors', rv: 'Reverb', out: 'Loudspeakers'};
+export const KINDS = {play: 'CD players', eq: 'Equalizers', sa: 'Analyzers', sp: 'Sound processors', rv: 'Reverb', out: 'Loudspeakers'};
 export const CATALOG = [
   {
     id: 'cd',
@@ -75,6 +75,45 @@ export const CATALOG = [
     ]
   },
   {
+    id: 'sa',
+    kind: 'sa',
+    name: 'SA-90',
+    title: 'Spectrum analyzer',
+    power: 'sapow',
+    finishes: ['black', 'silver'],
+    listens: true, // the music does not pass through it
+    lead: 'Shows you the music: how loud the bass, the voices and the high notes are.',
+    what: 'It makes no sound and changes none. It listens, sorts the music into ten groups from deep to high, and draws a bar for each. So you can see what you hear.',
+    how: [
+      'Ten filters stand side by side. Each lets only its own notes through: the first the deepest bass at 32 Hz, the last the finest hiss at 16 kHz.',
+      'Behind each filter the machine measures how strong the sound is. A bar jumps up at once and sinks slowly, so that your eye can follow.',
+      'The green lamps at both sides show how many watts go to the left and to the right loudspeaker.'
+    ],
+    know: 'Laid out after the Kenwood SA-90 from 1982. People used it with an equalizer: play pink noise, look for the bands that stick out, and pull them down.',
+    parts: [
+      [['bars'], 'The bars', 'Left is bass, right is high. Try the voice of a singer: it moves the bars in the middle.'],
+      [['satape'], 'Input', 'LINE shows the CD itself. TAPE shows the music after all your machines, as a tape deck would record it.'],
+      [
+        ['saout'],
+        'Display',
+        'SOURCE shows what the input key chose. SP OUT shows what goes to the loudspeakers, so the volume counts too.'
+      ],
+      [['sam:LR', /^sam:/], 'Mode', 'Look at the left side, the right side, or both together.'],
+      [
+        ['sanoise'],
+        'Pink noise',
+        'An even hiss in which every band is equally loud. Choose TAPE, press it, and move a slider of the equalizer: you see exactly what it does. The CD waits meanwhile.'
+      ],
+      [['saatt'], 'Attenuator', 'Pulls the bars down when they hit the top. The sound stays the same.'],
+      [['sapow'], 'Power', 'Off: the display goes dark. The music does not notice.'],
+      [
+        ['back'],
+        'The back',
+        'It is only connected beside the music: a pair of cables from the CD, one from the tape outputs, one from the loudspeakers.'
+      ]
+    ]
+  },
+  {
     id: 'sp',
     kind: 'sp',
     name: 'SP-1000',
@@ -87,13 +126,13 @@ export const CATALOG = [
       'Every room has its own echoes. A jazz club is small and short, a church is long and dark, a stadium answers late.',
       'Its equalizer has three movable bands instead of many sliders. You choose where a band stands (frequency), how much it lifts or lowers (level), and how wide it reaches (Q).'
     ],
-    know: 'Laid out after the Sony TA-E1000ESD from 1989, from the first years when homes could have a concert hall in a box.',
+    know: 'Laid out after the Sony TA-E1000ESD from 1989, with the display of its big brother, the TA-E2000ESD: from the first years when homes could have a concert hall in a box.',
     parts: [
       [['field:Hall 2', /^field/], 'Rooms', 'Press HALL 1, CHURCH or JAZZ to sit there. Press the lit one again to go back home.'],
       [
         ['graph'],
         'The display',
-        'The line is the sound: flat means unchanged. Press EQ BAND and turn the two small knobs, and it bends. The list beside it shows the ten rooms.'
+        'The line is the sound: flat means unchanged. Press EQ BAND and turn the two small knobs, and it bends. Behind it stands the room you sit in: bright when it is on, dim when it is off.'
       ],
       [['pa', 'pb'], 'The two small knobs', 'They turn whatever row is lit beside them: room size and wall, your seat, or the equalizer.'],
       [

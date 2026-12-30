@@ -1,6 +1,7 @@
 // The scene as the app sees it: changing rooms, drawing a picture
 import {buildVintage} from './vintage.js';
 import * as THREE from 'three';
+import {finish, Q, sa} from './analyzer.js';
 import {A, disp} from './processor.js';
 import {aim, glide, level, setGlide, setMap, setShot, size} from './camera.js';
 import {backM, frontM, inlayM, insideM, labelM, plainM, spineM} from './case.js';
@@ -113,8 +114,10 @@ export const deck = {
   spec,
   rev,
   disp,
+  sa,
+  finish,
   dim(on) {
-    for (const s of [vfd, spec, rev, disp]) s.m.color.setScalar(on ? 0.45 : 1); // the dimmer
+    for (const s of [vfd, spec, rev, disp, sa]) s.m.color.setScalar(on ? 0.45 : 1); // the dimmer
     wakeUp();
   },
   turn,
@@ -126,6 +129,7 @@ export const deck = {
     A.paint();
     V.paint();
     E.paint();
+    Q.paint();
     C.paint();
     tray.userData.paint();
   },

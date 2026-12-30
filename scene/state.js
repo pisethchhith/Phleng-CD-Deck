@@ -23,7 +23,8 @@ export const S = {
   slot: 0,
   out: false,
   eq: BANDS.map(() => 0),
-  led: {}
+  led: {},
+  held: {} // keys that stay in when pressed
 };
 export const v1 = new THREE.Vector3(),
   v2 = new THREE.Vector3(),

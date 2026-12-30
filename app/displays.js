@@ -153,8 +153,9 @@ export function motion() {
   meter.forEach((b, c) => rise(b, Math.round(along(pk[c]) * 44), 50, 2));
 }
 const pk = [-90, -90];
+export const peaks = () => pk.map(d => (d <= -90 ? 0 : 10 ** (d / 20))); // left and right, 0 to 1, before the volume
 let FB, TB;
-const sounding = () => (src() === fileSrc || (src() === yt && live.on)) && st.mode === 'play' && anS;
+const sounding = () => anS && (fx.sanoise || ((src() === fileSrc || (src() === yt && live.on)) && st.mode === 'play'));
 function measure() {
   // the true level of each band right now
   if (!sounding()) {
@@ -249,7 +250,7 @@ const along = d => {
   return p + ((q - p) * (d - a)) / (b - a);
 };
 /* The side panel shows the same displays. Copying one takes as long as drawing it, so only those you can see are copied, and at once when they come into view */
-const COPY = {vfdview: deck.vfd, eqview: deck.spec, spview: deck.disp, revview: deck.rev},
+const COPY = {vfdview: deck.vfd, eqview: deck.spec, spview: deck.disp, saview: deck.sa, revview: deck.rev},
   inView = new Set();
 export const copy = id => inView.has(id) && $(id).getContext('2d').drawImage(COPY[id].g.canvas, 0, 0);
 {

@@ -12,6 +12,7 @@ import {db, discs, FATHER, save, setDiscs} from './library.js';
 import {press} from './machine-sounds.js';
 import {inOrder} from './order.js';
 import {drawProcessor, drawRings, processorKey, rings} from './processor-display.js';
+import {drawSpectrum, spectrum} from './analyzer-display.js';
 import {bar, facts, ICON, panel} from './panel.js';
 import {bag, ended} from './player.js';
 import {goDeck, nextShot, paintRoom} from './room.js';
@@ -79,7 +80,8 @@ addEventListener('keyup', e => {
 export let vKey = '',
   sKey = '',
   rKey = '',
-  pKey = '';
+  pKey = '',
+  aKey = '';
 let beat = 0;
 function showDisplays(now) {
   // a display is redrawn, and sent to the graphics card, only when what it shows has changed
@@ -127,6 +129,7 @@ function showDisplays(now) {
   ].join();
   const r = rings(),
     p3 = processorKey(now),
+    s4 = spectrum(),
     fresh = !sKey; // an empty key: the panel opened, or the letters have just arrived
   const held = deck.looking(),
     slow = beat++ % 6 > 0,
@@ -134,7 +137,12 @@ function showDisplays(now) {
   const a = v !== vKey && due('cd'),
     b = q !== sKey && due('eq'),
     c = (r !== rKey || fresh) && due('rv'),
-    d = (p3 !== pKey || fresh) && due('sp');
+    d = (p3 !== pKey || fresh) && due('sp'),
+    e = (s4 !== aKey || fresh) && due('sa');
+  if (e) {
+    aKey = s4;
+    drawSpectrum();
+  }
   if (c) {
     rKey = r;
     drawRings();
@@ -151,7 +159,7 @@ function showDisplays(now) {
     sKey = q;
     drawSpec();
   }
-  return a || b || c || d;
+  return a || b || c || d || e;
 }
 let last = 0,
   tick = 0,
@@ -182,6 +190,7 @@ setInterval(() => {
   const k = [st.i, st.loc, st.mode, st.rep, st.rand, st.disc?.id, st.view?.id].join();
   if (k !== seen) {
     seen = k;
+    if (st.mode === 'play') fx.sanoise = false; // music again: the hiss goes
     reflect(); // another recording can have another sampling frequency
     facts();
     bar();

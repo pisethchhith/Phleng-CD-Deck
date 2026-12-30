@@ -58,6 +58,8 @@ const keys = (id, l) => ($(id).innerHTML = l.map(key).join(''));
 keys('toggles', ['eqon']);
 keys('spkeys', ['dsp', ...PROC.filter(k => k !== 'sur'), 'mute']);
 keys('revkey', ['revpow', 'revon']);
+keys('sakeys', ['sapow', 'satape', 'saout', 'sanoise']);
+for (const m of ['L', 'LR', 'R']) $('m-' + m).onclick = () => act('sam:' + m);
 for (const k of TOG) if ($('t-' + k)) $('t-' + k).onclick = () => act(k);
 $('knobs').innerHTML = sliders(['pre']);
 $('spflat').onclick = () => act('spflat');
@@ -65,6 +67,7 @@ $('fs').onchange = e => pickRate(e.target.value);
 $('spknobs').innerHTML = sliders([...OWN, ...TONE]);
 $('peqknobs').innerHTML = sliders(BANDS3);
 $('revknobs').innerHTML = sliders(REV);
+$('saknobs').innerHTML = sliders(['saatt']);
 for (const r of document.querySelectorAll('[id$=knobs] input')) bind(r.id.slice(2), r);
 for (const [id, l, f] of [
   ['revprog', PROGRAMS, pickRoom],

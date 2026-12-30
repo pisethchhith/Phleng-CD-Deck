@@ -1,6 +1,7 @@
 // The stack of machines, with weight: when one is pulled out those above it drop, and they are lifted before it goes back in. The CD player is always on top
 import './motion.js';
-import {setShot, shot} from './camera.js';
+import {Q} from './analyzer.js';
+import {glide, setShot, shot} from './camera.js';
 import {C} from './cd-player.js';
 import {SHOTS} from './config.js';
 import {E} from './equalizer.js';
@@ -11,7 +12,7 @@ import {on, orbit, setSettle, setStill, wakeUp} from './view.js';
 
 /* from below. y: where it is now, v: how fast it falls, go: 0 in the stack, 1 carried away */
 export const MACHINES = Object.fromEntries(
-  Object.entries({rv: V, sp: A, eq: E, cd: C}).map(([id, {u, h}]) => [id, {u, h, y: 0, v: 0, go: 0, inn: true}])
+  Object.entries({rv: V, sp: A, eq: E, sa: Q, cd: C}).map(([id, {u, h}]) => [id, {u, h, y: 0, v: 0, go: 0, inn: true}])
 );
 const GAP = 0.15, // the height of the feet
   AWAY = 13, // how far towards you a machine is carried
@@ -68,7 +69,7 @@ const stops = () => [
 export function nextDeck(n) {
   const l = stops();
   if (shot !== 'close') return;
-  if (at) at = l.slice(1).reduce((a, b) => (Math.abs(middle(b) - orbit.target.y) < Math.abs(middle(a) - orbit.target.y) ? b : a)); // you may have slid to another one
+  if (at && !glide) at = l.slice(1).reduce((a, b) => (Math.abs(middle(b) - orbit.target.y) < Math.abs(middle(a) - orbit.target.y) ? b : a)); // you may have slid to another one
   at = l[Math.min(l.length - 1, Math.max(0, l.indexOf(at) + n))];
   setShot('close', false, at && [6, MACHINES[at].h + 1.5, middle(at), 2.4, 25, 0]);
   on.deck?.(at, at === l.at(-1));
