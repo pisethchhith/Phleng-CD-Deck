@@ -6,7 +6,7 @@ import {N, show} from './amplifier.js';
 import {lampsOf} from './dot-letters.js';
 import {$, clamp} from './helpers.js';
 import {fileSrc, live} from './sources.js';
-import {FIELDS, filterAt, hertz, SLOPES, THIRDS} from './soundfield.js';
+import {bandAt, FIELDS, hertz, SLOPES, THIRDS} from './soundfield.js';
 import {fx, st} from './state.js';
 import {src, yt} from './youtube.js';
 
@@ -14,13 +14,10 @@ const WHITE = '#f1f3ff',
   AMBER = '#ffb02e',
   RED = '#ff3b4e',
   names = Object.keys(FIELDS);
-/* What the processor's own tone controls do at one frequency, in dB. The graphic equalizer is another machine and has its own display */
+/* What the parametric equalizer does at one frequency, in dB. Only that, as on the machine: with its three bands at 0 the line is flat, whatever else is turned */
 export function curve(f) {
-  if (!fx.dsp || fx.direct) return 0;
-  let v = filterAt('lowshelf', 200, fx.bass * 10, 1, f) + filterAt('highshelf', 4000, fx.treb * 10, 1, f);
-  if (fx.loud) v += filterAt('lowshelf', 90, (1 - st.vol) * 9, 1, f) + filterAt('highshelf', 9000, (1 - st.vol) * 4, 1, f);
-  if (fx.peq) for (let b = 0; b < 3; b++) v += filterAt('peaking', hertz(fx['f' + b]), fx['g' + b] * 12, SLOPES[fx['q' + b]], f);
-  return v;
+  if (!fx.dsp || fx.direct || !fx.peq) return 0;
+  return [0, 1, 2].reduce((v, b) => v + bandAt(hertz(fx['f' + b]), fx['g' + b] * 12, SLOPES[fx['q' + b]], f), 0);
 }
 /* The text line, worded and spaced like the machine's own: 22 characters */
 const source = () => (st.loc !== 'in' ? 'No disc' : src() === yt ? 'YouTube' : 'C D'),

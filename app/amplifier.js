@@ -445,6 +445,11 @@ export function processor(a) {
   if (a.startsWith('field:')) return a.slice(6) === fx.field && fx.sur ? toggle('sur') : pickField(a.slice(6));
   if (a === 'fieldup' || a === 'fielddown') return pickField(names[(i + (a === 'fieldup' ? 1 : 9)) % 10]);
   if (a === 'user') return pickField(fx.field, !fx.usr);
+  if (a === 'spflat') {
+    Object.assign(fx, {g0: 0, g1: 0, g2: 0, bass: 0, treb: 0, loud: false}); // every tone control of this machine, also the ones the graph does not show
+    tell('Flat');
+    return reflect();
+  }
   if (a === 'dyn') {
     if (fx.comp) strong = fx.comp;
     return put('comp', fx.comp ? 0 : strong);

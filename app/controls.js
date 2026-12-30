@@ -102,7 +102,7 @@ export async function act(a) {
     return pickRoom(n[(n.indexOf(fx.revprog) + 1) % n.length]);
   }
   if (a.startsWith('rev:')) return pickRoom(a.slice(4));
-  if (/^(field.*|user|dyn|main|second|band|slope|dim)$/.test(a)) return processor(a);
+  if (/^(field.*|user|dyn|main|second|band|slope|dim|spflat)$/.test(a)) return processor(a);
   if (a === 'eqflat') return preset('Flat');
   if (a === 'eqprev' || a === 'eqnext') {
     const n = Object.keys(PRESETS),

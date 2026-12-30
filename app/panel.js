@@ -58,6 +58,7 @@ keys('spkeys', ['dsp', ...PROC.filter(k => k !== 'sur'), 'mute']);
 keys('revkey', ['revpow', 'revon']);
 for (const k of TOG) if ($('t-' + k)) $('t-' + k).onclick = () => act(k);
 $('knobs').innerHTML = sliders(['pre']);
+$('spflat').onclick = () => act('spflat');
 $('spknobs').innerHTML = sliders([...OWN, ...TONE]);
 $('peqknobs').innerHTML = sliders(BANDS3);
 $('revknobs').innerHTML = sliders(REV);
