@@ -15,8 +15,7 @@ const THINGS = Object.fromEntries(
   Object.entries(MACHINES).map(([id, m]) => [id, {u: m.u, w: W + 0.34, h: m.h, d: 3.5, mid: new THREE.Vector3(0, m.h / 2, 0.05), t: 0}])
 );
 THINGS.spk = {u: spk[0].u, w: SW, h: SH, d: SD, mid: new THREE.Vector3(0, SH / 2, 0), t: 0};
-for (const [id, {u}] of Object.entries(MACHINES))
-  act(u.children[0], 'look:' + id, 'Click to look closer. Hold it, then drag it to another place in the stack'); // the front plate itself, where no button is
+for (const [id, {u}] of Object.entries(MACHINES)) act(u.children[0], 'look:' + id, 'Drag it up or down to move it. Click to look closer'); // the front plate itself, where no button is
 for (const {u} of spk) {
   const o = quiet(
     new THREE.Mesh(new THREE.PlaneGeometry(SW, SH), new THREE.MeshBasicMaterial({transparent: true, opacity: 0, depthWrite: false}))
@@ -110,8 +109,10 @@ export function inspect() {
       active = name === id;
     if (!active && !x.t) continue;
     if (!x.t) for (const c of x.clear ?? (x.clear = clearParts(u))) c.renderOrder = 9; // its print and glass come after the shade
+    if (!active && name in MACHINES) MACHINES[name].go = +!!u.userData.out; // on its way back from your hand, or down out of the picture: not also carried by the stack
     const before = x.t;
-    x.t = Math.min(1, Math.max(0, x.t + (active ? dt : -dt) / 0.75));
+    const leaving = !active && u.userData.out; // taken out of your hand: it sinks slowly enough to be seen going
+    x.t = Math.min(1, Math.max(0, x.t + (active ? dt : -dt) / (leaving ? 1.1 : 0.75)));
     moving ||= x.t !== before;
     if (active) {
       const f = 1 - Math.exp(-dt * 9);
@@ -122,7 +123,7 @@ export function inspect() {
       }
     }
     const e = ease(x.t),
-      late = e ** 3, // straight out of the stack first, then to its place in front of you
+      late = leaving ? e : e ** 3, // straight out of the stack first, then to its place in front of you
       th = Math.tan((cam.fov * Math.PI) / 360),
       ta = th * cam.aspect,
       near = (w / 2) * Math.abs(Math.sin(now.yaw)) + (d / 2) * Math.abs(Math.cos(now.yaw)) + (h / 2) * Math.abs(Math.sin(now.tip)), // how far its nearest corner stands out
@@ -134,7 +135,7 @@ export function inspect() {
     to.sub(shift.set(mid.x + now.x, mid.y + now.y, mid.z).applyQuaternion(q));
     const home = from.copy(x.from);
     if (name !== 'spk') home.y = u.userData.y; // where it really is, as it may still be on its way up or down
-    if (u.userData.out) home.copy(to).addScaledVector(UP, -7); // one that is not in the stack comes from below
+    if (u.userData.out) home.copy(to).addScaledVector(UP, leaving ? -3.8 : -7); // one that is not in the stack comes from below, or goes there: just past the edge of the picture
     u.position.set(home.x + (to.x - home.x) * late, home.y + (to.y - home.y) * late, home.z + (to.z - home.z) * e);
     u.quaternion.copy(x.turn).slerp(q, late);
     if (active && name in MACHINES && !u.userData.out && u.position.z > 3.6 && Object.values(THINGS).every(o => o === x || !o.t))

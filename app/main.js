@@ -1,7 +1,7 @@
 // Starts the app: keyboard, the loop that draws, and loading your CDs
 import './tour.js';
 import {deck} from '../scene/index.js';
-import {knob, lit, N, push, reflect, tone} from './amplifier.js';
+import {bandsShown, knob, lit, N, push, reflect, tone} from './amplifier.js';
 import {racks} from './artwork/art.js';
 import {freshen} from './artwork/song-list.js';
 import {act} from './controls.js';
@@ -117,7 +117,7 @@ function showDisplays(now) {
   ].join();
   const q = [
     st.power,
-    fx.eq,
+    bandsShown(),
     fx.pre,
     fx.bal,
     fx.preset,

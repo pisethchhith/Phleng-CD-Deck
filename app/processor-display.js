@@ -1,12 +1,12 @@
 // The display of the sound processor, and the glowing window of the reverberation amplifier
 import {copy} from './displays.js';
-import {LAB} from '../scene/config.js';
+import {BANDS, LAB} from '../scene/config.js';
 import {deck} from '../scene/index.js';
 import {canvas} from '../scene/textures.js';
-import {N, show} from './amplifier.js';
+import {ac, N, roomNow, shared, show, toneLinked} from './amplifier.js';
 import {lampsOf} from './dot-letters.js';
 import {$, clamp} from './helpers.js';
-import {bandAt, FIELDS, hertz, SLOPES, THIRDS} from './soundfield.js';
+import {FIELDS, graphicAt, hertz, peqAt, SLOPES, THIRDS} from './soundfield.js';
 import {fx, st} from './state.js';
 import {src, yt} from './youtube.js';
 
@@ -15,10 +15,27 @@ const WHITE = '#d3ecff',
   FAINT = '#4d6172',
   AMBER = '#ffa21f',
   names = Object.keys(FIELDS);
-/* What the parametric equalizer does at one frequency, in dB. Only that, as on the machine: with its three bands at 0 the line is flat, whatever else is turned */
+/* What the equalizers do at one frequency, in dB, whatever else is turned. The parametric one alone, as on the machine; with the graphic one linked to it, the sum of both. All at 0 is a flat line */
 export function curve(f) {
   if (!fx.dsp || fx.direct || !fx.peq) return 0;
-  return [0, 1, 2].reduce((v, b) => v + bandAt(hertz(fx['f' + b]), fx['g' + b] * 12, SLOPES[fx['q' + b]], f), 0);
+  return peqAt(fx, f, ac?.sampleRate) + (toneLinked() ? graphicAt(BANDS, fx.eq, f, ac?.sampleRate) : 0);
+}
+/* The graph's 31 dashes, worked out again only when something of them was turned */
+let graphKey, dashes;
+function graph() {
+  const key = [
+    fx.dsp,
+    fx.direct,
+    fx.peq,
+    toneLinked() && fx.eq,
+    ...[0, 1, 2].flatMap(b => [fx['g' + b], fx['f' + b], fx['q' + b]]),
+    ac?.sampleRate
+  ].join();
+  if (key !== graphKey) {
+    graphKey = key;
+    dashes = THIRDS.map(curve);
+  }
+  return dashes;
 }
 /* The text line, worded and spaced like the machine's own: 22 characters */
 const source = () => (st.loc !== 'in' ? 'No disc' : src() === yt ? 'YouTube' : 'C D'),
@@ -32,6 +49,9 @@ export function line(page = st.page, b = st.band) {
     () => `R-F = ${side(fx.seat, 'R', 'F', 50)}  L-R = ${side(fx.bal, 'L', 'R', 50)}`,
     () => `C=${plus(fx.centre * 12)}dB  Rear=${plus(fx.rear * 12)}dB`,
     () => `${b + 1}:${plus(fx['g' + b] * 12, 1).padStart(5)}dB ${hz.padStart(7)} Q${SLOPES[fx['q' + b]].toFixed(1)}`,
+    () => `Level=${show('level')} Time=${show('rtime')}`,
+    () => `Early=${show('etime')} Lvl=${show('elevel')}`,
+    () => `Dens=${show('dens')} Spread=${show('spread')}`,
     () => (fx.comp ? `Dynamics = CMP ${Math.round(fx.comp * 100)}%` : 'Dynamics = Linear') + (fx.drive ? ` D${plus(fx.drive * 12)}` : ''),
     () => `Bass${plus(fx.bass * 10, 1)}  Treble${plus(fx.treb * 10, 1)}`,
     () => `Width=${show('width')}  L-R=${side(fx.bal, 'L', 'R', 50)}`
@@ -39,8 +59,9 @@ export function line(page = st.page, b = st.band) {
 }
 const busy = now => now < st.spT,
   words = now => (!busy(now) ? source() : (st.spMsg ?? line()));
+const theirs = () => shared() && fx.revon; // the room was chosen on the reverberation deck
 export const processorKey = now =>
-  [fx.dsp, fx.direct, fx.sur, fx.field, busy(now), words(now), ...THIRDS.map(f => curve(f).toFixed(1))].join();
+  [fx.dsp, fx.direct, fx.sur, fx.field, theirs() && fx.revprog, busy(now), words(now), ...graph().map(v => v.toFixed(1))].join();
 /* A text in lamps of 5 by 7, a little taller than wide; `centre`: x is its middle */
 function dots(g, s, x, y, px, centre, c = WHITE) {
   const left = centre ? x - (s.length * 6 - 1) * px * 0.5 : x,
@@ -70,7 +91,7 @@ export function drawProcessor() {
   const {g, t} = deck.disp,
     now = performance.now(),
     on = fx.dsp,
-    lit = on && fx.sur && !fx.direct;
+    lit = on && (fx.sur || theirs()) && !fx.direct;
   t.needsUpdate = true;
   const back = g.createLinearGradient(0, 0, 2004, 500);
   back.addColorStop(0, '#07060a');
@@ -115,14 +136,20 @@ export function drawProcessor() {
     g.textAlign = 'right';
     print(g, 44);
     for (const v of [12, 6, 0, -6, -12]) g.fillText(v > 0 ? '+' + v : v, L - 34, Y(v) + 15);
-    for (const f of THIRDS) g.fillRect(X(f) - 9, Y(curve(f)) - 5, 18, 10); // one dash for every third of an octave
+    graph().forEach((v, i) => g.fillRect(X(THIRDS[i]) - 9, Y(v) - 5, 18, 10)); // one dash for every third of an octave
     // behind the graph: the sound field, bright when it is on, and the signs under it
-    dots(g, fx.field.toUpperCase(), R + 36, Y(12) - 6, 10.2, false, lit ? WHITE : FAINT);
+    dots(g, (theirs() ? fx.revprog : fx.field).toUpperCase(), R + 36, Y(12) - 6, 10.2, false, lit ? WHITE : FAINT);
     g.fillStyle = WHITE;
     g.textAlign = 'left';
     print(g, 46);
     if (fx.peq && !fx.direct) g.fillText('FRONT EQ', R + 40, 480);
-    const sign = fx.direct ? 'SOURCE DIRECT' : lit ? (fx.usr ? 'USER' : 'PRESET') + ' ' + (names.indexOf(fx.field) + 1) : '';
+    const sign = fx.direct
+      ? 'SOURCE DIRECT'
+      : !lit
+        ? ''
+        : theirs()
+          ? 'REVERB'
+          : (fx.usr ? 'USER' : 'PRESET') + ' ' + (names.indexOf(fx.field) + 1);
     if (sign) {
       g.fillStyle = AMBER;
       g.fillRect(R + 40, 520, g.measureText(sign).width + 36, 58);
@@ -149,15 +176,16 @@ const RINGS = [
 const wave = new Float32Array(1024);
 let glow = 0;
 export function rings() {
-  const on = fx.revpow && fx.revon && !fx.direct;
+  const on = fx.revpow && (fx.revon || shared()) && !fx.direct,
+    room = roomNow();
   let to = 0;
   if (on && N?.heard) {
     // listens to the echo itself, so it goes on glowing for a while after the music stops
     N.heard.getFloatTimeDomainData(wave);
     const dB = 20 * Math.log10(wave.reduce((m, v) => Math.max(m, Math.abs(v)), 1e-5));
-    to = clamp((dB + 52) / 34, 0, 1) * (0.65 + fx.revmix * 0.5);
+    to = clamp((dB + 52) / 34, 0, 1) * (0.65 + room.echo * 0.5);
   }
-  glow += (Math.min(1, to) - glow) * (to > glow ? 0.5 : 0.2 - fx.revtime * 0.14);
+  glow += (Math.min(1, to) - glow) * (to > glow ? 0.5 : 0.2 - clamp(Math.log(room.time / 0.2) / Math.log(40), 0, 1) * 0.14);
   return [fx.revpow, on, Math.round(glow * 48)].join();
 }
 /* The light around the lamp in the middle, painted once */
@@ -178,7 +206,7 @@ const halo = canvas(1170, 420, true);
 }
 export function drawRings() {
   const {g, t} = deck.rev,
-    on = fx.revpow && fx.revon && !fx.direct;
+    on = fx.revpow && (fx.revon || shared()) && !fx.direct;
   t.needsUpdate = true;
   g.fillStyle = '#04070b';
   g.fillRect(0, 0, 1170, 420);

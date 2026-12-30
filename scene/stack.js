@@ -23,6 +23,7 @@ export const MACHINES = Object.fromEntries(
     {u: p.u, h: p.h, wear: p.wear, paint: () => p.paint(), y: 0, v: 0, go: 0, fwd: 0, inn: true}
   ])
 );
+for (const id in MACHINES) MACHINES[id].u.userData.deck = id;
 let line = Object.keys(MACHINES); // all of them from below, in the order you gave them; one that is out keeps its neighbour
 const GAP = 0.15, // the height of the feet
   AWAY = 13, // how far towards you a machine is carried

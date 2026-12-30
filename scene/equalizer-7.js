@@ -63,11 +63,11 @@ SEVEN.forEach((b, i) => {
           G.u
         ),
         'eqw' + i,
-        `${hz(BANDS[b])} Hz: press its upper end for more, its lower end for less, or drag it`.replace('k Hz', ' kHz')
+        `${hz(BANDS[b])} Hz: press its upper end for more, its lower end for less`.replace('k Hz', ' kHz')
       )
     );
   area.receiveShadow = false;
-  Object.assign(area.userData, {knob: 'eqw' + i, rocker: o});
+  area.userData.rocker = o;
   rockers.push(o);
   text(hz(BANDS[b]), x, 0.31, 0.024, {c: LIGHT});
 });
@@ -84,9 +84,54 @@ text('–', -0.4, 0.09, 0.04, {c: LIGHT});
 });
 text('CURVE', 1.02, 0.15, 0.024, {c: LIGHT});
 text('REVERSE', 1.02, 0.11, 0.024, {c: LIGHT});
-named(G, 'eqview', 'What the window shows: your curve, or the music', 1.325, 0.183, 0.36, 0.2, grey);
-text('CURVE', 1.235, 0.183, 0.028);
-text('SPECTRUM', 1.41, 0.183, 0.028, {max: 0.15});
+/* CURVE / SPECTRUM: one wide switch that rocks about its middle. Seen from above a flat V, and the half you chose stays pressed in; its words are printed on the two slopes */
+const DIP = 0.022, // how deep the valley and how high the two ends stand; the back slopes too, so it can rock in a shallow hole
+  RISE = 0.05,
+  HEEL = 0.028,
+  side = new THREE.Shape(
+    [
+      [-0.174, HEEL],
+      [-0.174, RISE],
+      [0, DIP],
+      [0.174, RISE],
+      [0.174, HEEL],
+      [0, 0]
+    ].map(p => new THREE.Vector2(...p))
+  ),
+  seesaw = act(
+    mesh(
+      new THREE.ExtrudeGeometry(side, {depth: 0.188, bevelSize: 0.006, bevelThickness: 0.006, bevelSegments: 2})
+        .rotateX(Math.PI / 2)
+        .translate(0, 0.094, 0.006),
+      grey,
+      1.325,
+      0.183,
+      F + 0.02, // far enough out that the pressed end never goes into the front
+      G.u
+    ),
+    'eqview',
+    'Left: your curve. Right: the music'
+  );
+seesaw.userData.halves = true;
+rockers.push(seesaw);
+quiet(mesh(new THREE.BoxGeometry(0.4, 0.236, 0.004), dark, 1.325, 0.183, F + 0.009, G.u)); // the hole it sits in, and its rim
+for (const [x, y, w, h] of [
+  [0, 0.112, 0.4, 0.012],
+  [0, -0.112, 0.4, 0.012],
+  [-0.194, 0, 0.012, 0.212],
+  [0.194, 0, 0.012, 0.212]
+])
+  quiet(mesh(new THREE.BoxGeometry(w, h, 0.045), dark, 1.325 + x, 0.183 + y, F + 0.03, G.u));
+for (const [s, word] of [
+  [-1, 'CURVE'],
+  [1, 'SPECTRUM']
+]) {
+  const x = 1.325 + s * 0.09;
+  text(word, x, 0.183, 0.028, {max: 0.15});
+  const p = G.print(x, 0.183, 0.17, 0.07, {on: seesaw});
+  p.position.set(s * 0.09, 0, (DIP + RISE) / 2 + 0.014);
+  p.rotation.y = -s * Math.atan((RISE - DIP) / 0.174);
+}
 
 /* right: the equalizer in and out, and a memory for three curves of your own */
 quiet(mesh(rb(0.47, 0.64, 0.016, 0.008), dark, 1.845, 0.37, F, G.u));

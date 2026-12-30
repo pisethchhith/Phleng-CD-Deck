@@ -56,7 +56,9 @@ export function unit([y, h], wood, {skin = face.clone(), key = trim.clone(), bod
     const p = new THREE.PlaneGeometry(w, tall),
       uv = p.attributes.uv;
     for (let i = 0; i < uv.count; i++) uv.setXY(i, 0.5 + (x + (uv.getX(i) - 0.5) * w) / W, (y + (uv.getY(i) - 0.5) * tall) / h);
-    quiet(on ? mesh(p, ink, 0, 0, 0.0312, on) : mesh(p, ink, x, y, F + at, u)).receiveShadow = false;
+    const o = quiet(on ? mesh(p, ink, 0, 0, 0.0312, on) : mesh(p, ink, x, y, F + at, u));
+    o.receiveShadow = false;
+    return o;
   };
   print(0, h / 2, W, h);
   const items = [],
@@ -254,7 +256,7 @@ export function screen(p, w, h, x, y, pw, ph, name, tip) {
     m = new THREE.MeshBasicMaterial({map: t, toneMapped: false}),
     o = quiet(mesh(new THREE.PlaneGeometry(w, h), m, x, y, F + 0.013, p.u));
   o.receiveShadow = false;
-  if (name) act(o, name, tip);
+  if (name) act(o, name, tip).userData.screen = true;
   // the glass bulges a little: it stays flat, but reflects as if curved, so a window behind you is a thin streak that wanders and never a haze over the display
   const pane = new THREE.PlaneGeometry(w + 0.04, h + 0.04, 24, 8),
     {position: at, normal} = pane.attributes;

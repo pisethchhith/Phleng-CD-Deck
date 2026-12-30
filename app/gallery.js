@@ -36,9 +36,28 @@ function settleStack(now) {
   if (!inStack('eq2')) fx.eqin = true; // only that model has a key for it
   deck.setPlayer(inStack('cd2') ? 'cd2' : 'cd');
 }
+/* Tells what just happened to the stack; the CD player goes on showing the song. The open gallery covers the usual line, so it has its own */
+let noteT;
+function announce(t) {
+  say(t, 3000);
+  st.msg = '';
+  $('galsay').textContent = t;
+  clearTimeout(noteT);
+  noteT = setTimeout(() => ($('galsay').textContent = ''), 3000);
+}
+function moved(id, before) {
+  if (stack.join() === before) return;
+  const i = stack.indexOf(id),
+    title = k => byId(stack[k]).title;
+  announce(
+    `${title(i)} moved: ` +
+      (i === stack.length - 1 ? 'now on top' : !i ? 'now at the bottom' : `now between ${title(i + 1)} and ${title(i - 1)}`)
+  );
+}
 export function putDeck(id, isIn) {
   if (byId(id).kind === 'play' && S.tray > 0.01) return say('Close the tray first, then change the player');
   const other = twin(id);
+  closeLook(); // so that you see it leave or arrive
   if (!isIn) stack = stack.filter(x => x !== id);
   else if (other)
     stack = stack.map(x => (x === other ? id : x)); // the same place
@@ -46,6 +65,10 @@ export function putDeck(id, isIn) {
   const {power} = byId(id);
   if (power && !other) fx[power] = isIn; // put back, it is switched on
   settle();
+  const {title, name} = byId(id);
+  announce(
+    !isIn ? `${title} removed from your stack` : other ? `${name} is in, ${byId(other).name} is out` : `${title} added to your stack`
+  );
 }
 function settle() {
   settleStack();
@@ -59,21 +82,28 @@ function moveDeck(id, by) {
   const i = stack.indexOf(id),
     to = i + by;
   if (!(to in stack)) return;
+  const before = stack.join();
   [stack[i], stack[to]] = [stack[to], stack[i]];
   settle();
+  moved(id, before);
 }
-/* By hand: hold a machine by its front, then drag it */
+/* By hand: a machine is dragged up or down by its front */
+let lifted;
 on.lift = id => {
-  if (st.busy || S.near || S.tray > 0.01 || !deck.grab(id)) return false;
+  if (S.tray > 0.01) return void say('Close the tray first, then move a deck');
+  if (st.busy || S.near || !deck.grab(id)) return false;
+  lifted = id;
   sound('pull');
   navigator.vibrate?.(12);
   return true;
 };
 on.passed = () => sound('touch');
 on.placed = () => {
+  const before = stack.join();
   stack = deck.letGo();
   settleStack();
   draw();
+  moved(lifted, before);
 };
 
 /* Every machine comes in black and in silver, each by itself or the whole stack at once */
@@ -114,13 +144,17 @@ const stackKey = id =>
         ? button('Take out', () => putDeck(id, false))
         : node('i', {textContent: 'In your stack'})
       : button(twin(id) ? `Use instead of ${byId(twin(id)).name}` : 'Add to the stack', () => putDeck(id, true), {className: 'main'});
-const placeKeys = id =>
+const placeKeys = (id, long) =>
   inStack(id)
     ? [
         [1, '▲', 'Move up'],
         [-1, '▼', 'Move down']
       ].map(([by, t, l]) =>
-        button(t, () => moveDeck(id, by), {ariaLabel: `${l}: ${byId(id).title}`, title: l, disabled: !(stack.indexOf(id) + by in stack)})
+        button(long ? `${t} ${l}` : t, () => moveDeck(id, by), {
+          ariaLabel: `${l}: ${byId(id).title}`,
+          title: l,
+          disabled: !(stack.indexOf(id) + by in stack)
+        })
       )
     : [];
 function draw() {
@@ -215,6 +249,7 @@ function tell(id) {
       node('h2', {textContent: m.title}),
       button('✕', closeLook, {id: 'lookend', ariaLabel: 'Close', title: 'Close (Esc)'})
     ),
+    ...(inStack(id) ? [node('div', {className: 'row place'}, ...placeKeys(id, true))] : []),
     node(
       'div',
       {id: 'part', className: 'glass'},
@@ -242,7 +277,6 @@ function tell(id) {
       {className: 'row foot'},
       button('◀', () => go(-1), {ariaLabel: 'Previous machine'}),
       stackKey(id),
-      ...placeKeys(id),
       button('▶', () => go(1), {ariaLabel: 'Next machine'})
     )
   );

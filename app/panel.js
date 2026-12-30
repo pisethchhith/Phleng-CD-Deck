@@ -92,6 +92,7 @@ for (const [id, l, f] of [
   ['revprog', PROGRAMS, pickRoom],
   ['field', {Off: 0, ...FIELDS}, n => (!fx.dsp ? act('fieldup') : n !== 'Off' ? pickField(n) : fx.sur && toggle('sur'))]
 ]) {
+  if (id === 'revprog') $(id).append(node('option', {value: '', textContent: 'As the sound processor', hidden: true}));
   $(id).append(...Object.keys(l).map(n => node('option', {value: n, textContent: n})));
   $(id).onchange = e => f(e.target.value);
 }

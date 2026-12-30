@@ -1,6 +1,6 @@
 // node test/songs.mjs : song lists from a video's description, and from the words read off a back cover
 import fs from 'fs'; import assert from 'assert';
-import {parseTracks, albumName, songName, videoIds, songOf} from '../app/names.js';
+import {keyIn, parseTracks, albumName, songName, videoIds, songOf} from '../app/names.js';
 const js = fs.readFileSync(new URL('../app/artwork/song-list.js', import.meta.url), 'utf8'), at = js.indexOf('export function songLines'), songLines = new Function(js.slice(at + 7, js.indexOf('\n}\n', at) + 2) + '; return songLines')(); // that file needs a browser
 assert.deepEqual(parseTracks('01- បេះដូង (ណុប បាយ៉ារិទ្ធ) ▶ 00:00 \n02- នឹកស្នេហ៍ (ព្រាប សុវត្ថិ) ▶ 04:18'), [{s: 0, title: 'បេះដូង', artist: 'ណុប បាយ៉ារិទ្ធ'}, {s: 258, title: 'នឹកស្នេហ៍', artist: 'ព្រាប សុវត្ថិ'}], 'the arrow before the time');
 assert.deepEqual(parseTracks('| 00:00 | ០១.ម៉ារីយ៉ា (តូ)\n| 04:41 | ០២.អូនរាំ (តូ)').map(t => t.title + '/' + t.artist), ['ម៉ារីយ៉ា/តូ', 'អូនរាំ/តូ'], 'the time first, Khmer numbers');
@@ -16,4 +16,5 @@ assert.deepEqual(parseTracks('0:00 So Easy (To Fall In Love)\n2:49 - 6:01 Lady L
 const so = (a, b) => { const x = songOf(a, b); return x.artist + ' / ' + x.title; };
 assert.deepEqual(videoIds('https://www.youtube.com/watch?v=VI0NDsh2b8k&list=PL1https://youtu.be/JN_Vyg_wURY?si=x https://youtube.com/shorts/YFSEc_cANhw youtu.be/JN_Vyg_wURY hello'), ['VI0NDsh2b8k', 'JN_Vyg_wURY', 'YFSEc_cANhw'], 'links pasted together, each once');
 for (const [a, b, want] of [['Olivia Dean - Man I Need (Official Video)', 'OliviaDeanVEVO', 'Olivia Dean / Man I Need'], ['Man I Need', 'Olivia Dean - Topic', 'Olivia Dean / Man I Need'], ['Best Part - Daniel Caesar', 'Daniel Caesar', 'Daniel Caesar / Best Part'], ['So Easy (To Fall In Love)', 'Olivia Dean', 'Olivia Dean / So Easy (To Fall In Love)'], ['Daniel Caesar - Best Part (feat. H.E.R.) [Official Audio]', 'x', 'Daniel Caesar / Best Part (feat. H.E.R.)']]) assert.equal(so(a, b), want);
+for (const [typed, d, n, want] of [['', 1, 12, '1'], ['1', 2, 12, 12], ['', 5, 12, 5], ['', 0, 12, '0'], ['0', 5, 12, 5], ['0', 0, 12, 0], ['1', 9, 12, 19], ['', 7, 5, 7], ['', 1, 10, '1'], ['', 1, 9, 1]]) assert.strictEqual(keyIn(typed, d, n), want, `number keys ${typed}+${d} of ${n}`);
 console.log('songs: right');

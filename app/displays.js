@@ -3,7 +3,7 @@ import './controls.js';
 import {BANDS, hz, KH, RANGE} from '../scene/config.js';
 import {deck} from '../scene/index.js';
 import {canvas} from '../scene/textures.js';
-import {ac, an, anS, knob, N, put} from './amplifier.js';
+import {ac, an, anS, bandsShown, knob, N, put} from './amplifier.js';
 import {nameOf, singers} from './artwork/design.js';
 import {$, clamp, mmss} from './helpers.js';
 import {bag} from './player.js';
@@ -409,9 +409,10 @@ export function drawSpec() {
         g.fillStyle = '#0a2430';
         g.fillRect(x + 4, y - 2, 18, 4);
       };
+    const shown = bandsShown();
     BANDS.forEach((f, i) => {
       const x = EQX + i * EQW;
-      handle(x, fx.eq[i], on);
+      handle(x, shown[i], on);
       for (let k = 0; k < N; k++) {
         const q = (k + 0.5) / N;
         g.fillStyle = q < bars[i] ? VC : VD;

@@ -125,6 +125,7 @@ export function pose() {
   }
   for (const {l, name, on} of levers) l.rotation.x += ((S.held[name] ? -on : on) * 0.42 - l.rotation.x) * 0.35;
   for (const n in lamps) for (const m of lamps[n]) m.emissiveIntensity = S.led[n] ? 3 : 0;
+  for (const o of rockers) if (o.userData.halves) o.rotation.y += ((S.led[o.userData.act] ? 0.16 : -0.16) - o.rotation.y) * 0.4; // the chosen half stays in
   for (const o of rockers) o.rotation.x += ((o.userData.t > performance.now() ? -o.userData.side : 0) * 0.1 - o.rotation.x) * 0.4;
   for (const b of pressers)
     b.position.z += (b.userData.z - (b.userData.t > performance.now() || S.held[b.userData.act] ? 0.03 : 0) - b.position.z) * 0.35;

@@ -1,11 +1,12 @@
 // What every button and key does
 import {searched} from './search.js';
 import {deck} from '../scene/index.js';
-import {curve7, nextMode, OFF, pickRoom, pickSide, preset, PROC, processor, roomKey, TOG, toggle} from './amplifier.js';
+import {curve7, nextMode, OFF, pickRoom, pickSide, preset, PROC, processor, roomKey, shared, TOG, toggle} from './amplifier.js';
 import {takeBlank} from './artwork/art.js';
 import {codeOf, nameOf, singers} from './artwork/design.js';
 import {$, node, store} from './helpers.js';
 import {openAdd} from './insert.js';
+import {keyIn} from './names.js';
 import {openLook} from './gallery.js';
 import {discs} from './library.js';
 import {sound} from './machine-sounds.js';
@@ -57,7 +58,31 @@ const handle = back =>
     await tween('near', 1, 680);
   }, true); // the case is picked up, front or back first
 
+/* The CD-939's number keys, as on a real player: a digit waits 2.5 s for a second one, unless the disc has no such longer number */
+let keyT, keyDisc;
+const untype = () => {
+  clearTimeout(keyT);
+  st.typed = '';
+};
+function goTo(v) {
+  untype();
+  const n = st.disc === keyDisc && st.disc?.tracks.length;
+  if (!v || !n) return;
+  return v <= n ? playTrack(v - 1) : say(`This disc has ${n} tracks`, 2500);
+}
+function press(digit) {
+  if (!st.disc) return (untype(), say('No disc'));
+  if (st.disc !== keyDisc) untype();
+  keyDisc = st.disc;
+  const r = keyIn(st.typed, digit, st.disc.tracks.length);
+  if (typeof r === 'number') return goTo(r);
+  clearTimeout(keyT);
+  st.typed = r;
+  keyT = setTimeout(() => goTo(+r), 2500);
+}
 export async function act(a) {
+  if (st.typed && /^(toggle|play|pause)$/.test(a)) return goTo(+st.typed);
+  if (/^(stop|open|next|prev|power|disc|back|play1|t\d+|slot:.*)$/.test(a)) untype();
   if (a.startsWith('frame:')) {
     $('wallpic').dataset.i = a.slice(6);
     return $('wallpic').click();
@@ -103,10 +128,11 @@ export async function act(a) {
   if (/^am(?!pow)/.test(a) && !fx.ampow) return say('The amplifier is off. Press its Power first.');
   if (/^(eq(in|view|rev|mem|m:.|p:.*)|pre:.*)$/.test(a) && !fx.eqon) return say('The equalizer is off. Press its Power first.');
   if (a === 'ammode') return nextMode();
+  if (a === 'revon' && shared() && fx.sur) return toggle('sur'); // the lit room goes off, whoever chose it
   if (TOG.includes(a)) return toggle(a);
   if (/^(eqrev|eqmem|eqm:.|eqp:.*|pre:.*)$/.test(a)) return curve7(a);
   if (a.startsWith('rvk:')) return roomKey(a.slice(4));
-  if (a === 'revoff') return fx.revon ? toggle('revon') : undefined;
+  if (a === 'revoff') return fx.revon ? toggle('revon') : shared() ? toggle('sur') : undefined;
   if (a === 'revroom') {
     const n = Object.keys(PROGRAMS);
     return pickRoom(n[(n.indexOf(fx.revprog) + 1) % n.length]);
@@ -121,6 +147,7 @@ export async function act(a) {
   }
   if (!st.power) return say('The CD player is off. Press its Power first.');
   if (/^(next|prev)$/.test(a) && searched()) return;
+  if (/^n\d$/.test(a)) return press(+a[1]);
   if (/^t\d+$/.test(a)) {
     const i = a.slice(1) - 1;
     return !st.disc

@@ -20,7 +20,8 @@ export const st = {
   page: 0, // which pair the processor's two knobs turn, and which band of its equalizer
   band: 0,
   msg: '',
-  msgT: 0
+  msgT: 0,
+  typed: '' // a digit on the CD-939 that waits for a second one
 };
 /* the knob positions that belong to a program of the reverberation machine */
 export function program(name) {
@@ -67,6 +68,7 @@ export const fx = Object.assign(
     revprog: 'Hall',
     ...program('Hall'),
     revmix: 0.3,
+    lead: 'sp', // whose room it is when the processor and the reverberation deck are both on
     sapow: true, // the spectrum analyzer: its power, where it listens, which side, how far its bars are held down, its hiss
     satape: false,
     saout: false,

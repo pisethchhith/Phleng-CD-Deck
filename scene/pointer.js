@@ -6,6 +6,7 @@ import {move, turn, zoom} from './hand.js';
 import {hits} from './materials.js';
 import {guest, setBefore, shelve} from './motion.js';
 import {carried, hand, hover, reach, S, setCarried, setHover} from './state.js';
+import {MACHINES} from './stack.js';
 import {slots} from './storage-box.js';
 import {cam, dom, on, orbit, wakeUp} from './view.js';
 
@@ -124,37 +125,56 @@ dom.addEventListener(
     const o = pick(e);
     picked = o?.userData.knob || null;
     const rocker = o?.userData.rocker;
+    const halves = o?.userData.halves; // a switch that rocks left and right: which half was pressed
+    const half = halves && o.worldToLocal(ray.intersectObject(o)[0].point.clone()).x > 0;
+    if (halves) on.press(o.userData.act);
     if (rocker) {
       // pressed at its upper or its lower end
       rocker.userData.side = Math.sign(rocker.worldToLocal(ray.intersectObject(o)[0].point.clone()).y) || 1;
       rocker.userData.t = performance.now() + 130;
       on.press(o.userData.act);
     }
-    down = {o, x: e.clientX, y: e.clientY, moved: 0, can: movable(o)};
-    if (o && !o.userData.knob && !down.can && !/^(case|slot:.*|frame:.|look:.*|graph)$/.test(o.userData.act)) {
+    down = {o, half, x: e.clientX, y: e.clientY, moved: 0, can: movable(o)};
+    if (o && !o.userData.knob && !rocker && !halves && !down.can && !/^(case|slot:.*|frame:.|look:.*|graph)$/.test(o.userData.act)) {
       down.keep = /^(next|prev)$/.test(o.userData.act); // these can be held
       o.userData.t = down.keep ? Infinity : performance.now() + 130;
       on.press(o.userData.act);
     }
-    if (/^look:/.test(o?.userData.act)) {
-      // held for a moment by its front, a machine can be put somewhere else
+    down.id = e.pointerId;
+    down.fromX = e.clientX;
+    down.fromY = e.clientY;
+    down.deck = deckAt(o);
+    if (down.deck) {
       const d = down;
-      setTimeout(() => {
-        if (down !== d || d.moved >= 7 || !on.lift?.(o.userData.act.slice(5))) return;
-        d.hold = 'deck';
-        orbit.enabled = false;
-        dom.setPointerCapture(e.pointerId);
-        dom.style.cursor = 'grabbing';
-        on.tip('');
-      }, 320);
+      setTimeout(() => down === d && d.moved < 7 && lift(), 320); // also by holding it, which works from as near as you like
     }
-    if (o?.userData.knob || down.can || down.keep) {
+    if (o?.userData.knob || rocker || halves || down.can || down.keep) {
       orbit.enabled = false;
       dom.setPointerCapture(e.pointerId);
     }
   },
   true
 );
+/* The machine under the pointer, if it is touched where it can be held: its front, a display, its sides or its top, but not a key or a knob */
+const deckAt = o => {
+  if (o && !o.userData.screen && !/^look:/.test(o.userData.act)) return null;
+  o ||= ray.intersectObjects(
+    Object.values(MACHINES)
+      .map(m => m.u)
+      .filter(u => u.visible),
+    true
+  )[0]?.object;
+  for (; o; o = o.parent) if (o.userData.deck) return o.userData.deck;
+  return null;
+};
+function lift() {
+  if (!on.lift?.(down.deck)) return void (down.deck = null);
+  down.hold = 'deck';
+  orbit.enabled = false;
+  dom.setPointerCapture(down.id);
+  dom.style.cursor = 'grabbing';
+  on.tip('');
+}
 /* Puts the machine you hold where it is now */
 const drop = () => {
   if (down?.hold !== 'deck') return;
@@ -169,7 +189,8 @@ const movable = o => {
 dom.addEventListener(
   'touchstart',
   e => {
-    if (S.near || down?.o?.userData.knob || down?.can === 'disc') e.preventDefault();
+    if (S.near || down?.o?.userData.knob || down?.o?.userData.rocker || down?.o?.userData.halves || down?.can === 'disc')
+      e.preventDefault();
   },
   {passive: false}
 );
@@ -191,6 +212,11 @@ dom.addEventListener('pointermove', e => {
     down.moved += Math.abs(dx) + Math.abs(dy);
     down.x = e.clientX;
     down.y = e.clientY;
+    // pulled up or down a machine comes along at once, sideways the view turns; from very near, where a drag looks around it, only after holding it
+    if (down.deck && !down.hold && down.moved >= 7) {
+      if (Math.abs(e.clientY - down.fromY) > Math.abs(e.clientX - down.fromX) && cam.position.distanceTo(orbit.target) > 15) lift();
+      else down.deck = null;
+    }
     if (down.hold === 'deck') aimAt(e);
     else if (k) on.knob(k, (k.startsWith('eq') ? -dy : dx - dy) / 260);
     else if (down.can && down.moved >= 7) {
@@ -219,7 +245,7 @@ dom.addEventListener('pointermove', e => {
   if (hover && hover !== was) on.touch();
   dom.style.cursor = o
     ? o.userData.act.startsWith('look:')
-      ? 'zoom-in'
+      ? 'grab'
       : o.userData.knob
         ? 'ns-resize'
         : o.userData.act === 'graph'
@@ -254,7 +280,11 @@ const up = e => {
     return;
   }
   if (e.type === 'pointerup' && d.moved < 7 && d.o?.userData.rocker)
-    return on.knob(d.o.userData.knob, d.o.userData.rocker.userData.side * 4, true);
+    return on.knob(d.o.userData.act, d.o.userData.rocker.userData.side * 4, true); // a key, not a slider: only a press counts
+  if (d.o?.userData.halves) {
+    if (e.type === 'pointerup' && d.moved < 7 && d.half !== !!S.led[d.o.userData.act]) on.act(d.o.userData.act); // the half that is already in only clicks
+    return;
+  }
   if (e.type === 'pointerup' && d.moved < 7 && d.o && !d.o.userData.knob) {
     d.o.userData.t = performance.now() + 130;
     on.tip('');

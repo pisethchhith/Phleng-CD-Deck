@@ -14,11 +14,13 @@ export const TURN = {
   revtone: {of: v => 1000 * 14 ** v, to: f => Math.log(f / 1000) / Math.log(14), key: 'tone'}
 };
 /* What a clap would sound like in that room, left and right: the first echoes, then noise dying away, the high notes sooner than the low ones as in real rooms */
-export function echo(rate, {time, pre, tone, rise, early}, random = Math.random) {
+export function echo(rate, {time, pre, tone, rise, early, elevel = 0, dens = 0, spread = 0}, random = Math.random) {
   const start = Math.round(pre * rate),
     n = start + Math.ceil(time * 1.1 * rate),
     fade = Math.ceil(0.02 * rate);
-  return [0, 1].map(side => {
+  const thick = 10 ** (2 * Math.min(0, dens)), // a thin echo has only a few reflections a second
+    first = Math.round(7 * 2 ** dens);
+  const sides = [0, 1].map(side => {
     const out = new Float32Array(n);
     let low = 0,
       deep = 0,
@@ -27,15 +29,26 @@ export function echo(rate, {time, pre, tone, rise, early}, random = Math.random)
     for (let i = 0; i < n - start; i++) {
       const t = i / rate;
       if (i % 64 === 0) a = 1 - Math.exp((-2 * Math.PI * (700 + Math.max(0, tone - 700) * 10 ** (-t / time))) / rate);
-      low += a * ((random() * 2 - 1) * 10 ** ((-3 * t) / time) * (1 - Math.exp(-t / rise)) - low);
+      low += a * ((thick === 1 || random() < thick ? random() * 2 - 1 : 0) * 10 ** ((-3 * t) / time) * (1 - Math.exp(-t / rise)) - low);
       deep += b * (low - deep);
       out[start + i] = (low - deep) * Math.min(1, (n - start - i) / fade);
     }
     if (early)
-      for (let k = 0; k < 7; k++) {
-        const at = start + Math.round(((k + 0.4 + random() * 0.6) / 7) * early * rate);
-        if (at < n) out[at] += (k % 2 === side ? 1 : -1) * 0.9 * 0.78 ** k;
+      for (let k = 0; k < first; k++) {
+        const at = start + Math.round(((k + 0.4 + random() * 0.6) / first) * early * rate);
+        if (at < n) out[at] += (k % 2 === side ? 1 : -1) * 0.9 * (1 + elevel) * 0.78 ** ((k * 7) / first);
       }
+    return out;
+  });
+  // how wide: from one point in front of you to all around
+  const [l, r] = sides,
+    wide = !spread
+      ? sides
+      : [
+          l.map((v, i) => (v + r[i]) / 2 + ((v - r[i]) / 2) * (1 + spread)),
+          l.map((v, i) => (v + r[i]) / 2 - ((v - r[i]) / 2) * (1 + spread))
+        ];
+  return wide.map(out => {
     const loud = Math.sqrt(out.reduce((s, v) => s + v * v, 0)); // every room gives back as much sound as goes in, small or large
     return out.map(v => v / loud);
   });
@@ -53,10 +66,11 @@ export function roomUnit(ac, from, to) {
   const slow = (p, v, t = 0.015) => p.setTargetAtTime(v, ac.currentTime, t);
   return {
     rooms,
+    send, // only read, to check that there is never a second echo
     set(wet, p) {
       slow(dry.gain, Math.cos((wet * Math.PI) / 2));
       slow(send.gain, 0.75 * Math.sin((wet * Math.PI) / 2)); // as loud as before with the music in most rooms; switched off, the room still dies away by itself
-      const now = [p.time, p.pre, p.tone, p.rise, p.early].map(v => v.toFixed(4)).join();
+      const now = [p.time, p.pre, p.tone, p.rise, p.early, p.elevel || 0, p.dens || 0, p.spread || 0].map(v => v.toFixed(4)).join();
       if (!wet || now === key) return;
       const first = !key;
       key = now;

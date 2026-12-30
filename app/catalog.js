@@ -67,7 +67,7 @@ export const CATALOG = [
       [['open'], 'The tray', 'Press here and the tray comes out. Lay the disc on it, and press again.'],
       [['toggle', 'stop'], 'Play/pause and stop', 'One wide key plays and pauses. A filled square stops.'],
       [['next', 'prev'], 'Next and previous', 'Press for the next song. Hold it, and the disc runs on while you hear it.'],
-      [['t1', /^t\d+$/], 'Numbers 1 to 10', 'Go straight to a song.'],
+      [['n1', /^n\d$/], 'Numbers 0 to 9', 'Press a number to go to that song. Press 1 and then 2 for song 12.'],
       [['time'], 'The display', 'The song and how long it has played. DISPLAY changes to the time that is left.'],
       [['fav'], 'Heart', 'Saves the song that plays now on your own CD.'],
       [['rep', 'rand', 'info'], 'Repeat, shuffle, info', 'Play again, mix the order, or open the side panel.'],
@@ -88,7 +88,7 @@ export const CATALOG = [
       'Every slider belongs to one group. Up makes it louder, down makes it softer, the middle leaves it alone.',
       'How much is counted in decibels, dB. 3 dB is a small step you can just hear well; 10 dB sounds about twice as loud.'
     ],
-    know: 'It is called graphic because the sliders draw a picture: their knobs show the shape of the sound.',
+    know: 'It is called graphic because the sliders draw a picture: their knobs show the shape of the sound. With the sound processor on, both share one curve: turn its EQ BAND and these sliders move too.',
     parts: [
       [
         ['eq1', /^eq[0-3]$/],
@@ -118,14 +118,19 @@ export const CATALOG = [
     lead: 'Seven blue keys instead of sliders, and a memory for your own curves.',
     what: 'It changes how loud the bass, the voices and the high notes are, like the EQ-18, but in seven wide groups. That is quicker to learn. It remembers three curves of yours.',
     how: [
-      'Press the upper end of a blue key and its group gets 2 dB louder, press the lower end and it gets softer. You can also drag it.',
+      'Press the upper end of a blue key and its group gets 2 dB louder, press the lower end and it gets softer.',
       'Every key takes the notes beside it along, less and less towards the next key, so the curve is always smooth.',
-      'The window shows either your curve or the music itself, left and right side by side.'
+      'The window shows either your curve or the music itself, left and right side by side.',
+      'With the sound processor on, both share one curve: turn its EQ BAND and the curve here follows.'
     ],
     know: 'Laid out after the Akai EA-A7 from the early 1980s, one of the first equalizers with a small computer inside.',
     parts: [
       [['eqw3', /^eqw/], 'The seven blue keys', '63 and 175 are the bass, 350 to 2.8k the voices, 5.6k and 16k the high notes.'],
-      [['eqview'], 'Curve or spectrum', 'Changes what the window shows: your curve, or how loud each group of the music is.'],
+      [
+        ['eqview'],
+        'Curve or spectrum',
+        'A switch with two sides. Press the left side to see your curve, the right side to see how loud each group of the music is.'
+      ],
       [['eqin'], 'Equalizer on/off', 'Takes the curve out and puts it back in, so that you can compare.'],
       [['eqmem', /^eqm:/], 'Memory', 'Press MEMORY, then 1, 2 or 3: your curve is kept. Later press only the number to have it back.'],
       [['eqrev'], 'Curve reverse', 'Turns the curve upside down. A surprising way to hear what it did.'],
@@ -189,7 +194,11 @@ export const CATALOG = [
     ],
     know: 'Laid out after the Sony TA-E1000ESD from 1989, with the display of its big brother, the TA-E2000ESD: from the first years when homes could have a concert hall in a box.',
     parts: [
-      [['field:Hall 2', /^field/], 'Rooms', 'Press HALL 1, CHURCH or JAZZ to sit there. Press the lit one again to go back home.'],
+      [
+        ['field:Hall 2', /^field/],
+        'Rooms',
+        'Press HALL 1, CHURCH or JAZZ to sit there. Press the lit one again to go back home. With a reverb deck in the stack both share the room: its knobs and its light go along.'
+      ],
       [
         ['graph'],
         'The display',
@@ -199,7 +208,7 @@ export const CATALOG = [
       [
         ['main', 'second', 'band', 'slope'],
         'What the knobs turn',
-        'MAIN PARAM is the room, EQ BAND the equalizer, SUB PARAM the rest. EQ SLOPE makes a band wide or narrow.'
+        'MAIN PARAM is the room: its size, its walls, your seat. SUB PARAM is the echo: how much, how long, when it starts, how thick and how wide. EQ BAND is the equalizer, EQ SLOPE makes a band wide or narrow. With a graphic equalizer in the stack both share one curve: the graph and its sliders move together.'
       ],
       [
         ['fs'],

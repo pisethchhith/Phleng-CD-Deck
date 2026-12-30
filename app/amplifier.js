@@ -5,7 +5,7 @@ import {deck} from '../scene/index.js';
 import {$, calm, clamp, store} from './helpers.js';
 import {ended} from './player.js';
 import {PROGRAMS, roomUnit, TURN} from './reverb.js';
-import {field, FIELDS, hertz, lampOf, OWN, PAGES, POLES, RATES, SLOPES} from './soundfield.js';
+import {FIELDS, hertz, lampOf, OWN, PAGES, PARTNER, peqAt, POLES, RATES, shape, SLOPES, solve} from './soundfield.js';
 import {spectrumUnit} from './spectrum.js';
 import {live} from './sources.js';
 import {src, yt} from './youtube.js';
@@ -70,7 +70,7 @@ export function amp() {
   N.field = roomUnit(ac, n, between); // the processor's sound field
   N.rev = roomUnit(ac, between, after); // the reverberation amplifier
   N.heard = new AnalyserNode(ac, {fftSize: 1024}); // its window glows with what comes out of it
-  for (const r of N.rev.rooms) r.g.connect(N.heard);
+  for (const r of [...N.rev.rooms, ...N.field.rooms]) r.g.connect(N.heard);
   after.connect(sp);
   sp.connect(N.LL, 0);
   sp.connect(N.LR, 0);
@@ -185,6 +185,36 @@ export function push(now, dt) {
   deck.cones(cone);
 }
 const speakers = () => fx.amspk || !fx.ampow; // the switch works only on an amplifier that is there
+/* The processor and the reverberation deck, when both are on, share one room: there is never one echo on top of another. The one whose key you pressed last chooses it, the other goes along, and the knobs of both turn it */
+export const linked = () => fx.dsp && fx.revpow,
+  shared = () => linked() && (fx.sur || fx.revon);
+const theirs = () => fx.revpow && fx.revon && !(fx.dsp && fx.sur), // the room comes from the reverberation deck
+  base = () =>
+    theirs()
+      ? {...PROGRAMS[fx.revprog], ...Object.fromEntries(Object.entries(TURN).map(([k, t]) => [t.key, t.of(fx[k])])), wet: fx.revmix}
+      : FIELDS[fx.field],
+  plain = () => Object.fromEntries(OWN.map(k => [k, 0]));
+export const roomNow = () => shape(base(), theirs() && !linked() ? {} : fx);
+function share() {
+  if (fx.revpow && fx.revon && !fx.dsp) fx.sur = false; // the reverberation deck's key was the last one, so its room stays when the processor comes back
+  if (!linked()) return;
+  if (fx.sur) fx.revon = false;
+  const lead = fx.revon ? 'rv' : fx.sur ? 'sp' : fx.lead;
+  if (lead !== fx.lead && lead === 'rv') Object.assign(fx, plain(), {usr: false}); // the settings belonged to another room
+  fx.lead = lead;
+}
+/* Where a knob stands. Those of the reverberation deck show the shared room, whoever chose it */
+const at = k => {
+  if (!(k in PARTNER) || !shared()) return fx[k];
+  const v = roomNow()[PARTNER[k][1]];
+  return clamp(TURN[k] ? TURN[k].to(Math.max(v, 1e-6)) : v, 0, 1);
+};
+/* One curve: with the graphic equalizer and the processor's parametric one both working, both show and turn the sum. Each still keeps only its own part, so the sound is the same */
+export const toneLinked = () => fx.eqon && fx.eqin && fx.dsp && fx.peq && !fx.direct;
+const peqPart = i => (toneLinked() ? peqAt(fx, BANDS[i], ac?.sampleRate) : 0);
+export const bandsShown = () => fx.eq.map((v, i) => clamp(v + peqPart(i), -RANGE, RANGE));
+const noPeq = () => toneLinked() && Object.assign(fx, {g0: 0, g1: 0, g2: 0}); // a whole new curve replaces both parts
+const curveName = c => c.map(v => v.toFixed(2)).join();
 let fxT;
 export function tone() {
   clearTimeout(fxT);
@@ -212,12 +242,11 @@ export function tone() {
   const q = on && fx.loud ? 1 - st.vol : 0;
   set(N.lo.gain, q * 9);
   set(N.hi.gain, q * 4);
-  const room = field(fx.field, fx),
-    inRoom = on && fx.sur;
-  N.field.set(inRoom ? room.wet : 0, room);
-  const p = {...PROGRAMS[fx.revprog]};
-  for (const k in TURN) p[TURN[k].key] = TURN[k].of(fx[k]);
-  N.rev.set(fx.revpow && fx.revon && !fx.direct ? fx.revmix : 0, p);
+  const room = roomNow(),
+    field = on && fx.sur,
+    inRoom = field || (on && shared()); // its settings also shape a room of the reverberation deck
+  N.field.set(field ? room.wet : 0, room);
+  N.rev.set(fx.revpow && fx.revon && !fx.direct ? room.wet : 0, room);
   const m = inRoom ? dB(fx.centre * 12) : 1, // the middle, where the voice is, and the sides
     w = !on ? 1 : fx.mono ? 0 : 1 + fx.width + (inRoom ? room.side : 0),
     am = fx.ampow && !fx.direct, // the stereo amplifier
@@ -288,10 +317,12 @@ export function pickRate(v) {
   reflect();
 }
 export function reflect() {
+  share();
   // one place that puts settings on both the 3D faces and the panel
   const S = deck.S,
     turn = (k, z) => deck.K[k]?.forEach(o => (o.rotation.z = z));
-  fx.eq.forEach((v, i) => {
+  const bands = bandsShown();
+  bands.forEach((v, i) => {
     S.eq[i] = v;
   });
   for (const k of TOG) {
@@ -304,7 +335,7 @@ export function reflect() {
     standby: !fx.dsp,
     dyn: fx.dsp && fx.comp > 0,
     main: fx.dsp && st.page < 3,
-    second: fx.dsp && st.page > 3
+    second: fx.dsp && st.page > 3 && st.page < 7
   });
   for (const k of ['satape', 'saout', 'sanoise']) S.led[k] = S.held[k] = fx.sapow && fx[k];
   S.held.sapow = fx.sapow;
@@ -315,7 +346,9 @@ export function reflect() {
   for (const p in PRESETS) S.led['eqp:' + p] = fx.eqon && fx.preset === p;
   S.led.eqin = fx.eqon && fx.eqin;
   S.led.eqmem = st.eqarm;
-  fx.eqmem.forEach((m, i) => (S.led['eqm:' + i] = fx.eqon && !!m && m.join() === fx.eq.join()));
+  fx.eqmem.forEach((m, i) => (S.led['eqm:' + i] = fx.eqon && !!m && curveName(m) === curveName(bands)));
+  S.led.revon = fx.revpow && (fx.revon || shared());
+  $('t-revon')?.setAttribute('aria-pressed', fx.revon || shared());
   for (const p in PROGRAMS) S.led['rvk:' + p] = fx.revpow && fx.revon && fx.revprog === p;
   for (const m of ['L', 'LR', 'R']) {
     S.led['sam:' + m] = S.held['sam:' + m] = fx.sapow && fx.sam === m;
@@ -325,14 +358,14 @@ export function reflect() {
   $('fs').value = fx.fs;
   for (let i = 0; i < 4; i++) S.led['row' + i] = fx.dsp && st.page === i;
   for (const f in FIELDS) S.led['field:' + f] = fx.dsp && fx.sur && fx.field === f;
-  $('revprog').value = fx.revprog;
+  $('revprog').value = shared() && fx.sur ? '' : fx.revprog;
   $('field').value = fx.sur ? fx.field : 'Off';
   deck.dim(fx.dim);
-  const angle = k => (upward(k) ? 2.35 - fx[k] * 4.7 : -fx[k] * 2.35);
+  const angle = k => (upward(k) ? 2.35 - at(k) * 4.7 : -at(k) * 2.35);
   for (const k of ALL) {
     const r = $('k-' + k);
     if (r) {
-      r.value = fx[k];
+      r.value = at(k);
       $('o-' + k).textContent = show(k);
     }
     turn(k, angle(k));
@@ -377,6 +410,12 @@ export const PROC = ['peq', 'sur', 'direct', 'mono', 'sub', 'loud', 'lim'], // s
     f1: 'Mid band at',
     g2: 'High band',
     f2: 'High band at',
+    level: 'Effect level',
+    rtime: 'Reverb time',
+    etime: 'First echoes after',
+    elevel: 'First echoes',
+    dens: 'Density',
+    spread: 'Spread',
     direct: 'Source direct',
     mono: 'Mono',
     sub: 'Subsonic filter',
@@ -406,14 +445,18 @@ export const PROC = ['peq', 'sur', 'direct', 'mono', 'sub', 'loud', 'lim'], // s
     ambal: 'Balance'
   };
 export function show(k) {
-  if (k === 'revtime') return `${TURN[k].of(fx[k]).toFixed(1)} s`;
+  if (k === 'level') return `${Math.round(roomNow().echo * 100)}%`;
+  if (k === 'rtime') return `${roomNow().time.toFixed(1)} s`;
+  if (k === 'etime') return `${Math.round(roomNow().pre * 1000)} ms`;
+  if (/^(elevel|dens|spread)$/.test(k)) return `${Math.round((1 + fx[k]) * 50)}%`;
+  if (k === 'revtime') return `${TURN[k].of(at(k)).toFixed(1)} s`;
   if (k === 'saatt') return fx[k] ? `${(20 * Math.log10(fx[k])).toFixed(1)} dB`.replace('-0.0', '0.0') : '-∞ dB';
-  if (k === 'revpre') return `${Math.round(TURN[k].of(fx[k]) * 1000)} ms`;
-  if (k === 'revtone') return `${(TURN[k].of(fx[k]) / 1000).toFixed(1)} kHz`;
+  if (k === 'revpre') return `${Math.round(TURN[k].of(at(k)) * 1000)} ms`;
+  if (k === 'revtone') return `${(TURN[k].of(at(k)) / 1000).toFixed(1)} kHz`;
   if (k === 'size' || k === 'wall') return (2 ** fx[k]).toFixed(1);
   if (k === 'seat') return Math.abs(fx[k]) < 0.02 ? 'Middle' : `${fx[k] < 0 ? 'Rear' : 'Front'} ${Math.round(Math.abs(fx[k]) * 50)}`;
   if (/^f\d$/.test(k)) return hertz(fx[k]) < 1000 ? `${Math.round(hertz(fx[k]))} Hz` : `${(hertz(fx[k]) / 1000).toFixed(1)} kHz`;
-  const v = fx[k],
+  const v = at(k),
     s = x => (x > 0 ? '+' : '') + x;
   return /bal$/.test(k)
     ? Math.abs(v) < 0.02
@@ -442,7 +485,8 @@ const ytNote = () => {
 export const STEP = {db: clamp(+store.get('stepdb', 0.5) || 0.5, 0.1, 6), pc: clamp(+store.get('steppc', 2) || 2, 1, 20)},
   DB = {bass: 10, treb: 10, ambass: 10, amtreb: 10, pre: 12, drive: 12, centre: 12, rear: 12, g0: 12, g1: 12, g2: 12},
   raw = {};
-const val = k => (k === 'vol' ? st.vol : k.startsWith('eqw') ? fx.eq[SEVEN[k[3]]] : k.startsWith('eq') ? fx.eq[+k.slice(2)] : fx[k]);
+const val = k =>
+  k === 'vol' ? st.vol : k.startsWith('eqw') ? bandsShown()[SEVEN[k[3]]] : k.startsWith('eq') ? bandsShown()[+k.slice(2)] : at(k);
 /* One of the seven rockers takes the bands beside it along, less and less towards the next rocker */
 export const hat = (j, i) => {
   const [from, mid, to] = [SEVEN[j - 1] ?? -1e9, SEVEN[j], SEVEN[j + 1] ?? 1e9];
@@ -462,24 +506,43 @@ export function put(k, v) {
   } else if (eq) {
     const wide = k.startsWith('eqw'),
       i = wide ? SEVEN[k[3]] : +k.slice(2),
-      by = v - fx.eq[i];
-    if (wide) fx.eq = fx.eq.map((x, n) => clamp(+(x + by * hat(+k[3], n)).toFixed(2), -RANGE, RANGE));
-    fx.eq[i] = v;
+      was = bandsShown(),
+      by = v - was[i];
+    fx.eq = fx.eq.map((x, n) => {
+      const h = n === i ? 1 : wide ? hat(+k[3], n) : 0;
+      return h ? +clamp(clamp(was[n] + by * h, -RANGE, RANGE) - peqPart(n), -2 * RANGE, 2 * RANGE).toFixed(5) : x;
+    });
     fx.preset = 'Custom';
     tell(`${hz(BANDS[i])} Hz  ${sign(v)} dB`.replace('k Hz', ' kHz'), 'eq');
+    if (toneLinked()) {
+      st.spMsg = `EQ ${`${hz(BANDS[i])}Hz`.padEnd(7)}${v < 0 ? '-' : '+'}${Math.abs(v).toFixed(1)}dB`; // the processor shows the same curve, so it says what moved it
+      st.spT = performance.now() + 3000;
+    }
+    ytNote();
+  } else if (k in PARTNER && shared()) {
+    const [param] = PARTNER[k];
+    if (fx.revon) fx[k] = v;
+    fx[param] = +solve(base(), fx, param, TURN[k] ? TURN[k].of(v) : v).toFixed(5) || 0;
+    keep();
+    turnTo(param);
+    tell(`${NAMES[k]}  ${show(k)}`, 'rv');
+    st.spMsg = null; // the processor's display shows it too, in its own words
+    st.spT = performance.now() + 5000;
     ytNote();
   } else {
     fx[k] = v;
     if (OWN.includes(k)) {
-      fx.usr = true; // changed by you: kept as your own version of this field
-      fx.user = {...fx.user, [fx.field]: Object.fromEntries(OWN.map(o => [o, fx[o]]))};
+      keep();
     }
     if (k === 'saatt') return (tell(`${NAMES[k]}  ${show(k)}`, 'sa'), reflect(), s);
     if (k.startsWith('am')) tell(`${NAMES[k]}  ${show(k)}`, 'am');
     else if (k.startsWith('rev')) tell(`${NAMES[k]}  ${show(k)}`, 'rv');
     else if (k === 'pre') tell(`${NAMES[k]}  ${show(k)}`, 'eq');
     else {
-      if (/^[gf]\d$/.test(k)) Object.assign(fx, {peq: true, direct: false}); // turning the parametric equalizer is asking to hear it
+      if (/^[gf]\d$/.test(k)) {
+        Object.assign(fx, {peq: true, direct: false}); // turning the parametric equalizer is asking to hear it
+        if (toneLinked()) fx.preset = 'Custom';
+      }
       turnTo(k);
       page(`${NAMES[k]}  ${show(k)}`);
     }
@@ -487,6 +550,12 @@ export function put(k, v) {
   }
   reflect();
   return s;
+}
+/* What you change in a field is kept as your own version of it */
+function keep() {
+  if (linked() && fx.lead === 'rv') return; // the settings are those of the reverberation deck's room
+  fx.usr = true;
+  fx.user = {...fx.user, [fx.field]: Object.fromEntries(OWN.map(o => [o, fx[o]]))};
 }
 /* The display and the two knobs go along with what is being changed, also from the side panel */
 function turnTo(k) {
@@ -506,7 +575,11 @@ export function knob(k, d, notch) {
   const v = val(k);
   if (d === null) {
     delete raw[k];
-    if (k !== 'vol') put(k, k === 'revmix' ? 0.3 : k === 'saatt' ? 1 : (program(fx.revprog)[k] ?? FREE[k] ?? 0));
+    if (k in PARTNER && shared() && fx.sur) {
+      fx[PARTNER[k][0]] = 0; // back to the field as it comes
+      keep();
+      reflect();
+    } else if (k !== 'vol') put(k, k === 'revmix' ? 0.3 : k === 'saatt' ? 1 : (program(fx.revprog)[k] ?? FREE[k] ?? 0));
     return;
   }
   const eq = k.startsWith('eq'),
@@ -560,6 +633,7 @@ export function curve7(a) {
   if (k === 'eqp') return preset(v);
   if (k === 'eqrev') {
     fx.eq = fx.eq.map(x => -x || 0);
+    if (toneLinked()) for (const g of ['g0', 'g1', 'g2']) fx[g] = -fx[g] || 0;
     fx.preset = 'Custom';
     tell('The curve upside down', 'eq');
   } else if (k === 'eqmem') {
@@ -567,10 +641,11 @@ export function curve7(a) {
     tell(st.eqarm ? 'Now press 1, 2 or 3 to keep this curve' : 'Not kept', 'eq', 5000);
   } else if (st.eqarm) {
     st.eqarm = false;
-    fx.eqmem = fx.eqmem.map((m, i) => (i === +v ? [...fx.eq] : m));
+    fx.eqmem = fx.eqmem.map((m, i) => (i === +v ? bandsShown().map(x => +x.toFixed(2)) : m));
     tell(`Your curve is kept in memory ${+v + 1}`, 'eq');
   } else if (fx.eqmem[v]) {
     fx.eq = [...fx.eqmem[v]];
+    noPeq();
     fx.preset = 'Custom';
     tell(`Memory ${+v + 1}`, 'eq');
   } else tell(`Memory ${+v + 1} is empty. Press MEMORY first, then ${+v + 1}`, 'eq', 5000);
@@ -587,7 +662,9 @@ export function nextMode() {
   reflect();
 }
 export function pickRoom(p) {
+  if (!(p in PROGRAMS)) return;
   Object.assign(fx, {revpow: true, revon: true, revprog: p}, program(p));
+  if (linked()) Object.assign(fx, plain(), {sur: false, usr: false, lead: 'rv'});
   tell(`Reverberation: ${p}, ${show('revtime')}`, 'rv');
   ytNote();
   reflect();
@@ -610,6 +687,7 @@ export function processor(a) {
   if (a === 'fs') return pickRate({0: 32, 32: 44, 44: 48, 48: 0}[fx.fs]);
   if (a === 'user') return pickField(fx.field, !fx.usr);
   if (a === 'spflat') {
+    if (toneLinked()) Object.assign(fx, {eq: BANDS.map(() => 0), preset: 'Flat'}); // the graph shows the sliders too
     Object.assign(fx, {g0: 0, g1: 0, g2: 0, bass: 0, treb: 0, loud: false}); // every tone control of this machine, also the ones the graph does not show
     tell('Flat');
     return reflect();
@@ -627,6 +705,7 @@ export function processor(a) {
   if (a === 'slope') {
     st.page = 3;
     fx['q' + st.band] = (fx['q' + st.band] + 1) % 4;
+    if (toneLinked()) fx.preset = 'Custom';
   }
   if (a === 'dim') fx.dim = !fx.dim;
   else {
@@ -641,6 +720,7 @@ export function preset(n) {
   fx.preset = n;
   fx.eq = [...PRESETS[n]];
   fx.eqon = true;
+  noPeq();
   tell(`Preset: ${n}`, 'eq');
   ytNote();
   reflect();

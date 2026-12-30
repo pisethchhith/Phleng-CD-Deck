@@ -711,6 +711,9 @@ button.main:hover {
 .finish.silver::before {
   background: linear-gradient(#f0eee9, #a8a49d);
 }
+#look .place {
+  margin-bottom: 10px;
+}
 .card .row i,
 #look .foot i {
   font-style: normal;
@@ -781,7 +784,31 @@ button.main:hover {
 .looking #tourbtn {
   visibility: hidden;
 }
+/* the news line stays readable while you look closer, in the corner the text leaves free */
+.looking #dock {
+  top: 12px;
+  bottom: auto;
+  right: 434px;
+}
+.looking #say {
+  visibility: visible;
+}
+#galsay {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  margin: 8px 0;
+  padding: 6px 12px;
+  font: 17px/1.4 var(--vfd);
+  text-align: center;
+}
+#galsay:empty {
+  display: none;
+}
 @media (max-width: 860px) {
+  .looking #dock {
+    right: 12px;
+  }
   #look {
     top: auto;
     left: 8px;

@@ -60,9 +60,9 @@ quiet(mesh(rb(1.66, 0.215, 0.03, 0.006), D.suit.skin, -0.85, 0.17, F, D.u));
 D.print(-0.85, 0.17, 1.64, 0.2, {at: 0.0165});
 for (let i = 0; i < 10; i++) {
   const x = -1.585 + i * 0.1633,
-    k = named(D, 't' + (i + 1), `Track ${i + 1}`, x, 0.135, 0.105, 0.05);
+    k = named(D, 'n' + i, `Number ${i}`, x, 0.135, 0.105, 0.05);
   k.userData.z = k.position.z += 0.014; // they stand on the strip
-  text(i + 1, x, 0.225, 0.032);
+  text(i, x, 0.225, 0.032);
 }
 
 /* right: the dark eye for a remote control */

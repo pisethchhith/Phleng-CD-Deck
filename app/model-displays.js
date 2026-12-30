@@ -2,7 +2,7 @@
 import './analyzer-display.js';
 import {BANDS, LAB, MARK, SEVEN} from '../scene/config.js';
 import {deck} from '../scene/index.js';
-import {ac, an, N} from './amplifier.js';
+import {ac, an, bandsShown, N} from './amplifier.js';
 import {digit, night, peaks, TICK} from './displays.js';
 import {clamp, mmss} from './helpers.js';
 import {fx, st} from './state.js';
@@ -21,7 +21,8 @@ const LIT = '#c9f3ff',
 /* CD-939, as filmed: the number of the song, a small triangle and the time, large and white in black glass. Nothing else but a few small signs */
 function player() {
   const p = st.mode === 'play' || st.mode === 'pause' ? src()?.pos() : null,
-    blink = st.mode === 'pause' && performance.now() % 1000 > 550;
+    blink = st.mode === 'pause' && performance.now() % 1000 > 550,
+    flash = st.typed && (performance.now() % 500 < 300 ? 1 : 2); // a number being entered
   return {
     key: [
       st.power,
@@ -35,6 +36,8 @@ function player() {
       st.rand,
       fx.mute,
       blink,
+      st.typed,
+      flash,
       p && Math.floor(st.rem ? p.d - p.t : p.t)
     ].join(),
     draw() {
@@ -55,7 +58,12 @@ function player() {
           }
         }
       };
-      digits(st.loc === 'in' ? String(st.i + 1).padStart(2, ' ') : '  ', 300);
+      if (!st.typed) digits(st.loc === 'in' ? String(st.i + 1).padStart(2, ' ') : '  ', 300);
+      else if (flash === 1) {
+        digits(st.typed, 300);
+        g.fillStyle = LIT;
+        g.fillRect(392, 204, 66, 14); // the empty place for the second digit
+      }
       g.beginPath(); // the triangle
       g.moveTo(520, 142);
       g.lineTo(600, 180);
@@ -65,7 +73,7 @@ function player() {
       g.strokeStyle = st.mode === 'play' || (st.mode === 'pause' && !blink) ? LIT : DIM;
       g.stroke();
       const t = known && !blink ? mmss(p ? (st.rem ? p.d - p.t : p.t) : 0) : ' :  ';
-      digits(st.open ? 'OPEN' : t.padStart(5, ' '), 850);
+      if (!st.typed) digits(st.open ? 'OPEN' : t.padStart(5, ' '), 850);
       for (const [s, x, on] of [
         ['REPEAT' + (st.rep === 2 ? ' 1' : ''), 130, st.rep],
         ['SHUFFLE', 130, st.rand],
@@ -111,7 +119,7 @@ function equalizer() {
       fx.eqin,
       fx.eqview,
       fx.direct,
-      fx.eqview ? bars : fx.eq,
+      fx.eqview ? bars : bandsShown(),
       Math.round(whole.at),
       say7,
       fx.preset,
@@ -127,10 +135,11 @@ function equalizer() {
         step = 15.4;
       night(g, 1920, 310);
       const ink = on ? '#b9d6df' : '#4a585e';
+      const shown = bandsShown();
       [250, 800].forEach((x0, c) => {
         SEVEN.forEach((b, i) => {
           const x = x0 + i * 62,
-            at = Math.round(((fx.eq[b] + 15) / 30) * (ROWS - 1));
+            at = Math.round(((shown[b] + 15) / 30) * (ROWS - 1));
           say(g, ['63', '175', '350', '1k', '2.8k', '5.6k', '16k'][i], x + 21, 46, 30, ink);
           for (let k = 0; k < ROWS; k++) {
             const lit = on && (fx.eqview ? k < bars[c][i] : k === at);

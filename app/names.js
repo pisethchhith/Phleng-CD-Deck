@@ -118,3 +118,8 @@ export function fmtDate(d) {
   if (!m) return String(d || '');
   return new Date(+m[1], m[2] - 1, +m[3]).toLocaleDateString(undefined, {year: 'numeric', month: 'long', day: 'numeric'});
 }
+/* A number key of the CD player, after `typed` (the digit waiting, or ''), on a disc of `n` songs. A string: wait for a second digit; a number: that was the song (0: none, above n: not on this disc) */
+export const keyIn = (typed, digit, n) => {
+  const v = +(typed + digit);
+  return !typed && (!v || v * 10 <= n) ? String(digit) : v;
+};
