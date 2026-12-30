@@ -30,16 +30,18 @@
 <link rel="modulepreload" href="app/own-photo.js">
 <link rel="modulepreload" href="app/panel.js">
 <link rel="modulepreload" href="app/player.js">
+<link rel="modulepreload" href="app/processor-display.js">
 <link rel="modulepreload" href="app/reverb.js">
 <link rel="modulepreload" href="app/room.js">
 <link rel="modulepreload" href="app/shelf.js">
+<link rel="modulepreload" href="app/soundfield.js">
 <link rel="modulepreload" href="app/sources.js">
 <link rel="modulepreload" href="app/stage.js">
 <link rel="modulepreload" href="app/state.js">
 <link rel="modulepreload" href="app/study.js">
 <link rel="modulepreload" href="app/tour.js">
 <link rel="modulepreload" href="app/youtube.js">
-<link rel="modulepreload" href="scene/amplifier.js">
+<link rel="modulepreload" href="scene/processor.js">
 <link rel="modulepreload" href="scene/camera.js">
 <link rel="modulepreload" href="scene/case.js">
 <link rel="modulepreload" href="scene/cd-player.js">
@@ -93,7 +95,7 @@
       <div class="plate"><b>TRACKS</b><i></i></div>
       <ol id="list" class="glass"></ol><button id="mixadd" type="button" style="margin-top:10px" hidden>Add songs to this CD</button>
       <p class="note" id="guess" style="margin:10px 0 0" hidden>These songs were read from the back cover, so some names may be misspelled and the start times are estimates. You can correct them under Change the tracklist.</p>
-      <div class="plate"><b>EQ-18</b>Equalizer and amplifier<i></i></div>
+      <div class="plate"><b>EQ-18</b>Equalizer<i></i></div>
       <p class="note" id="fxnote"></p>
       <label class="sl" style="grid-template-columns:96px 1fr">Preset <select id="preset"></select></label>
       <div id="eqbox"><canvas id="eqview" class="glass" width="1400" height="660" aria-hidden="true"></canvas><p class="note" id="eqhint"></p></div>
@@ -102,8 +104,14 @@
       <label class="step">Volume, balance and width step <input class="t" id="s-pc" type="number" min="1" max="20" step="1" inputmode="numeric">%</label>
       <div id="toggles" class="row"></div>
       <div id="knobs"></div>
-      <div class="plate"><b>RV-90</b>Reverberation<i></i></div>
-      <canvas id="revview" class="glass" width="1032" height="360" aria-hidden="true"></canvas>
+      <div class="plate"><b>SP-1000</b>Sound processor<i></i></div>
+      <canvas id="spview" class="glass" width="2004" height="864" aria-hidden="true"></canvas>
+      <label class="sl" style="grid-template-columns:96px 1fr">Sound field <select id="field"></select></label>
+      <div id="spkeys" class="row" style="margin:8px 0"></div>
+      <div id="spknobs"></div>
+      <details><summary>Parametric equalizer</summary><div id="peqknobs"></div></details>
+      <div class="plate"><b>RV-303</b>Reverberation amplifier<i></i></div>
+      <canvas id="revview" class="glass" width="1152" height="324" aria-hidden="true"></canvas>
       <label class="sl" style="grid-template-columns:96px 1fr">Room <select id="revprog"></select></label>
       <div id="revkey" class="row" style="margin:8px 0"></div>
       <div id="revknobs"></div>

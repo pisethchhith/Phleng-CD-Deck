@@ -6,14 +6,16 @@ import {canvas, tex} from './textures.js';
 import {scene} from './view.js';
 
 /* ---------- building blocks for a component ---------- */
-export function unit([y, h], wood, {w: W = WIDE, x: ux = 0, z: uz = 0, low} = {}) {
-  // W, ux, uz: its width and place; low: small feet, for a machine in the cabinet
+export function unit([y, h], wood, {w: W = WIDE, x: ux = 0, z: uz = 0, low, skin = face, sheet: over = 0.003, cheek = 0.16} = {}) {
+  // W, ux, uz: its width and place; low: small feet, for a machine in the cabinet; skin: the front; over: how far before the front the print lies, over parts that stand forward; cheek: thickness of the wooden sides
   const u = new THREE.Group();
   u.position.set(ux, y, uz);
   scene.add(u);
-  mesh(rb(W, h, 0.14, 0.012), face, 0, h / 2, F - 0.07, u);
+  mesh(rb(W, h, 0.14, 0.012), skin, 0, h / 2, F - 0.07, u);
   mesh(new THREE.BoxGeometry(W - 0.02, h - 0.04, 0.05), shell, 0, h / 2, F - 3.4, u);
-  if (wood) for (const s of [-1, 1]) mesh(rb(0.16, h + 0.02, 3.5, 0.02), rose, s * (W / 2 + 0.082), h / 2, F - 1.72, u);
+  if (wood)
+    for (const s of [-1, 1])
+      mesh(rb(cheek, h + 0.02, 3.5, 0.02), wood === true ? rose : wood, s * (W / 2 + cheek / 2 + 0.002), h / 2, F - 1.72, u);
   else for (const s of [-1, 1]) mesh(new THREE.BoxGeometry(0.04, h - 0.03, 3.4), shell, s * (W / 2 - 0.03), h / 2, F - 1.75, u);
   if (low)
     for (const x of [-1.4, 1.4]) for (const z of [1.4, -1.3]) mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.07, 32), dark, x, -0.03, z, u);
@@ -31,7 +33,7 @@ export function unit([y, h], wood, {w: W = WIDE, x: ux = 0, z: uz = 0, low} = {}
         new THREE.MeshBasicMaterial({map: t, transparent: true, depthWrite: false, toneMapped: false}),
         0,
         h / 2,
-        F + 0.003,
+        F + over,
         u
       )
     );
@@ -81,10 +83,9 @@ const badge = (p, x, y) => {
   quiet(mesh(new THREE.CircleGeometry(0.009, 20), foot, x, y, F + 0.006, p.u));
 };
 export const GOLD = '#d3a45c',
-  brand = p => {
-    const y = p.h - (p.h < 1.2 ? 0.085 : 0.13);
-    p.label('PHLENG', -1.88, y, p.h < 1.2 ? 0.074 : 0.092, {f: MARK, w: 400, align: 'left', c: '#f2eee8'});
-    badge(p, -1.96, y);
+  brand = (p, x = -1.88, y = p.h - (p.h < 1.2 ? 0.085 : 0.13), size = p.h < 1.2 ? 0.074 : 0.092) => {
+    p.label('PHLENG', x, y, size, {f: MARK, w: 400, align: 'left', c: '#f2eee8'});
+    badge(p, x - 0.08, y);
   };
 export const btn = (p, name, tip, x, y, w, h, m = trim) => {
   quiet(mesh(rb(w + 0.024, h + 0.024, 0.016, 0.006), dark, x, y, F, p.u));
@@ -93,12 +94,23 @@ export const btn = (p, name, tip, x, y, w, h, m = trim) => {
   pressers.push(b);
   return b;
 };
+/* r: a round lamp, or [width, height] for a lit bar */
 export const lamp = (p, id, x, y, c = '#ff3a1c', r = 0.016) => {
-  const m = new THREE.MeshStandardMaterial({color: '#1c0906', emissive: c, emissiveIntensity: 0});
-  quiet(mesh(new THREE.SphereGeometry(r, 12, 10), m, x, y, F + 0.006, p.u));
-  lamps[id] = m;
+  const m = new THREE.MeshStandardMaterial({color: '#1c0906', emissive: c, emissiveIntensity: 0}),
+    bar = Array.isArray(r);
+  quiet(
+    mesh(
+      bar ? new THREE.BoxGeometry(...r, 0.01) : new THREE.SphereGeometry(r, 12, 10),
+      m,
+      x,
+      y,
+      F + (bar ? (y < 0.5 ? 0.053 : 0.021) : 0.006),
+      p.u
+    )
+  );
+  (lamps[id] ??= []).push(m);
 };
-export function knob(p, name, tip, x, y, r, d) {
+export function knob(p, name, tip, x, y, r, d, {pointer = '#f4eee4', skin = trim, cap: top = cap} = {}) {
   quiet(mesh(new THREE.CylinderGeometry(r * 1.14, r * 1.14, 0.016, 64).rotateX(Math.PI / 2), dark, x, y, F, p.u));
   const k = new THREE.Group();
   k.position.set(x, y, F);
@@ -110,12 +122,12 @@ export function knob(p, name, tip, x, y, r, d) {
       q = r - (i % 2 ? 0.007 : 0);
     s.lineTo(Math.cos(a) * q, Math.sin(a) * q);
   }
-  const b = mesh(new THREE.ExtrudeGeometry(s, {depth: d, bevelSize: 0.008, bevelThickness: 0.01, bevelSegments: 2}), trim, 0, 0, 0, k);
-  quiet(mesh(new THREE.CircleGeometry(r * 0.93, 64), cap, 0, 0, d + 0.012, k));
+  const b = mesh(new THREE.ExtrudeGeometry(s, {depth: d, bevelSize: 0.008, bevelThickness: 0.01, bevelSegments: 2}), skin, 0, 0, 0, k);
+  quiet(mesh(new THREE.CircleGeometry(r * 0.93, 64), top, 0, 0, d + 0.012, k));
   quiet(
     mesh(
       new THREE.BoxGeometry(Math.max(0.012, r * 0.06), r * 0.42, 0.008),
-      new THREE.MeshBasicMaterial({color: '#f4eee4'}),
+      new THREE.MeshBasicMaterial({color: pointer, toneMapped: false}),
       0,
       r * 0.68,
       d + 0.014,
@@ -130,7 +142,8 @@ export function screen(p, w, h, x, y, pw, ph, name, tip) {
   quiet(mesh(rb(w + 0.07, h + 0.07, 0.02, 0.008), dark, x, y, F, p.u));
   const g = canvas(pw, ph, true),
     t = tex(g),
-    o = quiet(mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({map: t, toneMapped: false}), x, y, F + 0.013, p.u));
+    m = new THREE.MeshBasicMaterial({map: t, toneMapped: false}),
+    o = quiet(mesh(new THREE.PlaneGeometry(w, h), m, x, y, F + 0.013, p.u));
   o.receiveShadow = false;
   if (name) act(o, name, tip);
   quiet(
@@ -143,7 +156,7 @@ export function screen(p, w, h, x, y, pw, ph, name, tip) {
       p.u
     )
   );
-  return {g, t};
+  return {g, t, m};
 }
 export const jack = (p, x, y) => {
   const o = quiet(mesh(new THREE.TorusGeometry(0.05, 0.014, 12, 32), foot, x, y, F + 0.01, p.u));

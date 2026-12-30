@@ -3,6 +3,7 @@ import './files.js';
 import {BANDS} from '../scene/config.js';
 import {$, clamp, store} from './helpers.js';
 import {PROGRAMS, TURN} from './reverb.js';
+import {FIELDS, knobOf, OWN} from './soundfield.js';
 
 /* ---------- state ---------- */
 export const st = {
@@ -16,6 +17,8 @@ export const st = {
   rep: store.get('rep', 0),
   rand: store.get('rand', false),
   rem: false,
+  page: 0, // which pair the processor's two knobs turn, and which band of its equalizer
+  band: 0,
   msg: '',
   msgT: 0
 };
@@ -23,6 +26,14 @@ export const st = {
 export function program(name) {
   return Object.fromEntries(Object.entries(TURN).map(([k, t]) => [k, +t.to(PROGRAMS[name][t.key]).toFixed(5)]));
 }
+/* the parametric equalizer at rest: three flat bands at 100 Hz, 1 kHz and 8 kHz */
+export const FREE = Object.fromEntries(
+  [100, 1000, 8000].flatMap((f, i) => [
+    ['g' + i, 0],
+    ['f' + i, +knobOf(f).toFixed(5)],
+    ['q' + i, 1]
+  ])
+);
 export const fx = Object.assign(
   {
     eq: BANDS.map(() => 0),
@@ -41,6 +52,16 @@ export const fx = Object.assign(
     loud: false,
     lim: true,
     mute: false,
+    dsp: true,
+    sur: false,
+    field: 'Hall 1',
+    usr: false,
+    user: {},
+    ...Object.fromEntries(OWN.map(k => [k, 0])),
+    peq: true,
+    ...FREE,
+    dim: false,
+    revpow: true,
     revon: false,
     revprog: 'Hall',
     ...program('Hall'),
@@ -49,6 +70,7 @@ export const fx = Object.assign(
   store.get('fx', {})
 );
 if (!(fx.revprog in PROGRAMS)) fx.revprog = 'Hall';
+if (!(fx.field in FIELDS)) fx.field = 'Hall 1';
 // Presets are written for ten classic bands and spread over the eighteen here.
 const TEN = [31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
 const spread = v =>

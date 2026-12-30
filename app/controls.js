@@ -1,7 +1,7 @@
 // What every button and key does
 import './shelf.js';
 import {deck} from '../scene/index.js';
-import {pickRoom, preset, TOG, toggle} from './amplifier.js';
+import {OFF, pickRoom, preset, PROC, processor, TOG, toggle} from './amplifier.js';
 import {takeBlank} from './artwork/art.js';
 import {codeOf, nameOf, singers} from './artwork/design.js';
 import {$, node, store} from './helpers.js';
@@ -9,6 +9,7 @@ import {openAdd} from './insert.js';
 import {discs} from './library.js';
 import {sound} from './machine-sounds.js';
 import {love} from './mixtape.js';
+import {PROGRAMS} from './reverb.js';
 import {open} from './panel.js';
 import {
   choose,
@@ -92,15 +93,23 @@ export async function act(a) {
     return run(putBack);
   }
   if (a === 'power') return power();
-  if (!st.power) return say('The power is off. Press Power first.');
+  if (PROC.includes(a) && !fx.dsp) return say(OFF);
+  if (a === 'revon' && !fx.revpow) return say('The reverberation amplifier is off. Press its Power first.');
   if (TOG.includes(a)) return toggle(a);
+  if (a === 'revoff') return fx.revon ? toggle('revon') : undefined;
+  if (a === 'revroom') {
+    const n = Object.keys(PROGRAMS);
+    return pickRoom(n[(n.indexOf(fx.revprog) + 1) % n.length]);
+  }
   if (a.startsWith('rev:')) return pickRoom(a.slice(4));
+  if (/^(field.*|user|dyn|main|second|band|slope|dim)$/.test(a)) return processor(a);
   if (a === 'eqflat') return preset('Flat');
   if (a === 'eqprev' || a === 'eqnext') {
     const n = Object.keys(PRESETS),
       i = n.indexOf(fx.preset);
     return preset(n[(i + (a === 'eqnext' ? 1 : -1) + n.length + (i < 0 && a !== 'eqnext' ? 1 : 0)) % n.length]);
   }
+  if (!st.power) return say('The CD player is off. Press its Power first.');
   if (/^t\d+$/.test(a)) {
     const i = a.slice(1) - 1;
     return !st.disc

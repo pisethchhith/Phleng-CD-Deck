@@ -2,7 +2,7 @@
 import './equalizer.js';
 import * as THREE from 'three';
 import {CD, F, LAB, MARK, W} from './config.js';
-import {brand, btn, GOLD, jack, screen, unit} from './machine-parts.js';
+import {brand, btn, lamp, GOLD, jack, screen, unit} from './machine-parts.js';
 import {act, dark, face, mesh, quiet, rb, shell, trim} from './materials.js';
 import {canvas, tex} from './textures.js';
 
@@ -31,6 +31,7 @@ C.line(0.2, 0.36, 0.2, 0);
 quiet(mesh(rb(1.66, 0.48, 0.012, 0.004), dark, TX, TY, F, cd));
 btn(C, 'power', 'Power', -1.85, 0.2, 0.26, 0.12);
 C.label('POWER', -1.85, 0.09, 0.036);
+lamp(C, 'power', -1.85, 0.3, '#3dff6a', 0.014);
 C.label('4 TIMES OVERSAMPLING', -0.62, 0.25, 0.042, {c: GOLD});
 C.label('CD-257', -0.62, 0.15, 0.085, {c: GOLD, w: 700});
 if (window.CDLOGO) {

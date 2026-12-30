@@ -1,10 +1,11 @@
 // The sound: equalizer, amplifier, cones, and the controls for them
-import {fx, PRESETS, program, say, st} from './state.js';
+import {FREE, fx, PRESETS, program, say, st} from './state.js';
 import {BANDS, hz, RANGE} from '../scene/config.js';
 import {deck} from '../scene/index.js';
 import {$, calm, clamp, store} from './helpers.js';
 import {ended} from './player.js';
-import {echo, PROGRAMS, TURN} from './reverb.js';
+import {PROGRAMS, roomUnit, TURN} from './reverb.js';
+import {field, FIELDS, hertz, OWN, PAGES, SLOPES} from './soundfield.js';
 import {live} from './sources.js';
 import {src, yt} from './youtube.js';
 
@@ -29,6 +30,7 @@ export function amp() {
   N = {
     pre: G(st2),
     eq: BANDS.map((f, i) => B({type: i === 0 ? 'lowshelf' : i === BANDS.length - 1 ? 'highshelf' : 'peaking', frequency: f, Q: 2.4})),
+    peq: [0, 1, 2].map(() => B({type: 'peaking'})),
     sub: [B({type: 'highpass', Q: 0.54}), B({type: 'highpass', Q: 1.31})],
     bass: B({type: 'lowshelf', frequency: 200}),
     treb: B({type: 'highshelf', frequency: 4000}),
@@ -44,26 +46,22 @@ export function amp() {
     lim: C({knee: 0, attack: 0.001, release: 0.09}),
     post: G(),
     clip: new WaveShaperNode(ac),
-    out: G(),
-    dry: G(st2),
-    send: G(st2),
-    rooms: [0, 1].map(() => ({c: new ConvolverNode(ac, {disableNormalization: true}), g: G({gain: 0})})) // two, so that one room can fade into the next
+    out: G()
   };
   let n = ac.createMediaElementSource(el);
-  for (const x of [N.pre, ...N.eq, ...N.sub, N.bass, N.treb, N.lo, N.hi]) {
+  for (const x of [N.pre, ...N.eq, ...N.peq, ...N.sub, N.bass, N.treb, N.lo, N.hi]) {
     n.connect(x);
     n = x;
   }
   const sp = new ChannelSplitterNode(ac, {numberOfOutputs: 2}),
     mg = new ChannelMergerNode(ac, {numberOfInputs: 2});
-  n.connect(N.dry);
-  N.dry.connect(sp);
-  n.connect(N.send);
-  for (const r of N.rooms) {
-    N.send.connect(r.c);
-    r.c.connect(r.g);
-    r.g.connect(sp);
-  }
+  const between = G(st2),
+    after = G(st2);
+  N.field = roomUnit(ac, n, between); // the processor's sound field
+  N.rev = roomUnit(ac, between, after); // the reverberation amplifier
+  N.heard = new AnalyserNode(ac, {fftSize: 1024}); // its window glows with what comes out of it
+  for (const r of N.rev.rooms) r.g.connect(N.heard);
+  after.connect(sp);
   sp.connect(N.LL, 0);
   sp.connect(N.LR, 0);
   sp.connect(N.RL, 1);
@@ -166,24 +164,33 @@ export function tone() {
     st.loc === 'in' && (st.vol > 0 || live.on) ? yt.p.unMute() : yt.p.mute();
   } // with live sound the amplifier sets the volume; no CD in the player, no sound
   if (!ac) return;
-  const on = !fx.direct,
+  const eq = fx.eqon && !fx.direct, // every machine has its own power: one that is off lets the music through untouched
+    on = fx.dsp && !fx.direct,
     set = (p, v) => p.setTargetAtTime(v, ac.currentTime, 0.015),
     dB = v => 10 ** (v / 20);
-  set(N.pre.gain, on ? dB(fx.pre * 12) : 1);
-  N.eq.forEach((b, i) => set(b.gain, on && fx.eqon ? fx.eq[i] : 0));
+  set(N.pre.gain, eq ? dB(fx.pre * 12) : 1);
+  N.eq.forEach((b, i) => set(b.gain, eq ? fx.eq[i] : 0));
+  N.peq.forEach((b, i) => {
+    set(b.gain, on && fx.peq ? fx['g' + i] * 12 : 0);
+    set(b.frequency, hertz(fx['f' + i]));
+    set(b.Q, SLOPES[fx['q' + i]]);
+  });
   N.sub.forEach(b => set(b.frequency, on && fx.sub ? 20 : 0));
   set(N.bass.gain, on ? fx.bass * 10 : 0);
   set(N.treb.gain, on ? fx.treb * 10 : 0);
   const q = on && fx.loud ? 1 - st.vol : 0;
   set(N.lo.gain, q * 9);
   set(N.hi.gain, q * 4);
-  const wet = on && fx.revon ? fx.revmix : 0;
-  set(N.dry.gain, Math.cos((wet * Math.PI) / 2));
-  set(N.send.gain, 0.75 * Math.sin((wet * Math.PI) / 2)); // as loud as before with the music in most rooms; switched off, the room still dies away by itself
-  if (wet) enterRoom();
-  const w = !on ? 1 : fx.mono ? 0 : 1 + fx.width,
-    a = (1 + w) / 2,
-    b = (1 - w) / 2;
+  const room = field(fx.field, fx),
+    inRoom = on && fx.sur;
+  N.field.set(inRoom ? room.wet : 0, room);
+  const p = {...PROGRAMS[fx.revprog]};
+  for (const k in TURN) p[TURN[k].key] = TURN[k].of(fx[k]);
+  N.rev.set(fx.revpow && fx.revon && !fx.direct ? fx.revmix : 0, p);
+  const m = inRoom ? dB(fx.centre * 12) : 1, // the middle, where the voice is, and the sides
+    w = !on ? 1 : fx.mono ? 0 : 1 + fx.width + (inRoom ? room.side : 0),
+    a = (m + w) / 2,
+    b = (m - w) / 2;
   set(N.LL.gain, a);
   set(N.RR.gain, a);
   set(N.LR.gain, b);
@@ -206,31 +213,6 @@ export function tone() {
   } // -0.5 dBFS ceiling
   set(N.out.gain, st.vol ** 2 * (fx.mute ? 0.1 : 1));
 }
-/* Works out the room the knobs ask for, a moment after the last turn, and fades from the old one to it */
-let roomT,
-  roomKey = '';
-function enterRoom() {
-  const p = {...PROGRAMS[fx.revprog]};
-  for (const k in TURN) p[TURN[k].key] = TURN[k].of(fx[k]);
-  const key = fx.revprog + [p.time, p.pre, p.tone].map(v => v.toFixed(4));
-  if (key === roomKey) return;
-  const first = !roomKey;
-  roomKey = key;
-  clearTimeout(roomT);
-  roomT = setTimeout(
-    () => {
-      const b = echo(ac.sampleRate, p),
-        buffer = new AudioBuffer({length: b[0].length, numberOfChannels: 2, sampleRate: ac.sampleRate}),
-        [old, next] = N.rooms;
-      b.forEach((d, c) => buffer.copyToChannel(d, c));
-      next.c.buffer = buffer;
-      next.g.gain.setTargetAtTime(1, ac.currentTime, 0.04);
-      old.g.gain.setTargetAtTime(0, ac.currentTime, 0.04);
-      N.rooms.reverse();
-    },
-    first ? 0 : 120
-  );
-}
 export const lit = () => {
   for (const r of document.querySelectorAll('.led')) r.style.setProperty('--p', ((r.value - r.min) / (r.max - r.min)) * 100 + '%');
 }; // fills the segmented bars
@@ -241,22 +223,34 @@ export function reflect() {
     S.eq[i] = v;
   });
   for (const k of TOG) {
-    S.led[k] = fx[k];
+    S.led[k] = fx[k] && (fx.dsp || !PROC.includes(k)) && (fx.revpow || k !== 'revon');
     $('t-' + k)?.setAttribute('aria-pressed', fx[k]);
   }
-  for (const p in PROGRAMS) S.led['rev:' + p] = fx.revon && fx.revprog === p;
+  Object.assign(S.led, {
+    power: st.power,
+    input: !!st.disc,
+    standby: !fx.dsp,
+    dyn: fx.dsp && fx.comp > 0,
+    k44: fx.dsp && ac?.sampleRate === 44100,
+    k48: fx.dsp && ac?.sampleRate === 48000,
+    main: fx.dsp && st.page < 3,
+    second: fx.dsp && st.page > 3
+  });
+  for (let i = 0; i < 4; i++) S.led['row' + i] = fx.dsp && st.page === i;
+  for (const f in FIELDS) S.led['field:' + f] = fx.dsp && fx.sur && fx.field === f;
   $('revprog').value = fx.revprog;
-  S.led.power = st.power;
-  S.led.input = !!st.disc;
-  for (const k of ['pre', 'bass', 'treb', 'bal', 'width', 'comp', 'drive', ...REV]) {
+  $('field').value = fx.field;
+  deck.dim(fx.dim);
+  const angle = k => (upward(k) ? 2.35 - fx[k] * 4.7 : -fx[k] * 2.35);
+  for (const k of ALL) {
     const r = $('k-' + k);
     if (r) {
       r.value = fx[k];
       $('o-' + k).textContent = show(k);
     }
-    const u = upward(k);
-    deck.K[k].rotation.z = u ? 2.35 - fx[k] * 4.7 : -fx[k] * 2.35;
+    if (deck.K[k]) deck.K[k].rotation.z = angle(k);
   }
+  pair().forEach((k, i) => (deck.K[i ? 'pb' : 'pa'].rotation.z = angle(k)));
   deck.K.vol.rotation.z = 2.35 - st.vol * 4.7;
   $('vol').value = st.vol;
   $('vout').textContent = Math.round(st.vol * 100);
@@ -264,9 +258,14 @@ export function reflect() {
   lit();
   tone();
 }
-export const TOG = ['eqon', 'direct', 'mono', 'sub', 'loud', 'lim', 'mute', 'revon'],
-  REV = ['revtime', 'revpre', 'revtone', 'revmix'],
-  upward = k => k === 'vol' || k === 'comp' || k === 'drive' || k.startsWith('rev'), // these go up from nothing; the others stand in the middle
+export const PROC = ['peq', 'sur', 'direct', 'mono', 'sub', 'loud', 'lim'], // switches on the processor
+  TOG = ['eqon', 'dsp', ...PROC, 'mute', 'revpow', 'revon'],
+  REV = ['revtime', 'revmix', 'revpre', 'revtone'],
+  TONE = ['bass', 'treb', 'bal', 'width', 'comp', 'drive'],
+  BANDS3 = [0, 1, 2].flatMap(i => ['g' + i, 'f' + i]),
+  ALL = ['pre', ...TONE, ...OWN, ...BANDS3, ...REV],
+  upward = k => /^(vol|comp|drive|f\d|rev.*)$/.test(k), // these go up from nothing; the others stand in the middle
+  pair = () => PAGES[st.page].map(k => (k === 'g' || k === 'f' ? k + st.band : k)),
   NAMES = {
     pre: 'Input level',
     bass: 'Bass',
@@ -275,23 +274,41 @@ export const TOG = ['eqon', 'direct', 'mono', 'sub', 'loud', 'lim', 'mute', 'rev
     width: 'Stereo width',
     comp: 'Compressor',
     drive: 'Drive',
-    eqon: 'Equalizer',
+    eqon: 'Equalizer power',
+    dsp: 'Processor power',
+    peq: 'Parametric EQ',
+    sur: 'Surround',
+    size: 'Room size',
+    wall: 'Wall',
+    seat: 'Seat',
+    centre: 'Center level',
+    rear: 'Rear level',
+    g0: 'Low band',
+    f0: 'Low band at',
+    g1: 'Mid band',
+    f1: 'Mid band at',
+    g2: 'High band',
+    f2: 'High band at',
     direct: 'Source direct',
     mono: 'Mono',
     sub: 'Subsonic filter',
     loud: 'Loudness',
     lim: 'Limiter',
     mute: 'Muting',
+    revpow: 'Reverb power',
     revon: 'Reverberation',
     revtime: 'Reverb time',
     revpre: 'Delay',
     revtone: 'Tone',
-    revmix: 'Mix'
+    revmix: 'Depth'
   };
 export function show(k) {
   if (k === 'revtime') return `${TURN[k].of(fx[k]).toFixed(1)} s`;
   if (k === 'revpre') return `${Math.round(TURN[k].of(fx[k]) * 1000)} ms`;
   if (k === 'revtone') return `${(TURN[k].of(fx[k]) / 1000).toFixed(1)} kHz`;
+  if (k === 'size' || k === 'wall') return (2 ** fx[k]).toFixed(1);
+  if (k === 'seat') return Math.abs(fx[k]) < 0.02 ? 'Middle' : `${fx[k] < 0 ? 'Rear' : 'Front'} ${Math.round(Math.abs(fx[k]) * 50)}`;
+  if (/^f\d$/.test(k)) return hertz(fx[k]) < 1000 ? `${Math.round(hertz(fx[k]))} Hz` : `${(hertz(fx[k]) / 1000).toFixed(1)} kHz`;
   const v = fx[k],
     s = x => (x > 0 ? '+' : '') + x;
   return k === 'bal'
@@ -305,21 +322,21 @@ export function show(k) {
         : `${s(+(v * DB[k]).toFixed(2))} dB`;
 }
 const sign = (v, d = 2) => (v > 0 ? '+' : '') + +v.toFixed(d);
-const eqSay = (t, ms = 2200) => {
+const tell = (t, on = 'sp', ms = 2200) => {
   say(t, ms);
   st.msg = '';
-  st.eqMsg = t;
-  st.eqT = performance.now() + ms;
-}; // sound settings are announced on the equalizer, so the CD player keeps showing the song
+  st[on + 'Msg'] = t;
+  st[on + 'T'] = performance.now() + ms;
+}; // a setting is announced on the machine it belongs to, so the CD player keeps showing the song
 const ytNote = () => {
   if (src() === yt && !live.on) {
-    $('say').textContent = `${st.eqMsg}. YouTube is playing on its own, so only your own files change.`;
+    $('say').textContent += '. YouTube is playing on its own, so only your own files change.';
     st.msgT = performance.now() + 4000;
   }
 };
 /* Steps: how far one notch moves a control. The dB step drives the equalizer, tone, input and drive; the other one volume and the percentages. */
 export const STEP = {db: clamp(+store.get('stepdb', 0.5) || 0.5, 0.1, 6), pc: clamp(+store.get('steppc', 2) || 2, 1, 20)},
-  DB = {bass: 10, treb: 10, pre: 12, drive: 12},
+  DB = {bass: 10, treb: 10, pre: 12, drive: 12, centre: 12, rear: 12, g0: 12, g1: 12, g2: 12},
   raw = {};
 const val = k => (k === 'vol' ? st.vol : k.startsWith('eq') ? fx.eq[+k.slice(2)] : fx[k]);
 export function put(k, v) {
@@ -332,26 +349,34 @@ export function put(k, v) {
   if (k === 'vol') {
     st.vol = v;
     store.set('vol', v);
-    eqSay(`Volume  ${Math.round(v * 100)}`);
+    tell(`Volume  ${Math.round(v * 100)}`);
   } else if (eq) {
     const i = +k.slice(2);
     fx.eq[i] = v;
     fx.preset = 'Custom';
-    eqSay(`${hz(BANDS[i])} Hz  ${sign(v)} dB`.replace('k Hz', ' kHz'));
+    tell(`${hz(BANDS[i])} Hz  ${sign(v)} dB`.replace('k Hz', ' kHz'), 'eq');
     ytNote();
   } else {
     fx[k] = v;
-    eqSay(`${NAMES[k]}  ${show(k)}`);
+    if (OWN.includes(k)) {
+      fx.usr = true; // changed by you: kept as your own version of this field
+      fx.user = {...fx.user, [fx.field]: Object.fromEntries(OWN.map(o => [o, fx[o]]))};
+    }
+    tell(`${NAMES[k]}  ${show(k)}`, k === 'pre' ? 'eq' : 'sp');
     ytNote();
   }
   reflect();
   return s;
 }
 export function knob(k, d, notch) {
+  if (k === 'pa' || k === 'pb') {
+    if (!fx.dsp) return say(OFF);
+    k = pair()[k === 'pa' ? 0 : 1];
+  }
   const v = val(k);
   if (d === null) {
     delete raw[k];
-    if (k !== 'vol') put(k, k === 'revmix' ? 0.3 : (program(fx.revprog)[k] ?? 0));
+    if (k !== 'vol') put(k, k === 'revmix' ? 0.3 : (program(fx.revprog)[k] ?? FREE[k] ?? 0));
     return;
   }
   const eq = k.startsWith('eq'),
@@ -376,16 +401,56 @@ export function bind(k, r) {
     }
   };
 }
+export const OFF = 'The sound processor is off, so the music passes it by. Press its Power to use it';
 export function toggle(k) {
   fx[k] = !fx[k];
-  eqSay(`${NAMES[k]} ${fx[k] ? 'on' : 'off'}`);
+  tell(`${NAMES[k]} ${fx[k] ? 'on' : 'off'}`, k === 'eqon' ? 'eq' : 'sp');
   if (k !== 'mute') ytNote();
   reflect();
 }
 export function pickRoom(p) {
-  Object.assign(fx, {revon: true, revprog: p}, program(p));
-  eqSay(`Reverberation: ${p}, ${show('revtime')}`);
+  Object.assign(fx, {revpow: true, revon: true, revprog: p}, program(p));
+  tell(`Reverberation: ${p}, ${show('revtime')}`, 'rv');
   ytNote();
+  reflect();
+}
+/* One of the ten fields, as it comes; `own` brings back your version of it */
+export function pickField(name, own = false) {
+  Object.assign(fx, {sur: true, field: name, usr: own}, Object.fromEntries(OWN.map(k => [k, own ? (fx.user[name]?.[k] ?? 0) : 0])));
+  tell(name + (own ? ', your version' : ''));
+  ytNote();
+  reflect();
+}
+/* The processor's other buttons */
+let strong = 0.4; // how much the dynamics button brings back
+export function processor(a) {
+  if (!fx.dsp) return say(OFF);
+  const names = Object.keys(FIELDS),
+    i = names.indexOf(fx.field);
+  if (a.startsWith('field:')) return a.slice(6) === fx.field && fx.sur ? toggle('sur') : pickField(a.slice(6));
+  if (a === 'fieldup' || a === 'fielddown') return pickField(names[(i + (a === 'fieldup' ? 1 : 9)) % 10]);
+  if (a === 'user') return pickField(fx.field, !fx.usr);
+  if (a === 'dyn') {
+    if (fx.comp) strong = fx.comp;
+    return put('comp', fx.comp ? 0 : strong);
+  }
+  if (a === 'main') st.page = st.page < 3 ? (st.page + 1) % 3 : 0;
+  if (a === 'second') st.page = st.page > 3 && st.page < 6 ? st.page + 1 : 4;
+  if (a === 'band') {
+    if (st.page === 3) st.band = (st.band + 1) % 3;
+    st.page = 3;
+  }
+  if (a === 'slope') {
+    st.page = 3;
+    fx['q' + st.band] = (fx['q' + st.band] + 1) % 4;
+    tell(`${['Low', 'Mid', 'High'][st.band]} band slope ${fx['q' + st.band] + 1}`);
+  } else if (a === 'dim') fx.dim = !fx.dim;
+  else
+    tell(
+      pair()
+        .map(k => `${NAMES[k].replace(' at', '')} ${show(k)}`)
+        .join('  ')
+    );
   reflect();
 }
 export function preset(n) {
@@ -393,7 +458,7 @@ export function preset(n) {
   fx.preset = n;
   fx.eq = [...PRESETS[n]];
   fx.eqon = true;
-  eqSay(`Preset: ${n}`);
+  tell(`Preset: ${n}`, 'eq');
   ytNote();
   reflect();
 }

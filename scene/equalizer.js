@@ -1,5 +1,5 @@
 // The equalizer
-import './amplifier.js';
+import './processor.js';
 import * as THREE from 'three';
 import {BANDS, EQ, F, hz, W} from './config.js';
 import {brand, btn, GOLD, K, knob, lamp, screen, unit} from './machine-parts.js';
@@ -12,7 +12,7 @@ mesh(new THREE.BoxGeometry(W, 0.04, 3.4), shell, 0, E.h - 0.03, -0.02, E.u);
 E.line(-0.68, 0, -0.68, E.h);
 E.line(0.84, 0, 0.84, E.h);
 E.label('GRAPHIC EQUALIZER', -0.95, 1.17, 0.042, {c: GOLD});
-E.label('DIGITAL SIGNAL PROCESSOR', 1.5, 1.17, 0.042, {c: GOLD});
+E.label('EIGHTEEN BANDS', 1.5, 1.17, 0.042, {c: GOLD});
 export const EY = 0.6,
   ET = 0.29; // slider centre and half travel
 BANDS.forEach((f, i) => {
@@ -50,7 +50,7 @@ BANDS.forEach((f, i) => {
 });
 export const spec = screen(E, 1.4, 0.66, 0.08, 0.925, 1400, 660);
 [
-  ['eqon', 'EQ', 'Equalizer on or off', -0.47],
+  ['eqon', 'POWER', 'Power of the equalizer. Off: the music passes it by', -0.47],
   ['eqprev', '◀ PRESET', 'Previous preset', -0.2],
   ['eqnext', 'PRESET ▶', 'Next preset', 0.07],
   ['eqflat', 'FLAT', 'Set all bands flat', 0.34]

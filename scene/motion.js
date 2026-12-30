@@ -121,7 +121,7 @@ export function pose() {
   caps.forEach((c, i) => {
     c.position.y = EY + (S.eq[i] / RANGE) * ET;
   });
-  for (const n in lamps) lamps[n].emissiveIntensity = S.power && S.led[n] ? 3 : 0;
+  for (const n in lamps) for (const m of lamps[n]) m.emissiveIntensity = S.led[n] ? 3 : 0;
   for (const b of pressers) b.position.z += (b.userData.z - (b.userData.t > performance.now() ? 0.03 : 0) - b.position.z) * 0.35;
 }
 

@@ -2,11 +2,10 @@
 import './controls.js';
 import {BANDS, hz, KH, RANGE} from '../scene/config.js';
 import {deck} from '../scene/index.js';
-import {ac, an, anS, knob, N, put, show} from './amplifier.js';
+import {ac, an, anS, knob, N, put} from './amplifier.js';
 import {nameOf, singers} from './artwork/design.js';
 import {$, clamp, mmss} from './helpers.js';
 import {bag} from './player.js';
-import {TURN} from './reverb.js';
 import {fileSrc, live} from './sources.js';
 import {fx, PRESETS, st} from './state.js';
 import {src, yt} from './youtube.js';
@@ -71,7 +70,7 @@ const num = (g, s, x, y, w, h) => {
     }
   }
 };
-for (const x of [deck.vfd, deck.spec, deck.rev]) x.g.dots = true; // the light displays use the panel's dot font; it has one weight and no Khmer, which falls back to the Khmer font. Printed covers use this function too, in the normal font
+for (const x of [deck.vfd, deck.spec, deck.disp]) x.g.dots = true; // the light displays use the panel's dot font; it has one weight and no Khmer, which falls back to the Khmer font. Printed covers use this function too, in the normal font
 export const font = (g, s, w = 600) => {
   g.font = g.dots ? `500 ${s * 1.06}px "DotGothic16",${KH}` : `${w} ${s}px ${KH}`;
 };
@@ -351,7 +350,7 @@ export function drawSpec(fresh = true) {
     night(g, 1400, 660);
     t.needsUpdate = true;
   }
-  if (fresh && st.power) {
+  if (fresh && fx.eqon) {
     const s = src(),
       p = st.mode === 'play' || st.mode === 'pause' ? s?.pos() : null,
       on = fx.eqon && !fx.direct,
@@ -433,33 +432,6 @@ export function drawSpec(fresh = true) {
     $('eqview').getContext('2d').drawImage(g.canvas, 0, 0);
     $('vfdview').getContext('2d').drawImage(deck.vfd.g.canvas, 0, 0);
   }
-}
-/* The reverberation machine: the program, its time, and how the sound dies away over five seconds */
-export function drawRev() {
-  const {g, t} = deck.rev;
-  night(g, 1032, 360);
-  t.needsUpdate = true;
-  if (st.power) {
-    const on = fx.revon && !fx.direct,
-      time = TURN.revtime.of(fx.revtime),
-      pre = TURN.revpre.of(fx.revpre);
-    g.textBaseline = 'alphabetic';
-    g.fillStyle = on ? VW : VL;
-    g.textAlign = 'left';
-    font(g, 150);
-    g.fillText(on ? fx.revprog.toUpperCase() : 'OFF', 28, 148);
-    g.textAlign = 'right';
-    g.fillText(on ? show('revtime') : '', 1004, 148);
-    for (let i = 0; i < 40; i++) {
-      const at = (i / 40) * 5 - pre,
-        level = on && at > -0.06 ? Math.ceil((1 - Math.max(0, at) / time) * 6) : 0;
-      for (let k = 0; k < 6; k++) {
-        g.fillStyle = k < level ? VC : VD;
-        g.fillRect(28 + i * 24.4, 318 - k * 24, 18, 18);
-      }
-    }
-  }
-  if (!$('app').classList.contains('closed')) $('revview').getContext('2d').drawImage(g.canvas, 0, 0);
 }
 export const N2 = () => N.comp.reduction + N.lim.reduction; // gain reduction, in dB
 {

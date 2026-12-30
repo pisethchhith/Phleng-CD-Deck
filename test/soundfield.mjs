@@ -1,0 +1,6 @@
+// node test/soundfield.mjs : the processor's ten fields stay within what the machine can do at every knob position, and its knobs mean what the display says
+import assert from 'assert'; import {FIELDS, OWN, field, hertz, knobOf, PAGES, SLOPES} from '../app/soundfield.js';
+assert.equal(Object.keys(FIELDS).length, 10); const flat = Object.fromEntries(OWN.map(k => [k, 0]));
+for (const n in FIELDS) { const f = field(n, flat); for (const k of ['time', 'pre', 'tone', 'wet']) assert(Math.abs(f[k] - FIELDS[n][k]) < 1e-9, n + ' is changed with the knobs in the middle'); for (const size of [-1, 1]) for (const wall of [-1, 1]) for (const seat of [-1, 1]) for (const rear of [-1, 1]) { const g = field(n, {size, wall, seat, rear}); assert(g.time > 0.05 && g.time <= 8 && g.wet > 0 && g.wet <= 1 && g.tone <= 16000 && g.pre < 0.2, n); } }
+assert(field('Church', {...flat, seat: -1}).wet > field('Church', {...flat, seat: 1}).wet, 'further back you hear more of the room'); assert(field('Opera', {...flat, size: 1}).time > field('Opera', {...flat, size: -1}).time, 'a bigger room sounds longer');
+assert.equal(Math.round(hertz(0)), 20); assert.equal(Math.round(hertz(1)), 20000); assert(Math.abs(hertz(knobOf(1000)) - 1000) < 1e-6); assert.equal(SLOPES.length, 4); assert(PAGES.every(p => p.length === 2)); console.log('sound fields: right');

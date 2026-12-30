@@ -1,7 +1,7 @@
 // Joins small parts that never move, so a picture takes fewer drawings
 import './motion.js';
 import * as THREE from 'three';
-import {A} from './amplifier.js';
+import {A} from './processor.js';
 import {C, tray} from './cd-player.js';
 import {E} from './equalizer.js';
 import {K} from './machine-parts.js';

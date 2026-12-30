@@ -40,3 +40,40 @@ export function echo(rate, {time, pre, tone, rise, early}, random = Math.random)
     return out.map(v => v / loud);
   });
 }
+/* A room in the sound's way, from `from` to `to`. Two of them take turns, so that one can fade into the next */
+export function roomUnit(ac, from, to) {
+  const dry = new GainNode(ac),
+    send = new GainNode(ac, {gain: 0}),
+    rooms = [0, 1].map(() => ({c: new ConvolverNode(ac, {disableNormalization: true}), g: new GainNode(ac, {gain: 0})}));
+  from.connect(dry).connect(to);
+  from.connect(send);
+  for (const r of rooms) send.connect(r.c).connect(r.g).connect(to);
+  let key = '',
+    timer;
+  const slow = (p, v, t = 0.015) => p.setTargetAtTime(v, ac.currentTime, t);
+  return {
+    rooms,
+    set(wet, p) {
+      slow(dry.gain, Math.cos((wet * Math.PI) / 2));
+      slow(send.gain, 0.75 * Math.sin((wet * Math.PI) / 2)); // as loud as before with the music in most rooms; switched off, the room still dies away by itself
+      const now = [p.time, p.pre, p.tone, p.rise, p.early].map(v => v.toFixed(4)).join();
+      if (!wet || now === key) return;
+      const first = !key;
+      key = now;
+      clearTimeout(timer);
+      timer = setTimeout(
+        () => {
+          const b = echo(ac.sampleRate, p),
+            buffer = new AudioBuffer({length: b[0].length, numberOfChannels: 2, sampleRate: ac.sampleRate}),
+            [old, next] = rooms;
+          b.forEach((d, c) => buffer.copyToChannel(d, c));
+          next.c.buffer = buffer;
+          slow(next.g.gain, 1, 0.04);
+          slow(old.g.gain, 0, 0.04);
+          rooms.reverse();
+        },
+        first ? 0 : 120 // a moment after the last turn of a knob
+      );
+    }
+  };
+}

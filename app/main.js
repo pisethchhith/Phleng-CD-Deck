@@ -5,11 +5,12 @@ import {knob, lit, N, push, reflect, tone} from './amplifier.js';
 import {racks} from './artwork/art.js';
 import {freshen} from './artwork/song-list.js';
 import {act} from './controls.js';
-import {cells, drawRev, drawSpec, drawVfd, meter, motion, N2, TICK} from './displays.js';
+import {cells, drawSpec, drawVfd, meter, motion, N2, TICK} from './displays.js';
 import {$, calm, mmss, store, wait} from './helpers.js';
 import {db, discs, FATHER, save, setDiscs} from './library.js';
 import {press} from './machine-sounds.js';
 import {inOrder} from './order.js';
+import {drawProcessor, drawRings, processorKey, rings} from './processor-display.js';
 import {bar, facts, ICON, panel} from './panel.js';
 import {bag, ended} from './player.js';
 import {nextShot, paintRoom} from './room.js';
@@ -67,7 +68,8 @@ addEventListener('keydown', e => {
 });
 export let vKey = '',
   sKey = '',
-  rKey = '';
+  rKey = '',
+  pKey = '';
 function showDisplays(now) {
   // a display is redrawn, and sent to the graphics card, only when what it shows has changed
   const D = st.disc,
@@ -112,13 +114,20 @@ function showDisplays(now) {
     p && N && (s === fileSrc || live.on) ? N2().toFixed(1) : 0,
     ...cells.map(b => b.at + '/' + b.cap)
   ].join();
-  const r = [st.power, fx.direct, fx.revon, fx.revprog, fx.revtime, fx.revpre].join();
+  const r = rings(),
+    p3 = processorKey(now),
+    fresh = !sKey; // an empty key: the panel opened, or the letters have just arrived
   const a = v !== vKey,
     b = q !== sKey,
-    c = r !== rKey || !sKey; // an empty key: the panel opened, or the letters have just arrived
+    c = r !== rKey || fresh,
+    d = p3 !== pKey || fresh;
   if (c) {
     rKey = r;
-    drawRev();
+    drawRings();
+  }
+  if (d) {
+    pKey = p3;
+    drawProcessor();
   }
   if (a) {
     vKey = v;
@@ -128,7 +137,7 @@ function showDisplays(now) {
     sKey = q;
     drawSpec(b);
   }
-  return a || b || c;
+  return a || b || c || d;
 }
 let last = 0,
   tick = 0,

@@ -863,6 +863,7 @@ kbd {
   color: var(--dim);
   margin: 0 0 12px;
 }
+#spview,
 #revview {
   display: block;
   width: 100%;
