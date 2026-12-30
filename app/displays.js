@@ -87,7 +87,7 @@ export function fit(g, s, x, y, max, size, w = 500) {
 }
 /* The dark glass, painted once per size: its soft shading took over half the time of a display, 30 times a second */
 const glass = {};
-const night = (g, w, h) => {
+export const night = (g, w, h) => {
   if (!glass[w]) {
     const n = (glass[w] = canvas(w, h, true)),
       b = n.createLinearGradient(0, 0, 0, h);

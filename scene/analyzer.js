@@ -15,7 +15,7 @@ const FINISH = {
   body = shiny({color: FINISH.black.body, metalness: 0.6, roughness: 0.42}),
   key = shiny({color: FINISH.black.key, metalness: 0.8, roughness: 0.3}),
   glassy = shiny({color: '#0a0b0d', roughness: 0.18}, 0.5),
-  blue = new THREE.MeshBasicMaterial({color: '#0d2f63', toneMapped: false});
+  blue = new THREE.MeshBasicMaterial({color: '#0a1a30', toneMapped: false});
 export const Q = unit(SPECTRUM, false, {skin, body, sheet: 0.0195}); // the print lies on the black window too
 const text = (s, x, y, tall = 0.03, o) => Q.label(s, x, y, tall, o),
   LIT = '#a9cfe8'; // print on the black glass, the same in both finishes

@@ -1,5 +1,5 @@
 // The display of the spectrum analyzer: ten bars, and the power lamps of both sides
-import {copy, peaks, TICK} from './displays.js';
+import {copy, night, peaks, TICK} from './displays.js';
 import {LAB} from '../scene/config.js';
 import {deck} from '../scene/index.js';
 import {canvas} from '../scene/textures.js';
@@ -18,22 +18,22 @@ const W = 1640,
 let print = null;
 function paint(lit) {
   const g = canvas(W, H, true),
-    ink = lit ? '#b9d3e6' : '#75828c',
+    ink = lit ? '#a9d6e8' : '#66757e',
     say = (s, x, at, size, align = 'center') => {
       g.font = `700 ${size}px ${LAB}`;
       g.textAlign = align;
       g.fillText(s, x, at);
     };
-  g.fillStyle = '#07090c';
-  g.fillRect(0, 0, W, H);
-  const b = g.createRadialGradient(850, 270, 40, 850, 270, 470);
-  b.addColorStop(0, lit ? '#0c2f8c' : '#0a1a40');
-  b.addColorStop(1, lit ? '#05123c' : '#050c20');
-  g.fillStyle = b;
-  g.fillRect(X0, 78, X1 - X0, 384);
-  g.fillStyle = ink;
+  // black glass, the same as on the other machines, with every line and lamp that is not lit just visible in it
+  night(g, W, H);
+  g.fillStyle = '#7fdcff14';
+  for (let i = 0; i < 10; i++) for (let k = 0; k < STEPS; k++) g.fillRect(barX(i), BASE - (k + 1) * LINE + 2, 43, LINE - 4);
+  for (const x of [522, 1186]) for (let k = 0; k <= 12; k++) g.fillRect(x, BASE - 6 - k * LINE * 2, 6, 6);
+  for (const x of [250, 1408]) for (let i = 0; i < 5; i++) g.fillRect(x, boxY(i) + 15, 84, 20);
+  g.fillStyle = lit ? '#7fdcff3d' : '#7fdcff1c';
   for (const v of [12.7, 6, 0, -6, -10, -14.3]) g.fillRect(X0, y(v) - 1.5, X1 - X0, 3);
   for (const x of [X0, X1]) g.fillRect(x - 1.5, y(12.7), 3, y(-14.3) - y(12.7));
+  g.fillStyle = ink;
   for (const [v, l] of [
     [12.7, '(dB)'],
     [6, '+6'],
@@ -53,7 +53,7 @@ function paint(lit) {
     const x = c ? 1390 : 232;
     say(`POWER LEVEL (${side})`, c ? 1470 : 190, 66, 38);
     ['70W', '20W', '5W', '1W', '0.03W'].forEach((w, i) => {
-      g.strokeStyle = lit ? '#5f8fb0' : '#3a4a56';
+      g.strokeStyle = lit ? '#3d6273' : '#26363f';
       g.lineWidth = 3;
       g.strokeRect(x, boxY(i), 120, 50);
       say(w, c ? x + 134 : x - 14, boxY(i) + 38, 36, c ? 'left' : 'right');
@@ -81,11 +81,11 @@ export function drawSpectrum() {
   print ??= {on: paint(true), off: paint(false)};
   g.drawImage(on ? print.on : print.off, 0, 0);
   if (on) {
-    g.fillStyle = '#39c6ff';
+    g.fillStyle = '#5cd3f2';
     bars.forEach((b, i) => {
       for (let k = 0; k < Math.round(b); k++) g.fillRect(barX(i), BASE - (k + 1) * LINE + 2, 43, LINE - 4);
     });
-    g.fillStyle = '#6fd8ff'; // the dotted lines at both sides
+    g.fillStyle = '#5cd3f2'; // the dotted lines at both sides
     for (const x of [522, 1186]) for (let k = 0; k <= 12; k++) g.fillRect(x, BASE - 6 - k * LINE * 2, 6, 6);
     const out = N ? N.out.gain.value : 0;
     peaks().forEach((p, c) => {
