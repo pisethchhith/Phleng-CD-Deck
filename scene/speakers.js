@@ -2,11 +2,14 @@
 import './reverb.js';
 import * as THREE from 'three';
 import {MARK} from './config.js';
-import {foot, M, mesh, quiet, rb} from './materials.js';
+import {foot, M, mesh, quiet, rb, shiny} from './materials.js';
 import {canvas, cherry, tex} from './textures.js';
 import {scene, wakeUp} from './view.js';
 
 /* ---------- CD storage box: two wooden tiers with clear sides ---------- */
+/* Measured from film of a bass unit playing 15 to 95 Hz: the cone swings equally far in and out, about 0.07 of its radius at full drive, and from some 30 Hz on the eye sees it at both ends of its
+   travel at once. So a bass cone is drawn in five places it had during the last moment, the deepest solid and each nearer one thinner, which adds up to an even blur. Travel is doubled to show at this size. */
+const TRAVEL = {low: 0.08, mid: 0.012, top: 0.004};
 /* ---------- a pair of loudspeakers, after a Spendor Classic 200: 1117 x 368 x 510 mm, closed box, 180 mm mid-range on top, 22 mm dome, two 300 mm bass units. Drawn small enough for the table ---------- */
 export const SH = 3.75,
   SW = (SH * 368) / 1117,
@@ -21,11 +24,11 @@ export const SH = 3.75,
   bt.repeat.set(1 / SW, 1 / SH);
   bt.offset.set(0.5, 0.5);
   const front = M({map: bt, roughness: 0.45, clearcoat: 0.5});
-  const rubber = M({color: '#0d0e0f', roughness: 0.62}),
-    rim = M({color: '#17181a', roughness: 0.5, metalness: 0.25}),
-    poly = M({color: '#1b1d20', roughness: 0.34, side: THREE.DoubleSide}),
-    cup = M({color: '#101114', roughness: 0.5}),
-    bolt = M({color: '#2c2e31', metalness: 0.9, roughness: 0.35}),
+  const rubber = shiny({color: '#0d0e0f', roughness: 0.36}, 1.3),
+    rim = shiny({color: '#17181a', roughness: 0.34, metalness: 0.45}),
+    poly = shiny({color: '#1b1d20', roughness: 0.27, side: THREE.DoubleSide}, 1.3),
+    cup = shiny({color: '#101114', roughness: 0.17}, 1.6),
+    bolt = shiny({color: '#2c2e31', metalness: 0.9, roughness: 0.3}),
     base = M({color: '#0c0c0d', roughness: 0.55});
   const lathe = (p, n = 72) =>
       new THREE.LatheGeometry(
@@ -54,10 +57,8 @@ export const SH = 3.75,
     g.fillText('Classic', 256, 268);
     return tex(g);
   })();
-  const ghosts = Array.from(
-    {length: BLUR - 1},
-    (_, i) =>
-      new THREE.MeshStandardMaterial({vertexColors: true, roughness: 0.4, side: THREE.DoubleSide, transparent: true, opacity: 1 / (i + 2)})
+  const ghosts = Array.from({length: BLUR - 1}, (_, i) =>
+    shiny({vertexColors: true, roughness: 0.28, side: THREE.DoubleSide, transparent: true, opacity: 1 / (i + 2)}, 1.3)
   );
   let blurred;
   const whole = m => {
@@ -65,16 +66,19 @@ export const SH = 3.75,
     const P = [],
       N = [],
       K = [],
-      G = [];
+      G = [],
+      T = [];
     for (const o of [...m.c.children, m.edge]) {
       const g = o.geometry.toNonIndexed(),
         c = o.material.color,
-        v = g.morphAttributes.position?.[0].array;
+        v = g.morphAttributes.position?.[0].array,
+        q = g.morphAttributes.normal?.[0].array;
       P.push(...g.attributes.position.array);
       N.push(...g.attributes.normal.array);
       for (let i = 0; i < g.attributes.position.count; i++) {
         K.push(c.r, c.g, c.b);
         G.push(0, 0, v ? v[i * 3 + 2] : 1);
+        T.push(...(q ? q.subarray(i * 3, i * 3 + 3) : [0, 0, 0]));
       }
     }
     const g = new THREE.BufferGeometry();
@@ -85,6 +89,7 @@ export const SH = 3.75,
     ])
       g.setAttribute(k, new THREE.Float32BufferAttribute(a, 3));
     g.morphAttributes.position = [new THREE.Float32BufferAttribute(G, 3)];
+    g.morphAttributes.normal = [new THREE.Float32BufferAttribute(T, 3)];
     g.morphTargetsRelative = true;
     return g;
   };
@@ -200,6 +205,14 @@ export const SH = 3.75,
       for (let i = 0; i < P.count; i++)
         give[i * 3 + 2] = Math.min(1, Math.max(0, (R * 0.84 - Math.hypot(P.getX(i), P.getY(i))) / (R * 0.12)));
       rg.morphAttributes.position = [new THREE.BufferAttribute(give, 3)];
+      // the roll is stretched as the cone goes, so its slope changes and the light slides over it
+      const far2 = rg.clone(),
+        tilt = rg.attributes.normal.array.slice();
+      far2.morphAttributes = {};
+      for (let i = 0; i < P.count; i++) far2.attributes.position.array[i * 3 + 2] += give[i * 3 + 2] * TRAVEL.low;
+      far2.computeVertexNormals();
+      for (let i = 0; i < tilt.length; i++) tilt[i] = (far2.attributes.normal.array[i] - tilt[i]) / TRAVEL.low;
+      rg.morphAttributes.normal = [new THREE.BufferAttribute(tilt, 3)];
       rg.morphTargetsRelative = true;
       const edge = mesh(rg, rubber, 0, 0, 0, d);
       moving.at(-1).edge = edge; // the rubber edge is held by the frame outside and goes along with the cone inside
@@ -284,9 +297,6 @@ export const SH = 3.75,
     spk.push({moving, u});
   }
 }
-/* Measured from film of a bass unit playing 15 to 95 Hz: the cone swings equally far in and out, about 0.07 of its radius at full drive, and from some 30 Hz on the eye sees it at both ends of its
-   travel at once. So a bass cone is drawn in five places it had during the last moment, the deepest solid and each nearer one thinner, which adds up to an even blur. Travel is doubled to show at this size. */
-const TRAVEL = {low: 0.08, mid: 0.012, top: 0.004};
 const place = (m, z) => {
   if (Math.abs(z - (m.z || 0)) < 0.0003) return;
   m.z = z;

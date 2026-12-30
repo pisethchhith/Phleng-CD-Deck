@@ -42,6 +42,11 @@ export const PAGES = [
   ['bass', 'treb'],
   ['width', 'bal']
 ];
+/* The sampling frequencies its converter takes, as on the machine. Before a converter everything above 0.4535 of its frequency is filtered off, steeply: eight poles, so at 32 kHz the music ends at 14.5 kHz */
+export const RATES = {32: 32000, 44: 44100, 48: 48000},
+  POLES = [0.5098, 0.6013, 0.9, 2.5629].map(q => 20 * Math.log10(q));
+/* The lamp a recording lights: nearest of the three, also for its doubles, as 96 is twice 48 */
+export const lampOf = kHz => (kHz === 32 ? 32 : kHz % 48 === 0 ? 48 : 44);
 /* What one band does at a frequency, in dB: the formula the browser's own filter uses, so the graph shows what you hear */
 export function bandAt(at, dB, Q, f, rate = 48000) {
   if (!dB) return 0;

@@ -75,12 +75,32 @@ const q = new THREE.Quaternion(),
   to = new THREE.Vector3(),
   from = new THREE.Vector3(),
   shift = new THREE.Vector3();
+/* Held in front of you a machine needs room before the stack. If you stand too near for that you step back while you hold it, and are where you were when it is back */
+const FRONT = 4.1; // nothing in the stack comes nearer to you than this, seen from the middle; an open tray does
+let stood = 0;
+const reach = ({w, h, d}, zoom) => {
+  const th = Math.tan((cam.fov * Math.PI) / 360);
+  return Math.max(w / 2 / (th * cam.aspect * free.w * 0.82), h / 2 / (th * free.h * 0.78)) / zoom;
+};
+function stepBack() {
+  const out = Object.values(THINGS).filter(x => x.t);
+  if (!out.length && !stood) return;
+  stood ||= cam.position.distanceTo(orbit.target);
+  let far = stood;
+  for (const x of out) {
+    const need = reach(x, Math.min(1, now.zoom)) + x.d / 2 + Math.hypot(x.w, x.d) / 2 + FRONT;
+    far = Math.max(far, stood + (need - stood) * ease(Math.min(1, x.t * 1.6)));
+  }
+  cam.position.sub(orbit.target).setLength(far).add(orbit.target);
+  if (!out.length) stood = 0;
+}
 let quick = false; // the light shadow, while something is on its way or held out
 export function inspect() {
   const t0 = performance.now(),
     dt = Math.min(0.05, (t0 - stamp) / 1000);
   stamp = t0;
   const falling = stackMove(dt);
+  stepBack();
   let dark = 0,
     moving = false,
     freed = null; // the machine that has left the stack far enough for the others to drop
@@ -104,8 +124,9 @@ export function inspect() {
       late = e ** 3, // straight out of the stack first, then to its place in front of you
       th = Math.tan((cam.fov * Math.PI) / 360),
       ta = th * cam.aspect,
-      far = Math.max(w / 2 / (ta * free.w * 0.82), h / 2 / (th * free.h * 0.78)) / now.zoom,
-      deep = far + d / 2;
+      near = (w / 2) * Math.abs(Math.sin(now.yaw)) + (d / 2) * Math.abs(Math.cos(now.yaw)) + (h / 2) * Math.abs(Math.sin(now.tip)), // how far its nearest corner stands out
+      deep = Math.max(reach(x, now.zoom) + d / 2, near + 1), // never so near that you look inside it
+      far = deep - d / 2;
     cam.updateMatrixWorld();
     q.setFromAxisAngle(RIGHT, now.tip).multiply(q2.setFromAxisAngle(UP, now.yaw)).premultiply(cam.quaternion);
     to.set((free.x * 2 - 1) * ta * far, (1 - free.y * 2) * th * far, -deep).applyMatrix4(cam.matrixWorld);

@@ -5,7 +5,7 @@ import {deck} from '../scene/index.js';
 import {$, calm, clamp, store} from './helpers.js';
 import {ended} from './player.js';
 import {PROGRAMS, roomUnit, TURN} from './reverb.js';
-import {field, FIELDS, hertz, OWN, PAGES, SLOPES} from './soundfield.js';
+import {field, FIELDS, hertz, lampOf, OWN, PAGES, POLES, RATES, SLOPES} from './soundfield.js';
 import {live} from './sources.js';
 import {src, yt} from './youtube.js';
 
@@ -30,6 +30,7 @@ export function amp() {
   N = {
     pre: G(st2),
     eq: BANDS.map((f, i) => B({type: i === 0 ? 'lowshelf' : i === BANDS.length - 1 ? 'highshelf' : 'peaking', frequency: f, Q: 2.4})),
+    conv: POLES.map(Q => B({type: 'lowpass', Q, frequency: 24000})),
     peq: [0, 1, 2].map(() => B({type: 'peaking'})),
     sub: [B({type: 'highpass', Q: 0.54}), B({type: 'highpass', Q: 1.31})],
     bass: B({type: 'lowshelf', frequency: 200}),
@@ -49,7 +50,7 @@ export function amp() {
     out: G()
   };
   let n = ac.createMediaElementSource(el);
-  for (const x of [N.pre, ...N.eq, ...N.peq, ...N.sub, N.bass, N.treb, N.lo, N.hi]) {
+  for (const x of [N.pre, ...N.eq, ...N.conv, ...N.peq, ...N.sub, N.bass, N.treb, N.lo, N.hi]) {
     n.connect(x);
     n = x;
   }
@@ -134,10 +135,12 @@ export function amp() {
 const wave = new Float32Array(1024),
   still5 = [0, 0, 0, 0, 0],
   cone = [0, 1].map(() => ({low: still5, mid: 0, top: 0}));
-let pushed = 0;
-export function push(now) {
-  // some 30 pictures a second, as on film: every one means drawing the whole scene, and the blur fills the time between
-  if (!N?.ways || calm || now - pushed < 30) return;
+let pushed = 0,
+  pace = 30;
+export function push(now, dt) {
+  // each means drawing the whole scene, and the blur fills the time between: 60 a second where the computer keeps up easily, else 30 as on film
+  pace += ((dt < 0.012 ? 14 : 30) - pace) * 0.05;
+  if (!N?.ways || calm || now - pushed < pace) return;
   pushed = now;
   N.ways.forEach((w, c) => {
     for (const k in w) {
@@ -170,6 +173,7 @@ export function tone() {
     dB = v => 10 ** (v / 20);
   set(N.pre.gain, eq ? dB(fx.pre * 12) : 1);
   N.eq.forEach((b, i) => set(b.gain, eq ? fx.eq[i] : 0));
+  N.conv.forEach(b => set(b.frequency, on && fx.fs ? Math.min(ac.sampleRate / 2, RATES[fx.fs] * 0.4535) : ac.sampleRate / 2)); // at half the rate it lets everything through
   N.peq.forEach((b, i) => {
     set(b.gain, on && fx.peq ? fx['g' + i] * 12 : 0);
     set(b.frequency, hertz(fx['f' + i]));
@@ -216,6 +220,28 @@ export function tone() {
 export const lit = () => {
   for (const r of document.querySelectorAll('.led')) r.style.setProperty('--p', ((r.value - r.min) / (r.max - r.min)) * 100 + '%');
 }; // fills the segmented bars
+/* Which of the three lamps is lit: the frequency you chose, or else that of the digital signal coming in. Without a disc there is none */
+export function sampling() {
+  if (fx.fs) return fx.fs;
+  if (st.loc !== 'in') return 0;
+  const said = st.disc.kind === 'file' && (st.disc.tracks[st.i]?.q || st.disc.q || '').match(/([\d.]+) kHz/);
+  return st.disc.kind === 'yt' ? 48 : said ? lampOf(+said[1]) : 44; // YouTube sends its sound at 48 kHz
+}
+export function pickRate(v) {
+  fx.fs = v in RATES ? +v : 0;
+  tell(
+    fx.fs
+      ? {
+          32: 'Sampling 32 kHz: as satellite radio, the highest notes are gone',
+          44: 'Sampling 44.1 kHz, as a CD',
+          48: 'Sampling 48 kHz, as a DAT recorder'
+        }[v]
+      : 'Sampling as the disc has it'
+  );
+  st.spMsg = 'Sampling = ' + (fx.fs ? (RATES[v] / 1000).toFixed(1) + 'kHz' : 'as disc');
+  ytNote();
+  reflect();
+}
 export function reflect() {
   // one place that puts settings on both the 3D faces and the panel
   const S = deck.S;
@@ -231,11 +257,11 @@ export function reflect() {
     input: !!st.disc,
     standby: !fx.dsp,
     dyn: fx.dsp && fx.comp > 0,
-    k44: fx.dsp && ac?.sampleRate === 44100,
-    k48: fx.dsp && ac?.sampleRate === 48000,
     main: fx.dsp && st.page < 3,
     second: fx.dsp && st.page > 3
   });
+  for (const k in RATES) S.led['k' + k] = fx.dsp && sampling() === +k;
+  $('fs').value = fx.fs;
   for (let i = 0; i < 4; i++) S.led['row' + i] = fx.dsp && st.page === i;
   for (const f in FIELDS) S.led['field:' + f] = fx.dsp && fx.sur && fx.field === f;
   $('revprog').value = fx.revprog;
@@ -445,6 +471,7 @@ export function processor(a) {
     i = names.indexOf(fx.field);
   if (a.startsWith('field:')) return a.slice(6) === fx.field && fx.sur ? toggle('sur') : pickField(a.slice(6));
   if (a === 'fieldup' || a === 'fielddown') return pickField(names[(i + (a === 'fieldup' ? 1 : 9)) % 10]);
+  if (a === 'fs') return pickRate({0: 32, 32: 44, 44: 48, 48: 0}[fx.fs]);
   if (a === 'user') return pickField(fx.field, !fx.usr);
   if (a === 'spflat') {
     Object.assign(fx, {g0: 0, g1: 0, g2: 0, bass: 0, treb: 0, loud: false}); // every tone control of this machine, also the ones the graph does not show

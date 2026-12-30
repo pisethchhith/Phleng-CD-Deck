@@ -61,6 +61,7 @@ export const fx = Object.assign(
     peq: true,
     ...FREE,
     dim: false,
+    fs: 0, // the sampling frequency: 0 as the disc has it, or 32, 44, 48
     revpow: true,
     revon: false,
     revprog: 'Hall',

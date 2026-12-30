@@ -1,7 +1,7 @@
 // The side panel
 import {racks} from './artwork/art.js';
 import {canvas} from '../scene/textures.js';
-import {amp, BANDS3, bind, NAMES, pickField, pickRoom, preset, PROC, REV, STEP, TOG, toggle, TONE, upward} from './amplifier.js';
+import {amp, BANDS3, bind, NAMES, pickField, pickRate, pickRoom, preset, PROC, REV, STEP, TOG, toggle, TONE, upward} from './amplifier.js';
 import {codeOf, nameOf, singers} from './artwork/design.js';
 import {act} from './controls.js';
 import {$, clamp, mmss, node, store} from './helpers.js';
@@ -61,6 +61,7 @@ keys('revkey', ['revpow', 'revon']);
 for (const k of TOG) if ($('t-' + k)) $('t-' + k).onclick = () => act(k);
 $('knobs').innerHTML = sliders(['pre']);
 $('spflat').onclick = () => act('spflat');
+$('fs').onchange = e => pickRate(e.target.value);
 $('spknobs').innerHTML = sliders([...OWN, ...TONE]);
 $('peqknobs').innerHTML = sliders(BANDS3);
 $('revknobs').innerHTML = sliders(REV);

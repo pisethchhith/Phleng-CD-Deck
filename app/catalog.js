@@ -93,13 +93,18 @@ export const CATALOG = [
       [
         ['graph'],
         'The display',
-        'The line is the sound: flat means unchanged. In the room you can drag it with the mouse. The list beside it shows the ten rooms.'
+        'The line is the sound: flat means unchanged. Press EQ BAND and turn the two small knobs, and it bends. The list beside it shows the ten rooms.'
       ],
       [['pa', 'pb'], 'The two small knobs', 'They turn whatever row is lit beside them: room size and wall, your seat, or the equalizer.'],
       [
         ['main', 'second', 'band', 'slope'],
         'What the knobs turn',
         'MAIN PARAM is the room, EQ BAND the equalizer, SUB PARAM the rest. EQ SLOPE makes a band wide or narrow.'
+      ],
+      [
+        ['fs'],
+        'Sampling',
+        'Digital sound is measured many thousand times a second: 44,100 times on a CD, 48,000 on a DAT recorder, 32,000 on satellite radio. The lamp shows which it is. The button changes it: at 32 kHz the highest notes are gone.'
       ],
       [['dyn'], 'Dynamics', 'Makes quiet parts louder and loud parts softer. Good at night.'],
       [['vol'], 'Master volume', 'How loud everything is. It works even when the machine is off.'],
@@ -128,7 +133,7 @@ export const CATALOG = [
     how: [
       'Think of singing in a bathroom and then in a bedroom. The bathroom gives your voice back, the bedroom swallows it. This machine is the bathroom, as big as you like.',
       'REVERB TIME is how long the echo stays. DEPTH is how much of it you hear.',
-      'The rings in the blue window grow with the echo, like a stone thrown into water.'
+      'The window shows the echo itself: a quiet one lights only the middle ring, a loud one all of them. When the song stops, watch the light die away with it.'
     ],
     know: 'Made after the Pioneer SR-303, which made its echo with a chip. The older Pioneer SR-202 sent the music through real metal springs.',
     parts: [

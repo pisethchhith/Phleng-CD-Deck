@@ -2,13 +2,12 @@
 import {copy} from './displays.js';
 import {LAB} from '../scene/config.js';
 import {deck} from '../scene/index.js';
-import {N, OFF, pickField, put, show, toggle} from './amplifier.js';
+import {canvas} from '../scene/textures.js';
+import {N, show} from './amplifier.js';
 import {lampsOf} from './dot-letters.js';
-import {act} from './controls.js';
 import {$, clamp} from './helpers.js';
-import {fileSrc, live} from './sources.js';
-import {bandAt, FIELDS, hertz, knobOf, SLOPES, THIRDS} from './soundfield.js';
-import {fx, say, st} from './state.js';
+import {bandAt, FIELDS, hertz, SLOPES, THIRDS} from './soundfield.js';
+import {fx, st} from './state.js';
 import {src, yt} from './youtube.js';
 
 const WHITE = '#f1f3ff',
@@ -64,45 +63,6 @@ function dots(g, s, x, y, centre) {
 const print = (g, s) => (g.font = `700 ${s}px ${LAB}`); // the small words are fixed print, not lamps
 const X = f => 233 + ((Math.log(f) - Math.log(20)) / Math.log(1000)) * 1206,
   Y = v => 432 - clamp(v, -13, 13) * 12.1; // from +12 at the top of the scale to -12 at its foot
-/* A finger or the mouse on the display, 0 to 1 from its top left corner. On the graph the nearest band is taken and follows; a name in the list is that sound field */
-let held = false;
-export function touchGraph(u, v, start) {
-  if (u === null) return held && act('spflat'); // a double-click on the graph
-  const x = u * 2004,
-    y = v * 864;
-  if (start) {
-    held = false;
-    if (!fx.dsp) return say(OFF);
-    if (x > 1500 && y > 288 && y < 562) {
-      const n = names[Math.floor((y - 289) / 54.6) + (x > 1723 ? 5 : 0)];
-      return n === fx.field && fx.sur ? toggle('sur') : pickField(n);
-    }
-    held = x > 180 && x < 1495 && y > 215 && y < 650;
-    if (!held) return;
-    const far = b => Math.abs(X(hertz(fx['f' + b])) - x);
-    st.band = [0, 1, 2].reduce((a, b) => (far(b) < far(a) ? b : a));
-    return put('g' + st.band, fx['g' + st.band]); // only chosen: it moves when you do
-  }
-  if (!held) return;
-  const dB = (432 - y) / 12.1;
-  fx['f' + st.band] = clamp(Math.round(((x - 233) / 1206) * 90) / 90, 0, 1);
-  put('g' + st.band, Math.abs(dB) < 0.5 ? 0 : dB / 12); // it catches at zero
-}
-{
-  // the copy in the side panel, with the mouse; a finger there scrolls, and has the sliders below
-  const c = $('spview'),
-    at = (e, start) => {
-      const r = c.getBoundingClientRect();
-      touchGraph((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height, start);
-    };
-  c.addEventListener('pointerdown', e => {
-    if (e.pointerType !== 'mouse') return;
-    c.setPointerCapture(e.pointerId);
-    at(e, true);
-  });
-  c.addEventListener('pointermove', e => c.hasPointerCapture(e.pointerId) && (e.movementX || e.movementY) && at(e));
-  c.addEventListener('dblclick', () => touchGraph(null));
-}
 export function drawProcessor() {
   const {g, t} = deck.disp,
     now = performance.now(),
@@ -181,19 +141,48 @@ export function drawProcessor() {
   copy('spview');
 }
 
-/* How far the rings reach, 0 to 20: with the sound of the reverberation itself where it can be measured, else with its depth */
+/* The window, measured from film of the Pioneer SR-303: the rings never move. Light spreads over them from the middle outwards with the sound of the reverberation, up in a tenth of a second and
+   down in about one; the longer the reverberation time, the slower. Each ring: its size, its colour when it is quiet, its colour when it is lit */
+const RINGS = [
+    [0.97, '#22301c', '#8a8436'],
+    [0.87, '#2c3d1b', '#9b8c2f'],
+    [0.73, '#465822', '#b7ab42'],
+    [0.5, '#57682a', '#bdb748'],
+    [0.385, '#66752f', '#cfd860'],
+    [0.225, '#d0eb7e', '#e0ec74'],
+    [0.15, '#8fb257', '#acb649']
+  ],
+  rgb = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)),
+  mix = (a, b, k, dim = 1) => `rgb(${rgb(a).map((v, i) => Math.round((v + (rgb(b)[i] - v) * k) * dim))})`;
 const wave = new Float32Array(1024);
 let glow = 0;
 export function rings() {
-  const on = fx.revpow && fx.revon && !fx.direct,
-    heard = N?.heard && st.mode === 'play' && (src() === fileSrc || live.on);
-  let to = on ? 0.25 + fx.revmix * 0.5 : 0;
-  if (on && heard) {
+  const on = fx.revpow && fx.revon && !fx.direct;
+  let to = 0;
+  if (on && N?.heard) {
+    // listens to the echo itself, so it goes on glowing for a while after the music stops
     N.heard.getFloatTimeDomainData(wave);
-    to = clamp(1 + Math.log10(wave.reduce((m, v) => Math.max(m, Math.abs(v)), 1e-4) + 1e-4) / 2.2, 0.12, 1) * (0.45 + fx.revmix * 0.55);
+    const dB = 20 * Math.log10(wave.reduce((m, v) => Math.max(m, Math.abs(v)), 1e-5));
+    to = clamp((dB + 52) / 34, 0, 1) * (0.65 + fx.revmix * 0.5);
   }
-  glow += (to - glow) * (to > glow ? 0.5 : 0.12); // lights up at once, fades like a lamp
-  return [fx.revpow, on, Math.round(glow * 20), Math.round(fx.revtime * 20)].join();
+  glow += (Math.min(1, to) - glow) * (to > glow ? 0.5 : 0.2 - fx.revtime * 0.14);
+  return [fx.revpow, on, Math.round(glow * 48)].join();
+}
+/* The light around the lamp in the middle, painted once */
+const halo = canvas(1170, 420, true);
+{
+  halo.translate(612, 178);
+  halo.scale(1, 0.3);
+  const c = halo.createRadialGradient(0, 0, 60, 0, 0, 640);
+  for (const [at, a] of [
+    [0, 0.5],
+    [0.25, 0.26],
+    [0.6, 0.09],
+    [1, 0]
+  ])
+    c.addColorStop(at, `rgba(236,240,130,${a})`);
+  halo.fillStyle = c;
+  halo.fillRect(-612, -600, 1170, 1500);
 }
 export function drawRings() {
   const {g, t} = deck.rev,
@@ -202,37 +191,25 @@ export function drawRings() {
   g.fillStyle = '#04070b';
   g.fillRect(0, 0, 1170, 420);
   if (fx.revpow) {
-    const back = g.createLinearGradient(0, 0, 0, 420);
-    back.addColorStop(0, '#0b3a66');
-    back.addColorStop(0.55, '#1c78bd');
-    back.addColorStop(1, '#2f9be6');
-    g.fillStyle = back;
+    const far = n => (on ? clamp(glow * 8 - n, 0, 1) : 0), // how much of the light has reached the n-th ring from the middle
+      dim = on ? 1 : 0.42;
+    g.fillStyle = mix('#0f2a38', '#6b5a22', far(6.6), dim);
     g.fillRect(0, 0, 1170, 420);
-    g.save();
-    g.translate(585, 195);
-    g.scale(1, 0.32); // rings on water, seen from the side
-    const far = 120 + glow * 420;
-    if (on)
-      for (let i = 6; i >= 1; i--) {
-        const p = i / 6;
-        g.fillStyle = i % 2 ? `rgba(120, 128, 60, ${0.1 + 0.26 * (1 - p)})` : `rgba(10, 40, 66, ${0.3 + 0.2 * (1 - p)})`;
-        g.beginPath();
-        g.arc(0, 0, 84 + (far - 84) * p ** (1.3 - fx.revtime * 0.6), 0, 7); // a longer time spreads them out
-        g.fill();
-      }
-    g.lineWidth = 30;
-    g.strokeStyle = on ? '#f3f0a0' : '#7ba0a8';
-    g.shadowColor = '#fff7a8';
-    g.shadowBlur = on ? 26 : 0;
-    g.beginPath();
-    g.arc(0, 0, 68, 0, 7);
-    g.stroke();
-    g.fillStyle = '#0c2436';
-    g.shadowBlur = 0;
-    g.beginPath();
-    g.arc(0, 0, 53, 0, 7);
-    g.fill();
-    g.restore();
+    RINGS.forEach(([r, quiet, lit], i) => {
+      g.fillStyle = mix(quiet, lit, far(6 - i), dim);
+      g.beginPath();
+      g.ellipse(612, 150 + r * 57, r * 556, r * 158, 0, 0, 7); // seen from the side: a larger ring lies a little lower
+      g.fill();
+      if (i) return;
+      g.lineWidth = 4; // the blue glass shows at the edge
+      g.strokeStyle = '#3c6f7c66';
+      g.stroke();
+    });
+    g.globalCompositeOperation = 'lighter';
+    g.globalAlpha = on ? 0.25 + glow * 0.6 : 0.08;
+    g.drawImage(halo.canvas, 0, 0);
+    g.globalAlpha = 1;
+    g.globalCompositeOperation = 'source-over';
   }
   copy('revview');
 }

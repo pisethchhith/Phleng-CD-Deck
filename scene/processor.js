@@ -2,11 +2,11 @@
 import {brand, btn, GOLD, jack, K, knob, lamp, screen, unit, rear} from './machine-parts.js';
 import * as THREE from 'three';
 import {AMP, F, W} from './config.js';
-import {dark, M, mesh, quiet, rb, shell, silver} from './materials.js';
+import {dark, M, mesh, quiet, rb, shell, shiny, silver} from './materials.js';
 import {grain, tex} from './textures.js';
 
-const satin = M({color: '#35363b', metalness: 0.35, roughness: 0.5}),
-  key = M({color: '#5a5b62', metalness: 0.35, roughness: 0.42}),
+const satin = shiny({color: '#35363b', metalness: 0.6, roughness: 0.32}, 0.8),
+  key = shiny({color: '#5a5b62', metalness: 0.45, roughness: 0.32}),
   pit = M({color: '#050506', roughness: 0.6}),
   side = tex(grain('#4a1f16', '#1d0905', '#7a3d28'));
 side.rotation = Math.PI / 2; // the grain stands upright, as on the real side panels
@@ -43,6 +43,9 @@ press('dim', 'Dimmer: all the light displays darker or brighter', -1.68, 0.69, 0
   lamp(A, n, x, 1.38, '#ff3a1c', 0.011);
 });
 
+press('fs', 'Sampling frequency: as the disc has it, or 32, 44.1 or 48 kHz', -0.79, 1.37);
+text('SAMPLING', -0.79, 1.45, 0.03);
+
 /* along the top: what is switched on, and the sound field */
 [
   ['peq', 'PARAMETRIC EQ', 'Parametric equalizer on or off', 0.06],
@@ -73,7 +76,7 @@ export const disp = screen(
   2004,
   864,
   'graph',
-  'Drag the curve up, down or sideways. Double-click: flat. Click a room to hear it'
+  'The display. Press EQ BAND and turn the two small knobs to change the line'
 );
 quiet(mesh(rb(0.93, 0.76, 0.03, 0.012), satin, 0.71, 0.859, F, A.u));
 [
@@ -141,8 +144,8 @@ text('DIGITAL SIGNAL PROCESSOR   PHLENG SP-1000', 2.08, 0.06, 0.034, {align: 'ri
 text('MASTER VOLUME', 1.677, 1.5, 0.038);
 K.vol = knob(A, 'vol', 'Master volume', 1.677, 1.02, 0.283, 0.27, {
   pointer: '#c4ff3a',
-  skin: M({color: '#46474d', metalness: 0.6, roughness: 0.4}),
-  cap: M({color: '#606168', metalness: 0.75, roughness: 0.36})
+  skin: shiny({color: '#46474d', metalness: 0.7, roughness: 0.3}),
+  cap: shiny({color: '#606168', metalness: 0.85, roughness: 0.26})
 });
 quiet(mesh(new THREE.TorusGeometry(0.272, 0.006, 10, 96), silver, 0, 0, 0.281, K.vol)); // the bright edge of the knob
 text('MIN', 1.47, 0.69, 0.03);

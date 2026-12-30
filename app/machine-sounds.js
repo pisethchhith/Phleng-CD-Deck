@@ -1,6 +1,6 @@
 // The noises of the machine and its buttons
 import './stage.js';
-import {ac, amp, TOG} from './amplifier.js';
+import {ac, amp} from './amplifier.js';
 import {calm} from './helpers.js';
 import {live} from './sources.js';
 
@@ -16,8 +16,6 @@ const MECH = {
   hard3: [8.245, 0.13],
   up1: [8.495, 0.08],
   up2: [8.695, 0.09],
-  soft1: [8.905, 0.09],
-  soft2: [9.115, 0.08],
   snap: [9.315, 0.2],
   power: [9.635, 0.34],
   case: [0.245, 0.16],
@@ -36,37 +34,54 @@ const mech = fetch('assets/mech.mp3')
   })
   .catch(e => console.warn('No machine sounds:', e));
 let noises;
-export async function sound(kind) {
+const SOFT = {trayin: 0.5, trayout: 0.5}; // the motor of a real drawer is far quieter than its keys
+export async function sound(kind, key) {
   if (!ac || calm) return;
   const b = await (noises ??= mech.then(f => f && ac.decodeAudioData(f)));
   if (!b) return;
-  const s = new AudioBufferSourceNode(ac, {buffer: b});
-  s.connect(live.on ? live.dst : ac.destination);
-  s.start(0, ...MECH[kind]); // a shared tab is silent by itself, so then they go to the speaker window
+  const [at, long] = MECH[kind],
+    s = new AudioBufferSourceNode(ac, {buffer: b, playbackRate: key?.rate || 1}),
+    v = new GainNode(ac, {gain: (SOFT[kind] || 1) * (key ? 0.85 : 1)});
+  let n = s;
+  if (key) {
+    const cut = {type: 'highpass', frequency: key.low || 1100, Q: -3};
+    for (const o of [cut, cut, ...(key.tick ? [{type: 'peaking', frequency: 2250, Q: 1.6, gain: 9}] : [])])
+      n = n.connect(new BiquadFilterNode(ac, o));
+    v.gain.setTargetAtTime(0, ac.currentTime + 0.006, key.tick ? 0.004 : 0.005);
+  }
+  n.connect(v).connect(live.on ? live.dst : ac.destination);
+  s.start(0, at + (key?.skip || 0), long - (key?.skip || 0)); // a shared tab is silent by itself, so then they go to the speaker window
 }
-/* A button sounds twice, as on the machine: going down and coming back up. Each kind has its own recording, and takes turns between them, so quick presses don't sound copied. */
-const FEEL = {hard: ['hard1', 'hard2', 'hard3'], soft: ['soft1', 'soft2'], snap: ['snap'], power: ['power'], up: ['up1', 'up2']},
-  OF = {
-    power: 'power',
-    input: 'snap',
-    eqon: 'snap',
-    eqprev: 'snap',
-    eqnext: 'snap',
-    eqflat: 'snap',
-    rep: 'soft',
-    time: 'soft',
-    info: 'soft',
-    rand: 'soft'
-  };
+/* A button sounds twice, as on the machine: going down and coming back up. The keys of a Sony ES stack, measured from film: the big ones one tick near 2.2 kHz, the small ones brighter, from 3 to 8 kHz, and
+   all of them over in about ten milliseconds. The recordings had the hollow box of their own machine in them, near 430 Hz: that is filtered off, and the end is cut short. skip: to where it is struck.
+   They take turns, so quick presses don't sound copied. */
+const FEEL = {
+    big: [
+      ['snap', {tick: true, rate: 1.2}],
+      ['snap', {tick: true, rate: 1.28}],
+      ['snap', {tick: true, rate: 1.36}]
+    ],
+    small: [
+      ['hard2', {skip: 0.012}],
+      ['hard3', {skip: 0.019}],
+      ['hard1', {skip: 0.02}]
+    ],
+    power: [['power']],
+    up: [
+      ['up1', {rate: 1.2, low: 1400, skip: 0.011}],
+      ['up2', {rate: 1.2, low: 1400, skip: 0.011}]
+    ]
+  },
+  BIG = /^(play|pause|toggle|stop|prev|next|open|t?disc)?$/;
 let isDown = false;
 const click = k => {
   const l = FEEL[k];
   l.push(l.shift());
-  sound(l[0]);
+  sound(...l[0]);
 };
 export function press(a = '') {
   amp();
-  const k = OF[a] || (TOG.includes(a) ? 'snap' : /^t\d+$/.test(a) ? 'soft' : 'hard');
+  const k = a === 'power' ? 'power' : BIG.test(a) ? 'big' : 'small';
   isDown = k !== 'power';
   click(k);
 }

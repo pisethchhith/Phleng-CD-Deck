@@ -1,5 +1,5 @@
 // What a hi-fi component is made of: chassis, buttons, knobs, lamps, displays
-import {act, cap, dark, face, foot, lamps, M, mesh, pressers, quiet, rb, rose, shell, trim} from './materials.js';
+import {act, cap, dark, face, foot, glass, lamps, M, mesh, pressers, quiet, rb, rose, shell, trim} from './materials.js';
 import * as THREE from 'three';
 import {F, LAB, MARK, W} from './config.js';
 import {canvas, tex} from './textures.js';
@@ -216,16 +216,14 @@ export function screen(p, w, h, x, y, pw, ph, name, tip) {
     o = quiet(mesh(new THREE.PlaneGeometry(w, h), m, x, y, F + 0.013, p.u));
   o.receiveShadow = false;
   if (name) act(o, name, tip);
-  quiet(
-    mesh(
-      new THREE.PlaneGeometry(w + 0.04, h + 0.04),
-      M({color: '#000', transparent: true, opacity: 0.06, roughness: 0.06, clearcoat: 1, depthWrite: false}),
-      x,
-      y,
-      F + 0.018,
-      p.u
-    )
-  );
+  // the glass bulges a little: it stays flat, but reflects as if curved, so a window behind you is a thin streak that wanders and never a haze over the display
+  const pane = new THREE.PlaneGeometry(w + 0.04, h + 0.04, 24, 8),
+    {position: at, normal} = pane.attributes;
+  for (let i = 0; i < at.count; i++) {
+    const v = new THREE.Vector3((at.getX(i) / w) * 0.42, (at.getY(i) / h) * 0.16, 1).normalize();
+    normal.setXYZ(i, v.x, v.y, v.z);
+  }
+  quiet(mesh(pane, glass, x, y, F + 0.018, p.u)).receiveShadow = false;
   return {g, t, m};
 }
 export const jack = (p, x, y) => {

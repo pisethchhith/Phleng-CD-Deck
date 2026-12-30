@@ -180,6 +180,7 @@ setInterval(() => {
   const k = [st.i, st.loc, st.mode, st.rep, st.rand, st.disc?.id, st.view?.id].join();
   if (k !== seen) {
     seen = k;
+    reflect(); // another recording can have another sampling frequency
     facts();
     bar();
     $('p-toggle')
@@ -197,7 +198,7 @@ function frame(now) {
   const want = !calm && st.loc === 'in' && (st.mode === 'play' || st.mode === 'read') ? 9 : 0;
   spin += (want - spin) * Math.min(1, dt * (want ? 1.6 : 6));
   if (!st.view) S.spin += spin * dt;
-  push(now);
+  push(now, dt);
   let changed = false;
   if (now - tick >= TICK - 2) {
     tick = now - tick > 200 ? now : tick + TICK;

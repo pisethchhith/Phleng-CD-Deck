@@ -42,6 +42,8 @@ Object.assign(orbit, {
   dampingFactor: 0.06
 });
 orbit.target.set(0.98, 2.02, 0.1);
+/* What the shiny things of the hi-fi see of the room in front of them, where you are: a window with its cross, a lamp and the ceiling. Made once, so it costs nothing afterwards */
+export let gleam;
 {
   const env = new THREE.Scene();
   env.background = new THREE.Color('#1d1510');
@@ -53,14 +55,27 @@ orbit.target.set(0.98, 2.02, 0.1);
     m.position.set(x, y, z);
     m.lookAt(0, 0, 0);
     env.add(m);
+    return m;
   };
+  const made = blur => new THREE.PMREMGenerator(renderer).fromScene(env, blur).texture;
   box(9, 3, 1, 8, 3, '#ffe9cf', 5);
-  box(3, 6, -8, 2, 2, '#ffb566', 7);
+  const side = box(3, 6, -8, 2, 2, '#ffb566', 7);
   box(2, 7, 8, 3, 4, '#ffe3c4', 3);
-  box(18, 1, 0, 2.4, 10, '#fff1de', 2.2);
+  const strip = box(18, 1, 0, 2.4, 10, '#fff1de', 2.2);
   box(22, 9, 0, -5, 8, '#8d6b4c', 0.9);
-  scene.environment = new THREE.PMREMGenerator(renderer).fromScene(env, 0.03).texture;
+  scene.environment = made(0.03);
   scene.environmentIntensity = 0.8;
+  env.remove(strip);
+  side.material.color.multiplyScalar(0.35); // softer, or it covers a display you hold
+  /* you look down on the decks, so their fronts reflect the lower half of the room behind you: tall window doors, narrow enough that an edge of one always lies across a front. The lids reflect the wall */
+  for (let x = -7.6; x < 9; x += 3.1) {
+    const y = -0.6;
+    box(0.5, 9, x, y, 9, '#ffe9d0', 3.4).rotation.z = 0.16;
+    box(0.14, 9, x + 0.48, y, 9, '#ffe9d0', 2).rotation.z = 0.16;
+  }
+  box(24, 9, 0, 3, -9, '#a34a26', 0.45).lookAt(0, 3, 0);
+  for (const x of [-3, 0, 3]) box(2.2, 2.2, x, 4.4, -8.8, '#f3e6cf', 0.9).lookAt(x, 4.4, 0);
+  gleam = made(0.004);
 }
 export const key = new THREE.DirectionalLight('#ffe6c6', 2.1);
 key.position.set(4.5, 9, 7);
