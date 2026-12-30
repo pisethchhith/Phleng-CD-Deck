@@ -38,9 +38,8 @@ press('dim', 'Dimmer: all the light displays darker or brighter', -1.68, 0.69, 0
 
 /* along the top: what is switched on, and the sound field */
 [
-  ['peq', 'PARAMETRIC EQ', 'Parametric equalizer on or off', -0.1],
-  ['dyn', 'DYNAMICS', 'Dynamics: quiet parts louder, loud parts softer', 0.18],
-  ['sur', 'SURROUND', 'Sound field on or off', 0.436]
+  ['peq', 'PARAMETRIC EQ', 'Parametric equalizer on or off', 0.06],
+  ['dyn', 'DYNAMICS', 'Dynamics: quiet parts louder, loud parts softer', 0.38]
 ].forEach(([n, l, t, x]) => {
   press(n, t, x, 1.37);
   lamp(A, n, x - 0.115, 1.37, '#ff3018', 0.013);
@@ -103,7 +102,7 @@ quiet(mesh(new THREE.BoxGeometry(W - 0.03, 0.13, 0.012), pit, 0, 0.408, F, A.u))
     ['Live concert', 'LIVE'],
     ['Theater', 'THEATER'],
     ['Surround', 'SURR']
-  ].map(([f, l]) => ['field:' + f, l, `Sound field: ${f}`])
+  ].map(([f, l]) => ['field:' + f, l, `Sound field: ${f}. Press it again to switch it off`])
 ].forEach(([n, l, t], i) => {
   const x = -1.459 + 0.0938 + i * 0.1876;
   press(n, t, x, 0.41, 0.17, 0.085);
@@ -123,7 +122,11 @@ text('DIGITAL SIGNAL PROCESSOR   PHLENG SP-1000', 2.08, 0.06, 0.034, {align: 'ri
 
 /* right: the big volume knob with its lit pointer, and muting */
 text('MASTER VOLUME', 1.677, 1.5, 0.038);
-K.vol = knob(A, 'vol', 'Master volume', 1.677, 1.02, 0.283, 0.27, {pointer: '#c4ff3a', skin: M({color: '#46474d', metalness: 0.6, roughness: 0.4}), cap: M({color: '#606168', metalness: 0.75, roughness: 0.36})});
+K.vol = knob(A, 'vol', 'Master volume', 1.677, 1.02, 0.283, 0.27, {
+  pointer: '#c4ff3a',
+  skin: M({color: '#46474d', metalness: 0.6, roughness: 0.4}),
+  cap: M({color: '#606168', metalness: 0.75, roughness: 0.36})
+});
 quiet(mesh(new THREE.TorusGeometry(0.272, 0.006, 10, 96), silver, 0, 0, 0.281, K.vol)); // the bright edge of the knob
 text('MIN', 1.47, 0.69, 0.03);
 text('MAX', 1.885, 0.69, 0.03);

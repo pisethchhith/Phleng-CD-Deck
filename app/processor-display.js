@@ -168,17 +168,17 @@ export function drawRings() {
     on = fx.revpow && fx.revon && !fx.direct;
   t.needsUpdate = true;
   g.fillStyle = '#04070b';
-  g.fillRect(0, 0, 1152, 324);
+  g.fillRect(0, 0, 1170, 420);
   if (fx.revpow) {
-    const back = g.createLinearGradient(0, 0, 0, 324);
+    const back = g.createLinearGradient(0, 0, 0, 420);
     back.addColorStop(0, '#0b3a66');
     back.addColorStop(0.55, '#1c78bd');
     back.addColorStop(1, '#2f9be6');
     g.fillStyle = back;
-    g.fillRect(0, 0, 1152, 324);
+    g.fillRect(0, 0, 1170, 420);
     g.save();
-    g.translate(576, 150);
-    g.scale(1, 0.27); // rings on water, seen from the side
+    g.translate(585, 195);
+    g.scale(1, 0.32); // rings on water, seen from the side
     const far = 120 + glow * 420;
     if (on)
       for (let i = 6; i >= 1; i--) {

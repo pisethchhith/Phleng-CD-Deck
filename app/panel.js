@@ -1,7 +1,7 @@
 // The side panel
 import {racks} from './artwork/art.js';
 import {canvas} from '../scene/textures.js';
-import {amp, BANDS3, bind, NAMES, pickField, pickRoom, preset, PROC, REV, STEP, TOG, TONE, upward} from './amplifier.js';
+import {amp, BANDS3, bind, NAMES, pickField, pickRoom, preset, PROC, REV, STEP, TOG, toggle, TONE, upward} from './amplifier.js';
 import {codeOf, nameOf, singers} from './artwork/design.js';
 import {act} from './controls.js';
 import {$, clamp, mmss, node, store} from './helpers.js';
@@ -54,9 +54,9 @@ const key = k => `<button class="key" type="button" id="t-${k}">${NAMES[k]}</but
       .join('');
 const keys = (id, l) => ($(id).innerHTML = l.map(key).join(''));
 keys('toggles', ['eqon']);
-keys('spkeys', ['dsp', ...PROC, 'mute']);
+keys('spkeys', ['dsp', ...PROC.filter(k => k !== 'sur'), 'mute']);
 keys('revkey', ['revpow', 'revon']);
-for (const k of TOG) $('t-' + k).onclick = () => act(k);
+for (const k of TOG) if ($('t-' + k)) $('t-' + k).onclick = () => act(k);
 $('knobs').innerHTML = sliders(['pre']);
 $('spknobs').innerHTML = sliders([...OWN, ...TONE]);
 $('peqknobs').innerHTML = sliders(BANDS3);
@@ -64,7 +64,7 @@ $('revknobs').innerHTML = sliders(REV);
 for (const r of document.querySelectorAll('[id$=knobs] input')) bind(r.id.slice(2), r);
 for (const [id, l, f] of [
   ['revprog', PROGRAMS, pickRoom],
-  ['field', FIELDS, n => (fx.dsp ? pickField(n) : act('fieldup'))]
+  ['field', {Off: 0, ...FIELDS}, n => (!fx.dsp ? act('fieldup') : n !== 'Off' ? pickField(n) : fx.sur && toggle('sur'))]
 ]) {
   $(id).append(...Object.keys(l).map(n => node('option', {value: n, textContent: n})));
   $(id).onchange = e => f(e.target.value);

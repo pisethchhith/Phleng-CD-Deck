@@ -239,7 +239,7 @@ export function reflect() {
   for (let i = 0; i < 4; i++) S.led['row' + i] = fx.dsp && st.page === i;
   for (const f in FIELDS) S.led['field:' + f] = fx.dsp && fx.sur && fx.field === f;
   $('revprog').value = fx.revprog;
-  $('field').value = fx.field;
+  $('field').value = fx.sur ? fx.field : 'Off';
   deck.dim(fx.dim);
   const angle = k => (upward(k) ? 2.35 - fx[k] * 4.7 : -fx[k] * 2.35);
   for (const k of ALL) {
@@ -277,7 +277,7 @@ export const PROC = ['peq', 'sur', 'direct', 'mono', 'sub', 'loud', 'lim'], // s
     eqon: 'Equalizer power',
     dsp: 'Processor power',
     peq: 'Parametric EQ',
-    sur: 'Surround',
+    sur: 'Sound field',
     size: 'Room size',
     wall: 'Wall',
     seat: 'Seat',

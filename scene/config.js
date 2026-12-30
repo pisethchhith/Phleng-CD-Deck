@@ -8,9 +8,10 @@ export const BANDS = [31, 63, 87, 125, 175, 250, 350, 500, 700, 1000, 1400, 2000
 export const hz = f => (f < 1000 ? String(f) : f / 1000 + 'k');
 export const W = 4.3,
   F = 1.8,
-  AMP = [0.15, 1.6],
-  EQ = [1.9, 1.3],
-  CD = [3.35, 1.1];
+  REVERB = [0.15, 0.9], // the stack from below: where each machine stands and how high it is
+  AMP = [1.2, 1.6],
+  EQ = [2.95, 1.3],
+  CD = [4.4, 1.1];
 export const RX = 3.52,
   RTOP = 2.98,
   PER = 12,
@@ -29,7 +30,7 @@ export const ROOMS = {
     key: ['#ffe6cb', 1.35],
     lamp: ['#ffb57a', 13],
     wash: 0.3,
-    view: [13.6, 12.6, 2.5, 1.2],
+    view: [13.6, 13.6, 3, 1.2],
     sides: [1, 1]
   },
   vintage: {
@@ -46,7 +47,7 @@ export const ROOMS = {
 
 /* Cameras, as in a driving game: how much of the scene is in the picture (width, height, the height it looks at), how far you may zoom out, and the lens. Each starts from its own side (x, y, z towards the camera) and you look around freely from there; Normal is the view of the room itself */
 export const SHOTS = {
-  close: {name: 'Close-up', view: [11, 7, 1.75, 2.2, 25], from: [0, 0.071, 1]},
+  close: {name: 'Close-up', view: [11, 7.7, 2.15, 2.2, 25], from: [0, 0.071, 1]},
   normal: {name: 'Normal', from: [-0.2, 0.27, 1]},
   wide: {name: 'Wide', view: [27, 19, 3.4, 1.15, 42], from: [-0.2, 0.27, 1]}
 };

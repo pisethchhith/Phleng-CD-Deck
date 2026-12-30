@@ -156,7 +156,7 @@ export function buildModern() {
     put(cushion(w, h, d, r, puff), cloth, x, y, z, chair).rotation.x = lean;
   for (const x of [-1.7, 1.7]) for (const z of [-1.45, 1.5]) put(new THREE.CylinderGeometry(0.1, 0.06, 0.66, 24), black, x, 0.33, z, chair);
   const lath = M({map: walnut.map, color: '#e8cda8', roughness: 0.5});
-  for (let i = 0; i < 3; i++) framed(H, put, i, lath, MID + (i - 1) * 3.45, 6.95, BACK + 0.02);
+  for (let i = 0; i < 3; i++) framed(H, put, i, lath, MID + (i - 1) * 3.45, 7.95, BACK + 0.02);
   under(H, MID, FL + 0.012, 0.3, 15, 7.4, 0.72);
   under(H, -7.35, FL + 0.014, -0.5, 3.4, 3.4, 0.7);
   under(H, 9.35, FL + 0.014, -0.5, 3.8, 3.8, 0.7);
