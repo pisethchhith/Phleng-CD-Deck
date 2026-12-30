@@ -71,8 +71,8 @@ const num = (g, s, x, y, w, h) => {
   }
 };
 export const font = (g, s, w = 600) => {
-  g.font = `${w} ${s}px ${KH}`;
-}; // solid strokes: a dot font falls apart when the display is seen from the room
+  g.font = `${w} ${s}px Display,${KH}`;
+}; // the display's own digital letters (see style.css); they have no Khmer, which falls back to the Khmer font
 export function fit(g, s, x, y, max, size, w = 500) {
   font(g, size, w);
   const m = g.measureText(s).width;

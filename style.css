@@ -1,4 +1,21 @@
 /* The panel is another component of the stack: black faceplate, smoked-glass displays, hardware keys. */
+/* The letters of the light displays, like the text line of a Sony deck of the 80s and 90s: Jersey 20 by Sarah Cadigan-Fried (SIL Open Font License), enlarged to the size of the Khmer beside it. Its zero has no slash: a small one would read as an 8 */
+@font-face {
+  font-family: 'Display';
+  font-weight: 100 900;
+  font-display: swap;
+  size-adjust: 122%;
+  src: url('https://fonts.gstatic.com/s/jersey20/v4/ZgNRjP1ON6jeW4D12z3spUXrD4k.woff2') format('woff2');
+  unicode-range: U+0100-02BA, U+1E00-1E9F, U+1EF2-1EFF;
+}
+@font-face {
+  font-family: 'Display';
+  font-weight: 100 900;
+  font-display: swap;
+  size-adjust: 122%;
+  src: url('https://fonts.gstatic.com/s/jersey20/v4/ZgNRjP1ON6jeW4D12z3sq0Xr.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0152-0153, U+2010-2027, U+2030-205E, U+20AC, U+2122, U+2212;
+}
 :root {
   color-scheme: dark;
   --face: #17191b;
@@ -12,7 +29,7 @@
   --ink: #e6e9ea;
   --dim: #a9b0b3;
   --edge: #000;
-  --vfd: 'Kantumruy Pro', system-ui, sans-serif;
+  --vfd: Display, 'Kantumruy Pro', monospace;
   --ui: 'Kantumruy Pro', system-ui, sans-serif;
   --label: 'Archivo Narrow', 'Kantumruy Pro', sans-serif;
 }

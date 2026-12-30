@@ -191,7 +191,8 @@ const fonts = Promise.all(
     '400 20px Moul',
     '600 20px "Archivo Narrow"',
     '700 20px "Archivo Narrow"',
-    '400 20px Michroma'
+    '400 20px Michroma',
+    '400 20px Display'
   ].map(f => document.fonts.load(f, 'Aក'))
 ).catch(() => {});
 (async () => {
