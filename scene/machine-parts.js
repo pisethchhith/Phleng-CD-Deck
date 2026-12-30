@@ -1,0 +1,149 @@
+// What a hi-fi component is made of: chassis, buttons, knobs, lamps, displays
+import {act, cap, dark, face, foot, lamps, M, mesh, pressers, quiet, rb, rose, shell, trim} from './materials.js';
+import * as THREE from 'three';
+import {F, LAB, MARK, W} from './config.js';
+import {canvas, tex} from './textures.js';
+import {scene} from './view.js';
+
+/* ---------- building blocks for a component ---------- */
+export function unit([y, h], wood) {
+  const u = new THREE.Group();
+  u.position.y = y;
+  scene.add(u);
+  mesh(rb(W, h, 0.14, 0.012), face, 0, h / 2, F - 0.07, u);
+  mesh(new THREE.BoxGeometry(W - 0.02, h - 0.04, 0.05), shell, 0, h / 2, F - 3.4, u);
+  if (wood) for (const s of [-1, 1]) mesh(rb(0.16, h + 0.02, 3.5, 0.02), rose, s * (W / 2 + 0.082), h / 2, F - 1.72, u);
+  else for (const s of [-1, 1]) mesh(new THREE.BoxGeometry(0.04, h - 0.03, 3.4), shell, s * (W / 2 - 0.03), h / 2, F - 1.75, u);
+  for (const x of [-1.72, 1.72])
+    for (const z of [1.4, -1.3]) {
+      mesh(new THREE.CylinderGeometry(0.23, 0.23, 0.1, 48), foot, x, -0.06, z, u);
+      mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.15, 48), foot, x, -0.075, z, u);
+    }
+  const g = canvas(2580, Math.round(h * 600)),
+    t = tex(g),
+    sheet = quiet(
+      mesh(
+        new THREE.PlaneGeometry(W, h),
+        new THREE.MeshBasicMaterial({map: t, transparent: true, depthWrite: false, toneMapped: false}),
+        0,
+        h / 2,
+        F + 0.003,
+        u
+      )
+    );
+  sheet.receiveShadow = false;
+  const items = [],
+    label = (s, x, y, size = 0.045, o = {}) => items.push({s, x, y, size: size < 0.06 ? size * 1.45 : size * 1.15, ...o}); // printed larger than on a real machine, so that it can be read from the room
+  return {
+    u,
+    h,
+    label,
+    line: (x1, y1, x2, y2) => items.push({l: [x1, y1, x2, y2]}),
+    paint() {
+      const X = x => (x + W / 2) * 600,
+        Y = y => (h - y) * 600;
+      g.clearRect(0, 0, 2580, h * 600);
+      g.textBaseline = 'middle';
+      for (const i of items) {
+        if (i.l) {
+          g.strokeStyle = '#000';
+          g.lineWidth = 9;
+          g.beginPath();
+          g.moveTo(X(i.l[0]), Y(i.l[1]));
+          g.lineTo(X(i.l[2]), Y(i.l[3]));
+          g.stroke();
+          g.strokeStyle = '#ffffff30';
+          g.lineWidth = 2;
+          g.translate(0, 6);
+          g.stroke();
+          g.translate(0, -6);
+          continue;
+        }
+        g.save();
+        g.translate(X(i.x), Y(i.y));
+        if (i.wide) g.scale(i.wide, 1);
+        g.textAlign = i.align || 'center';
+        g.fillStyle = i.c || '#fbf6ee';
+        g.font = `${i.w || 700} ${i.size * 600}px ${i.f || LAB}`;
+        g.fillText(i.s, 0, 0);
+        g.restore();
+      }
+      t.needsUpdate = true;
+    }
+  };
+}
+const badge = (p, x, y) => {
+  quiet(mesh(new THREE.RingGeometry(0.018, 0.052, 40), foot, x, y, F + 0.006, p.u));
+  quiet(mesh(new THREE.CircleGeometry(0.009, 20), foot, x, y, F + 0.006, p.u));
+};
+export const GOLD = '#d3a45c',
+  brand = p => {
+    const y = p.h - (p.h < 1.2 ? 0.085 : 0.13);
+    p.label('PHLENG', -1.88, y, p.h < 1.2 ? 0.074 : 0.092, {f: MARK, w: 400, align: 'left', c: '#f2eee8'});
+    badge(p, -1.96, y);
+  };
+export const btn = (p, name, tip, x, y, w, h, m = trim) => {
+  quiet(mesh(rb(w + 0.024, h + 0.024, 0.016, 0.006), dark, x, y, F, p.u));
+  const b = act(mesh(rb(w, h, 0.06, 0.01), m, x, y, F + 0.022, p.u), name, tip);
+  b.userData.z = b.position.z;
+  pressers.push(b);
+  return b;
+};
+export const lamp = (p, id, x, y, c = '#ff3a1c', r = 0.016) => {
+  const m = new THREE.MeshStandardMaterial({color: '#1c0906', emissive: c, emissiveIntensity: 0});
+  quiet(mesh(new THREE.SphereGeometry(r, 12, 10), m, x, y, F + 0.006, p.u));
+  lamps[id] = m;
+};
+export function knob(p, name, tip, x, y, r, d) {
+  quiet(mesh(new THREE.CylinderGeometry(r * 1.14, r * 1.14, 0.016, 64).rotateX(Math.PI / 2), dark, x, y, F, p.u));
+  const k = new THREE.Group();
+  k.position.set(x, y, F);
+  p.u.add(k);
+  const n = Math.max(24, Math.round(r * 240)),
+    s = new THREE.Shape();
+  for (let i = 0; i < n * 2; i++) {
+    const a = (i / n) * Math.PI,
+      q = r - (i % 2 ? 0.007 : 0);
+    s.lineTo(Math.cos(a) * q, Math.sin(a) * q);
+  }
+  const b = mesh(new THREE.ExtrudeGeometry(s, {depth: d, bevelSize: 0.008, bevelThickness: 0.01, bevelSegments: 2}), trim, 0, 0, 0, k);
+  quiet(mesh(new THREE.CircleGeometry(r * 0.93, 64), cap, 0, 0, d + 0.012, k));
+  quiet(
+    mesh(
+      new THREE.BoxGeometry(Math.max(0.012, r * 0.06), r * 0.42, 0.008),
+      new THREE.MeshBasicMaterial({color: '#f4eee4'}),
+      0,
+      r * 0.68,
+      d + 0.014,
+      k
+    )
+  );
+  act(b, name, tip);
+  b.userData.knob = name;
+  return k;
+}
+export function screen(p, w, h, x, y, pw, ph, name, tip) {
+  quiet(mesh(rb(w + 0.07, h + 0.07, 0.02, 0.008), dark, x, y, F, p.u));
+  const g = canvas(pw, ph, true),
+    t = tex(g),
+    o = quiet(mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({map: t, toneMapped: false}), x, y, F + 0.013, p.u));
+  o.receiveShadow = false;
+  if (name) act(o, name, tip);
+  quiet(
+    mesh(
+      new THREE.PlaneGeometry(w + 0.04, h + 0.04),
+      M({color: '#000', transparent: true, opacity: 0.06, roughness: 0.06, clearcoat: 1, depthWrite: false}),
+      x,
+      y,
+      F + 0.018,
+      p.u
+    )
+  );
+  return {g, t};
+}
+export const jack = (p, x, y) => {
+  const o = quiet(mesh(new THREE.TorusGeometry(0.05, 0.014, 12, 32), foot, x, y, F + 0.01, p.u));
+  quiet(mesh(new THREE.CircleGeometry(0.045, 24), dark, x, y, F + 0.008, p.u));
+  return o;
+};
+export const K = {};

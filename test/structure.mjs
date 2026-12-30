@@ -1,0 +1,6 @@
+// node --experimental-vm-modules test/structure.mjs : the files fit together. Each name a file takes from another one exists there (nothing is run), and index.html fetches every file early
+import fs from 'fs'; import assert from 'assert'; import path from 'path'; import vm from 'vm';
+const root = new URL('..', import.meta.url), read = f => fs.readFileSync(new URL(f, root), 'utf8'), files = ['app', 'scene'].flatMap(d => fs.readdirSync(new URL(d, root), {recursive: true}).filter(f => f.endsWith('.js')).map(f => d + '/' + f.replaceAll('\\', '/')));
+const listed = [...read('index.html').matchAll(/modulepreload" href="((?:app|scene)[^"]+)"/g)].map(m => m[1]); assert.deepEqual(listed.sort(), [...files].sort(), 'the modulepreload list in index.html');
+const made = new Map(), library = new vm.SyntheticModule(['OrbitControls', 'Reflector', 'RoundedBoxGeometry'], () => {}), get = f => { if (!made.has(f)) made.set(f, new vm.SourceTextModule(read(f), {identifier: f})); return made.get(f); };
+await get('app/main.js').link((to, from) => to[0] === '.' ? get(path.posix.join(path.posix.dirname(from.identifier), to)) : library); assert.deepEqual(files.filter(f => !made.has(f)), [], 'files nobody uses'); console.log('structure:', files.length, 'files fit together');

@@ -1,0 +1,64 @@
+// The equalizer
+import './amplifier.js';
+import * as THREE from 'three';
+import {BANDS, EQ, F, hz, W} from './config.js';
+import {brand, btn, GOLD, K, knob, lamp, screen, unit} from './machine-parts.js';
+import {act, caps, dark, mesh, quiet, rb, shell, trim} from './materials.js';
+
+/* ---------- equalizer, on the twin-door chassis from the photo ---------- */
+export const E = unit(EQ, true);
+brand(E);
+mesh(new THREE.BoxGeometry(W, 0.04, 3.4), shell, 0, E.h - 0.03, -0.02, E.u);
+E.line(-0.68, 0, -0.68, E.h);
+E.line(0.84, 0, 0.84, E.h);
+E.label('GRAPHIC EQUALIZER', -0.95, 1.17, 0.042, {c: GOLD});
+E.label('DIGITAL SIGNAL PROCESSOR', 1.5, 1.17, 0.042, {c: GOLD});
+export const EY = 0.6,
+  ET = 0.29; // slider centre and half travel
+BANDS.forEach((f, i) => {
+  const x = i < 9 ? -1.96 + i * 0.147 : 0.965 + (i - 9) * 0.138;
+  quiet(mesh(rb(0.035, ET * 2 + 0.1, 0.012, 0.005), dark, x, EY, F, E.u));
+  const c = act(mesh(rb(0.098, 0.058, 0.1, 0.012), trim, x, EY, F + 0.06, E.u), 'eq' + i, `${hz(f)} Hz`.replace('k Hz', ' kHz'));
+  c.userData.knob = 'eq' + i;
+  caps.push(c);
+  quiet(mesh(new THREE.BoxGeometry(0.098, 0.01, 0.004), new THREE.MeshBasicMaterial({color: '#f4eee4'}), 0, 0, 0.051, c));
+  const grab = quiet(
+    act(
+      mesh(
+        new THREE.PlaneGeometry(0.137, ET * 2 + 0.2),
+        new THREE.MeshBasicMaterial({transparent: true, opacity: 0, depthWrite: false}),
+        x,
+        EY,
+        F + 0.12,
+        E.u
+      ),
+      'eq' + i,
+      c.userData.tip
+    )
+  );
+  grab.receiveShadow = false;
+  grab.userData.knob = 'eq' + i; // wide enough for a finger
+  E.label(hz(f), x, 0.16, 0.04);
+  for (const [v, s] of [
+    [1, '+15'],
+    [0, '0'],
+    [-1, '-15']
+  ]) {
+    E.label('–', x - 0.055, EY + v * ET, 0.034, {c: '#8f8780'});
+    if (i === 0 || i === 9) E.label(s, x - 0.078, EY + v * ET, 0.03, {align: 'right'});
+  }
+});
+export const spec = screen(E, 1.4, 0.66, 0.08, 0.925, 1400, 660);
+[
+  ['eqon', 'EQ', 'Equalizer on or off', -0.47],
+  ['eqprev', '◀ PRESET', 'Previous preset', -0.2],
+  ['eqnext', 'PRESET ▶', 'Next preset', 0.07],
+  ['eqflat', 'FLAT', 'Set all bands flat', 0.34]
+].forEach(([n, l, t, x]) => {
+  btn(E, n, t, x, 0.5, 0.23, 0.09);
+  E.label(l, x, 0.405, 0.036);
+});
+lamp(E, 'eqon', -0.625, 0.5, '#ff3a1c', 0.012);
+K.pre = knob(E, 'pre', 'Input level', 0.64, 0.4, 0.095, 0.12);
+E.label('INPUT LEVEL', 0.64, 0.235, 0.036);
+E.label('EQUALIZER  PHLENG EQ-18', 0.78, 0.08, 0.044, {align: 'right'});

@@ -1,7 +1,5 @@
 // node test/places.mjs : where CDs stand on the shelf and in the cabinet
-import fs from 'fs'; import assert from 'assert';
-const read = f => fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8'), cut = (js, a, b) => js.slice(js.indexOf(a), js.indexOf(b, js.indexOf(a))).replace(/export /g, '');
-const {makeRoom} = new Function(cut(read('scene.js'), 'export const rowOf', 'export function createScene') + ';return {makeRoom}')(), settle = new Function(cut(read('deck.js'), 'export function settle', '\n') + '\n;return settle')();
+import assert from 'assert'; import {makeRoom} from '../scene/config.js'; import {settle} from '../app/order.js';
 const go = (at, me, to) => { const l = at.map(a => ({at: a})); makeRoom(l, l[me], to); assert.equal(new Set(l.map(x => x.at)).size, l.length, 'two CDs in one place'); return l.map(x => x.at).join(); };
 assert.equal(go([0, 1, 2, 3], 0, 2), '2,0,1,3', 'moves up towards the place it left'); assert.equal(go([0, 1, 2], 0, 9), '9,1,2', 'a free place moves nobody'); assert.equal(go([0, 24, 25], 0, 24), '24,25,26', 'the row in the cabinet makes room');
 assert.equal(go([0, ...Array.from({length: 15}, (_, i) => 24 + i)], 0, 30).split(',').filter(x => x === '0').length, 1, 'a full compartment changes one CD for the other'); assert.equal(go([0, 38, 39], 0, 38), '38,37,39', 'never pushed through the divider');

@@ -1,0 +1,150 @@
+// The CD player and its tray
+import './equalizer.js';
+import * as THREE from 'three';
+import {CD, F, LAB, MARK, W} from './config.js';
+import {brand, btn, GOLD, jack, screen, unit} from './machine-parts.js';
+import {act, dark, face, mesh, quiet, rb, shell, trim} from './materials.js';
+import {canvas, tex} from './textures.js';
+
+/* ---------- CD player, tray on the left, display on the right ---------- */
+export const TX = -0.98,
+  TY = 0.7,
+  C = unit(CD, false),
+  cd = C.u;
+brand(C);
+mesh(new THREE.BoxGeometry(W - 0.06, 0.5, 3.3), shell, 0, 0.27, -0.08, cd);
+quiet(mesh(new THREE.BoxGeometry(W - 0.1, 0.02, 3.2), dark, 0, 0.53, 0, cd));
+{
+  // a plain steel lid, as on a real player: cooling slots at the back and a screw in each corner
+  mesh(new THREE.BoxGeometry(W, 0.04, 3.32), shell, 0, C.h - 0.03, 0.06, cd);
+  for (let r = 0; r < 2; r++)
+    for (let i = 0; i < 22; i++)
+      quiet(mesh(new THREE.BoxGeometry(0.035, 0.006, 0.3), dark, -1.05 + i * 0.1, C.h - 0.0085, -1.1 + r * 0.42, cd));
+  for (const x of [-1.98, 1.98])
+    for (const z of [-1.42, 1.5]) {
+      quiet(mesh(new THREE.CylinderGeometry(0.04, 0.045, 0.014, 24), trim, x, C.h - 0.005, z, cd));
+      quiet(mesh(new THREE.BoxGeometry(0.055, 0.003, 0.009), dark, x, C.h + 0.003, z, cd)).rotation.y = x + z;
+    }
+}
+C.line(-2.15, 0.36, 0.2, 0.36);
+C.line(0.2, 0.36, 0.2, 0);
+quiet(mesh(rb(1.66, 0.48, 0.012, 0.004), dark, TX, TY, F, cd));
+btn(C, 'power', 'Power', -1.85, 0.2, 0.26, 0.12);
+C.label('POWER', -1.85, 0.09, 0.036);
+C.label('4 TIMES OVERSAMPLING', -0.62, 0.25, 0.042, {c: GOLD});
+C.label('CD-257', -0.62, 0.15, 0.085, {c: GOLD, w: 700});
+if (window.CDLOGO) {
+  // what it plays: the disc logo, printed on the front the way disc players do it
+  const m = new THREE.MeshBasicMaterial({transparent: true, depthWrite: false, toneMapped: false, opacity: 0}),
+    pic = quiet(mesh(new THREE.PlaneGeometry(0.164, 0.1), m, -1.5, 0.185, F + 0.004, cd));
+  pic.receiveShadow = false;
+  new THREE.TextureLoader().load(window.CDLOGO, t => {
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = 8;
+    m.map = t;
+    m.opacity = 1;
+    m.needsUpdate = true;
+    pic.scale.x = t.image.width / t.image.height / 1.64;
+  });
+}
+C.label(window.CDLOGO ? '' : 'CD   MP3   FLAC   YOUTUBE', -1.4, 0.185, 0.045);
+C.label('COMPATIBLE WITH', window.CDLOGO ? -1.5 : -1.4, 0.27, 0.024);
+export const vfd = screen(C, 1.24, 0.46, 0.72, 0.74, 1488, 552, 'time', 'Elapsed or remaining time');
+C.label('CUSTOM FILE', 0.12, 1.03, 0.042, {align: 'left'});
+C.label('COMPACT DISC PLAYER  PHLENG CD-257', 2.02, 1.04, 0.042, {align: 'right'});
+for (let i = 0; i < 20; i++) {
+  const x = 1.47 + (i % 5) * 0.098,
+    y = 0.91 - ((i / 5) | 0) * 0.115;
+  btn(C, 't' + (i + 1), `Track ${i + 1}`, x, y, 0.07, 0.045);
+  C.label(i + 1, x, y + 0.05, 0.034);
+}
+[
+  ['rep', 'REPEAT', 'Repeat', 0.91],
+  ['time', 'TIME', 'Elapsed or remaining time', 0.74],
+  ['info', 'INFO', 'Show or hide the disc panel', 0.57],
+  ['rand', 'SHUFFLE', 'Shuffle', 0.4]
+].forEach(([n, l, t, y]) => {
+  btn(C, n, t, 2.04, y, 0.1, 0.05);
+  C.label(l, 2.04, y + 0.062, 0.034);
+});
+[
+  ['open', '⏏', 'Open or close the tray', 0.37, 0.24],
+  ['play', '▶', 'Play', 0.7, 0.36],
+  ['pause', '❚❚', 'Pause', 1.0, 0.19],
+  ['stop', '■', 'Stop', 1.22, 0.19],
+  ['prev', '◀◀', 'Previous track', 1.5, 0.2],
+  ['next', '▶▶', 'Next track', 1.73, 0.2]
+].forEach(([n, l, t, x, w]) => {
+  btn(C, n, t, x, 0.16, w, 0.14);
+  C.label(l, x, 0.285, 0.05, {f: 'system-ui,sans-serif'});
+});
+jack(C, 2.03, 0.17);
+C.label('PHONES', 2.03, 0.27, 0.034);
+
+export const tray = new THREE.Group();
+cd.add(tray);
+{
+  act(mesh(rb(1.58, 0.4, 0.05, 0.01), face, TX, TY + 0.015, F + 0.012, tray), 'open', 'Open or close the tray');
+  const g = canvas(1000, 250),
+    t = tex(g);
+  tray.userData.paint = () => {
+    g.clearRect(0, 0, 1000, 250);
+    g.textAlign = 'center';
+    g.fillStyle = '#c9c2ba';
+    g.font = `700 64px ${LAB}`;
+    g.lineWidth = 7;
+    g.strokeStyle = '#c9c2ba';
+    for (const r of [34, 11]) {
+      g.beginPath();
+      g.arc(342, 84, r, 0, 7);
+      g.stroke();
+    }
+    g.lineWidth = 4;
+    g.beginPath();
+    g.arc(342, 84, 23, -1.3, 0.2);
+    g.stroke();
+    g.font = `400 34px ${MARK}`;
+    g.textAlign = 'left';
+    g.fillText('PHLENG', 396, 86);
+    g.textAlign = 'center';
+    g.font = `600 27px ${LAB}`;
+    g.fillText('DIGITAL DISC', 482, 119);
+    g.fillText('DISC DRIVE WITH SYNCHRONOUS CLOCK', 500, 172);
+    g.fillStyle = GOLD;
+    g.font = `600 40px ${LAB}`;
+    g.fillText('◇', 90, 110);
+    g.fillText('◇', 910, 110);
+    t.needsUpdate = true;
+  };
+  quiet(
+    mesh(
+      new THREE.PlaneGeometry(1.5, 0.375),
+      new THREE.MeshBasicMaterial({map: t, transparent: true, depthWrite: false, toneMapped: false}),
+      TX,
+      TY + 0.015,
+      F + 0.039,
+      tray
+    )
+  );
+  const s = new THREE.Shape(
+      [
+        [-0.7, -0.8],
+        [0.7, -0.8],
+        [0.7, 0.76],
+        [-0.7, 0.76]
+      ].map(p => new THREE.Vector2(...p))
+    ),
+    h = new THREE.Path();
+  h.absarc(0, -0.02, 0.1, 0, Math.PI * 2, true);
+  s.holes.push(h);
+  act(
+    mesh(new THREE.ExtrudeGeometry(s, {depth: 0.03, bevelEnabled: false}), shell, TX, TY + 0.145, 1, tray),
+    'open',
+    'Close the tray'
+  ).rotation.x = -Math.PI / 2;
+  mesh(new THREE.TorusGeometry(0.625, 0.012, 8, 80), dark, TX, TY + 0.18, 1.02, tray).rotation.x = Math.PI / 2;
+}
+export const traySock = new THREE.Object3D();
+traySock.position.set(TX, TY + 0.2, 1.02);
+traySock.rotation.x = -Math.PI / 2;
+tray.add(traySock);

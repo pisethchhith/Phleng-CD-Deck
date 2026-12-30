@@ -36,21 +36,27 @@ The same folder works as a website on [Vercel](https://vercel.com). Import this 
 
 ## Files
 
-- `index.html`: the page and its styling
-- `deck.js`: discs, playback, equalizer and amplifier
-- `test/`: small checks, run with `node test/cards.mjs` (covers), `node test/shelf.mjs` (the order of the CDs) and `node test/songs.mjs` (song lists)
-- `scene.js`: the 3D hi-fi, CD box, disc and rooms
+- `index.html`: the page; `style.css`: how it looks
+- `app/`: the player. Start reading at `main.js`; the first line of every file says what it does
+  - `library.js`, `names.js`, `order.js`, `files.js`: your CDs, their names, their places, and reading audio files
+  - `player.js`, `controls.js`, `shelf.js`, `machine-sounds.js`: taking out, loading and playing a CD
+  - `amplifier.js`, `sources.js`, `youtube.js`, `study.js`: the sound, and where it comes from
+  - `displays.js`, `panel.js`, `insert.js`, `mixtape.js`, `own-photo.js`, `room.js`, `tour.js`: everything on the screen
+  - `artwork/`: finding, designing and printing covers
+- `scene/`: the 3D. `config.js` has the sizes, rooms and cameras; each machine and each room has its own file; `index.js` puts them together
+- `assets/mech.mp3`: the sounds of the tray, the disc and the buttons
+- `test/`: small checks, each run with `node test/<name>.mjs`; `structure.mjs` needs `node --experimental-vm-modules test/structure.mjs` and tells when a file is missing or not listed in `index.html`
 - `covers.js`: optional and not included; a picture for the disc logo. The deck draws its own without it
-- `mech.mp3`: the sounds of the tray, the disc and the buttons
 - `speaker.html`: the small window that plays YouTube's sound on the website, where there is no desktop program to do it
 - `api/yt.js`: the website's helper for YouTube video and playlist details. Song lists of one-video albums need a free YouTube Data API v3 key, kept only in Vercel as the environment variable `YOUTUBE_API_KEY`
 - `vercel.json`: the website's safety rules (which places the page may load from). After changing a script written inside a page, or adding an outside service, update them; `node test/rules.mjs` tells what is missing. The request limit is a firewall rule in Vercel itself
+- Files are loaded in a fixed order: each one first imports the one before it. Keep that first line when you change a file. `.prettierrc` holds the layout of the code
 - `server.py`: local server, YouTube video details, and the desktop version's own sound output
 - `deck.ico`: the app icon
 
 ## Sounds
 
-`mech.mp3` is cut from recordings of real machines, all released as [CC0](https://creativecommons.org/publicdomain/zero/1.0/) on Freesound: [505386](https://freesound.org/people/lartti/sounds/505386) and [505387](https://freesound.org/people/lartti/sounds/505387) by lartti, [109306](https://freesound.org/people/Ryding/sounds/109306) by Ryding, [203108](https://freesound.org/people/thefirecrowd/sounds/203108) by thefirecrowd, [403247](https://freesound.org/people/Nekkowe/sounds/403247) by Nekkowe (the buttons of a Sony CFD-9) and [477510](https://freesound.org/people/Joao_Janz/sounds/477510) by Joao_Janz (a TEAC amplifier).
+`assets/mech.mp3` is cut from recordings of real machines, all released as [CC0](https://creativecommons.org/publicdomain/zero/1.0/) on Freesound: [505386](https://freesound.org/people/lartti/sounds/505386) and [505387](https://freesound.org/people/lartti/sounds/505387) by lartti, [109306](https://freesound.org/people/Ryding/sounds/109306) by Ryding, [203108](https://freesound.org/people/thefirecrowd/sounds/203108) by thefirecrowd, [403247](https://freesound.org/people/Nekkowe/sounds/403247) by Nekkowe (the buttons of a Sony CFD-9) and [477510](https://freesound.org/people/Joao_Janz/sounds/477510) by Joao_Janz (a TEAC amplifier).
 
 ## Artwork
 
