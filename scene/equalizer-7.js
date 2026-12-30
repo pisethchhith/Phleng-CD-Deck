@@ -49,9 +49,38 @@ quiet(mesh(rb(1.99, 0.64, 0.016, 0.008), smoke, 0.565, 0.37, F, G.u));
 G.print(0.565, 0.19, 1.97, 0.27, {at: 0.0095});
 export const spec2 = screen(G, 1.92, 0.31, 0.565, 0.52, 1920, 310);
 quiet(mesh(new THREE.BoxGeometry(0.95, 0.005, 0.002), new THREE.MeshBasicMaterial({color: '#d8d5cf'}), 0.09, 0.17, F + 0.01, G.u));
+/* A key that rocks: seen from its side a flat V, both ends standing forward. `half`: from the middle to an end, along x; `wide`: across; dip and rise: how far the valley and the ends
+   stand out; heel: the back slopes too, so it can rock in a shallow hole; soft: the rounding of its edges */
+function vee(half, wide, dip, rise, heel, soft) {
+  const h = half - soft,
+    side = new THREE.Shape(
+      [
+        [-h, heel],
+        [-h, rise],
+        [0, dip],
+        [h, rise],
+        [h, heel],
+        [0, 0]
+      ].map(p => new THREE.Vector2(...p))
+    );
+  return new THREE.ExtrudeGeometry(side, {depth: wide - soft * 2, bevelSize: soft, bevelThickness: soft, bevelSegments: 2})
+    .rotateX(Math.PI / 2)
+    .translate(0, wide / 2 - soft, soft);
+}
+/* The dark hole such a key sits in, and its rim, which stands `proud` of the front */
+function hole(x, y, w, h, rim, proud) {
+  quiet(mesh(new THREE.BoxGeometry(w, h, 0.004), dark, x, y, F + 0.0085, G.u));
+  for (const [dx, dy, a, b] of [
+    [0, (h - rim) / 2, w, rim],
+    [0, (rim - h) / 2, w, rim],
+    [(rim - w) / 2, 0, rim, h - rim * 2],
+    [(w - rim) / 2, 0, rim, h - rim * 2]
+  ])
+    quiet(mesh(new THREE.BoxGeometry(a, b, proud), dark, x + dx, y + dy, F + proud / 2, G.u));
+}
 SEVEN.forEach((b, i) => {
   const x = -0.29 + i * 0.127,
-    o = mesh(rb(0.045, 0.225, 0.05, 0.01), blue, x, 0.17, F + 0.022, G.u),
+    o = mesh(vee(0.1125, 0.045, 0.018, 0.037, 0.019, 0.004).rotateZ(Math.PI / 2), blue, x, 0.17, F + 0.02, G.u), // stood upright
     area = quiet(
       act(
         mesh(
@@ -69,6 +98,7 @@ SEVEN.forEach((b, i) => {
   area.receiveShadow = false;
   area.userData.rocker = o;
   rockers.push(o);
+  hole(x, 0.17, 0.064, 0.24, 0.006, 0.03);
   text(hz(BANDS[b]), x, 0.31, 0.024, {c: LIGHT});
 });
 text('+', -0.4, 0.25, 0.04, {c: LIGHT});
@@ -85,24 +115,11 @@ text('–', -0.4, 0.09, 0.04, {c: LIGHT});
 text('CURVE', 1.02, 0.15, 0.024, {c: LIGHT});
 text('REVERSE', 1.02, 0.11, 0.024, {c: LIGHT});
 /* CURVE / SPECTRUM: one wide switch that rocks about its middle. Seen from above a flat V, and the half you chose stays pressed in; its words are printed on the two slopes */
-const DIP = 0.022, // how deep the valley and how high the two ends stand; the back slopes too, so it can rock in a shallow hole
+const DIP = 0.022,
   RISE = 0.05,
-  HEEL = 0.028,
-  side = new THREE.Shape(
-    [
-      [-0.174, HEEL],
-      [-0.174, RISE],
-      [0, DIP],
-      [0.174, RISE],
-      [0.174, HEEL],
-      [0, 0]
-    ].map(p => new THREE.Vector2(...p))
-  ),
   seesaw = act(
     mesh(
-      new THREE.ExtrudeGeometry(side, {depth: 0.188, bevelSize: 0.006, bevelThickness: 0.006, bevelSegments: 2})
-        .rotateX(Math.PI / 2)
-        .translate(0, 0.094, 0.006),
+      vee(0.18, 0.2, DIP, RISE, 0.028, 0.006),
       grey,
       1.325,
       0.183,
@@ -114,14 +131,7 @@ const DIP = 0.022, // how deep the valley and how high the two ends stand; the b
   );
 seesaw.userData.halves = true;
 rockers.push(seesaw);
-quiet(mesh(new THREE.BoxGeometry(0.4, 0.236, 0.004), dark, 1.325, 0.183, F + 0.009, G.u)); // the hole it sits in, and its rim
-for (const [x, y, w, h] of [
-  [0, 0.112, 0.4, 0.012],
-  [0, -0.112, 0.4, 0.012],
-  [-0.194, 0, 0.012, 0.212],
-  [0.194, 0, 0.012, 0.212]
-])
-  quiet(mesh(new THREE.BoxGeometry(w, h, 0.045), dark, 1.325 + x, 0.183 + y, F + 0.03, G.u));
+hole(1.325, 0.183, 0.4, 0.236, 0.012, 0.0525);
 for (const [s, word] of [
   [-1, 'CURVE'],
   [1, 'SPECTRUM']
