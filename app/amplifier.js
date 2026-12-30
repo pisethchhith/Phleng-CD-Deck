@@ -1,6 +1,6 @@
 // The sound: equalizer, amplifier, cones, and the controls for them
 import {FREE, fx, PRESETS, program, say, st} from './state.js';
-import {BANDS, hz, RANGE} from '../scene/config.js';
+import {BANDS, hz, RANGE, SEVEN} from '../scene/config.js';
 import {deck} from '../scene/index.js';
 import {$, calm, clamp, store} from './helpers.js';
 import {ended} from './player.js';
@@ -39,6 +39,12 @@ export function amp() {
     treb: B({type: 'highshelf', frequency: 4000}),
     lo: B({type: 'lowshelf', frequency: 90}),
     hi: B({type: 'highshelf', frequency: 9000}),
+    amsub: B({type: 'highpass', Q: -3}),
+    ambass: B({type: 'lowshelf', frequency: 200}),
+    amtreb: B({type: 'highshelf', frequency: 4000}),
+    amlo: B({type: 'lowshelf', frequency: 90}),
+    amhi: B({type: 'highshelf', frequency: 9000}),
+    ambal: new StereoPannerNode(ac),
     LL: G(),
     LR: G(),
     RL: G(),
@@ -75,14 +81,30 @@ export function amp() {
   N.LR.connect(mg, 0, 1);
   N.RR.connect(mg, 0, 1);
   n = mg;
-  for (const x of [N.comp, N.bal, N.drive, N.lim, N.post, N.clip, N.out, N.send, ac.destination]) {
+  for (const x of [
+    N.amsub,
+    N.ambass,
+    N.amtreb,
+    N.amlo,
+    N.amhi,
+    N.ambal,
+    N.comp,
+    N.bal,
+    N.drive,
+    N.lim,
+    N.post,
+    N.clip,
+    N.out,
+    N.send,
+    ac.destination
+  ]) {
     n.connect(x);
     n = x;
   }
   const s2 = new ChannelSplitterNode(ac, {numberOfOutputs: 2});
   N.clip.connect(s2);
   an = [0, 1].map(c => {
-    const a = new AnalyserNode(ac, {fftSize: 2048});
+    const a = new AnalyserNode(ac, {fftSize: 2048, smoothingTimeConstant: 0});
     s2.connect(a, c);
     return a;
   });
@@ -162,16 +184,17 @@ export function push(now, dt) {
   });
   deck.cones(cone);
 }
+const speakers = () => fx.amspk || !fx.ampow; // the switch works only on an amplifier that is there
 let fxT;
 export function tone() {
   clearTimeout(fxT);
   fxT = setTimeout(() => store.set('fx', fx), 300);
   if (yt.ready) {
-    yt.p.setVolume(Math.round((live.on ? 1 : st.vol * (fx.mute ? 0.1 : 1)) * 100 * yt.loud));
+    yt.p.setVolume(Math.round((live.on ? 1 : st.vol * (fx.mute ? 0.1 : 1) * +speakers()) * 100 * yt.loud));
     st.loc === 'in' && (st.vol > 0 || live.on) ? yt.p.unMute() : yt.p.mute();
   } // with live sound the amplifier sets the volume; no CD in the player, no sound
   if (!ac) return;
-  const eq = fx.eqon && !fx.direct, // every machine has its own power: one that is off lets the music through untouched
+  const eq = fx.eqon && fx.eqin && !fx.direct, // every machine has its own power: one that is off lets the music through untouched
     on = fx.dsp && !fx.direct,
     set = (p, v) => p.setTargetAtTime(v, ac.currentTime, 0.015),
     dB = v => 10 ** (v / 20);
@@ -197,8 +220,19 @@ export function tone() {
   N.rev.set(fx.revpow && fx.revon && !fx.direct ? fx.revmix : 0, p);
   const m = inRoom ? dB(fx.centre * 12) : 1, // the middle, where the voice is, and the sides
     w = !on ? 1 : fx.mono ? 0 : 1 + fx.width + (inRoom ? room.side : 0),
-    a = (m + w) / 2,
-    b = (m - w) / 2;
+    am = fx.ampow && !fx.direct, // the stereo amplifier
+    [a, b] = [
+      [(m + w) / 2, (m - w) / 2],
+      [m / 2, m / 2], // mono
+      [(m - w) / 2, (m + w) / 2] // left and right changed over
+    ][am ? fx.ammode : 0];
+  set(N.ambass.gain, am && fx.amtone ? fx.ambass * 10 : 0);
+  set(N.amtreb.gain, am && fx.amtone ? fx.amtreb * 10 : 0);
+  const soft = am && fx.amloud ? 1 - st.vol : 0;
+  set(N.amlo.gain, soft * 9);
+  set(N.amhi.gain, soft * 4);
+  set(N.amsub.frequency, am && fx.amsub ? 15 : 0);
+  set(N.ambal.pan, am ? fx.ambal : 0);
   set(N.LL.gain, a);
   set(N.RR.gain, a);
   set(N.LR.gain, b);
@@ -219,7 +253,7 @@ export function tone() {
     for (let i = 0; i < 4001; i++) k[i] = clamp(i / 2000 - 1, -top, top);
     N.clip.curve = k;
   } // -0.5 dBFS ceiling
-  set(N.out.gain, st.vol ** 2 * (fx.mute ? 0.1 : 1));
+  set(N.out.gain, st.vol ** 2 * (fx.mute ? 0.1 : 1) * +speakers());
   N.sa.set(fx.sapow ? (fx.saout ? 'out' : fx.satape ? 'tape' : 'line') : null, fx.sam, fx.sapow && fx.sanoise);
 }
 export const lit = () => {
@@ -255,7 +289,8 @@ export function pickRate(v) {
 }
 export function reflect() {
   // one place that puts settings on both the 3D faces and the panel
-  const S = deck.S;
+  const S = deck.S,
+    turn = (k, z) => deck.K[k]?.forEach(o => (o.rotation.z = z));
   fx.eq.forEach((v, i) => {
     S.eq[i] = v;
   });
@@ -273,6 +308,15 @@ export function reflect() {
   });
   for (const k of ['satape', 'saout', 'sanoise']) S.led[k] = S.held[k] = fx.sapow && fx[k];
   S.held.sapow = fx.sapow;
+  for (const k of ['ampow', 'amtone', 'amloud', 'amsub', 'mute']) S.held[k] = fx[k];
+  turn('amspk', fx.amspk ? 0 : 0.8);
+  turn('ammode', [0.65, 0, -0.65][fx.ammode]);
+  for (const v of [0, -0.5, -1]) S.led['pre:' + v] = fx.eqon && fx.pre === v;
+  for (const p in PRESETS) S.led['eqp:' + p] = fx.eqon && fx.preset === p;
+  S.led.eqin = fx.eqon && fx.eqin;
+  S.led.eqmem = st.eqarm;
+  fx.eqmem.forEach((m, i) => (S.led['eqm:' + i] = fx.eqon && !!m && m.join() === fx.eq.join()));
+  for (const p in PROGRAMS) S.led['rvk:' + p] = fx.revpow && fx.revon && fx.revprog === p;
   for (const m of ['L', 'LR', 'R']) {
     S.led['sam:' + m] = S.held['sam:' + m] = fx.sapow && fx.sam === m;
     $('m-' + m).setAttribute('aria-pressed', fx.sam === m);
@@ -291,10 +335,10 @@ export function reflect() {
       r.value = fx[k];
       $('o-' + k).textContent = show(k);
     }
-    if (deck.K[k]) deck.K[k].rotation.z = angle(k);
+    turn(k, angle(k));
   }
-  pair().forEach((k, i) => (deck.K[i ? 'pb' : 'pa'].rotation.z = angle(k)));
-  deck.K.vol.rotation.z = 2.35 - st.vol * 4.7;
+  pair().forEach((k, i) => turn(i ? 'pb' : 'pa', angle(k)));
+  turn('vol', 2.35 - st.vol * 4.7);
   $('vol').value = st.vol;
   $('vout').textContent = Math.round(st.vol * 100);
   $('preset').value = fx.preset in PRESETS ? fx.preset : 'Custom';
@@ -302,11 +346,12 @@ export function reflect() {
   tone();
 }
 export const PROC = ['peq', 'sur', 'direct', 'mono', 'sub', 'loud', 'lim'], // switches on the processor
-  TOG = ['eqon', 'dsp', ...PROC, 'mute', 'revpow', 'revon', 'sapow', 'satape', 'saout', 'sanoise'],
+  AMP = ['ampow', 'amspk', 'amtone', 'amloud', 'amsub'], // on the stereo amplifier
+  TOG = ['eqon', 'dsp', ...PROC, 'mute', 'revpow', 'revon', 'sapow', 'satape', 'saout', 'sanoise', 'eqin', 'eqview', ...AMP],
   REV = ['revtime', 'revmix', 'revpre', 'revtone'],
   TONE = ['bass', 'treb', 'bal', 'width', 'comp', 'drive'],
   BANDS3 = [0, 1, 2].flatMap(i => ['g' + i, 'f' + i]),
-  ALL = ['pre', ...TONE, ...OWN, ...BANDS3, ...REV, 'saatt'],
+  ALL = ['pre', ...TONE, ...OWN, ...BANDS3, ...REV, 'saatt', 'ambass', 'amtreb', 'ambal'],
   upward = k => /^(vol|comp|drive|f\d|rev.*|saatt)$/.test(k), // these go up from nothing; the others stand in the middle
   pair = () => PAGES[st.page].map(k => (k === 'g' || k === 'f' ? k + st.band : k)),
   NAMES = {
@@ -348,7 +393,17 @@ export const PROC = ['peq', 'sur', 'direct', 'mono', 'sub', 'loud', 'lim'], // s
     satape: 'Listen after the machines',
     saout: 'Show what the speakers get',
     sanoise: 'Pink noise',
-    saatt: 'Attenuator'
+    saatt: 'Attenuator',
+    eqin: 'Equalizer curve',
+    eqview: 'Window shows the music',
+    ampow: 'Amplifier power',
+    amspk: 'Loudspeakers',
+    amtone: 'Tone',
+    amloud: 'Loudness',
+    amsub: 'Subsonic filter',
+    ambass: 'Bass',
+    amtreb: 'Treble',
+    ambal: 'Balance'
   };
 export function show(k) {
   if (k === 'revtime') return `${TURN[k].of(fx[k]).toFixed(1)} s`;
@@ -360,7 +415,7 @@ export function show(k) {
   if (/^f\d$/.test(k)) return hertz(fx[k]) < 1000 ? `${Math.round(hertz(fx[k]))} Hz` : `${(hertz(fx[k]) / 1000).toFixed(1)} kHz`;
   const v = fx[k],
     s = x => (x > 0 ? '+' : '') + x;
-  return k === 'bal'
+  return /bal$/.test(k)
     ? Math.abs(v) < 0.02
       ? 'Centre'
       : `${v < 0 ? 'L' : 'R'} ${Math.round(Math.abs(v) * 100)}`
@@ -385,9 +440,14 @@ const ytNote = () => {
 };
 /* Steps: how far one notch moves a control. The dB step drives the equalizer, tone, input and drive; the other one volume and the percentages. */
 export const STEP = {db: clamp(+store.get('stepdb', 0.5) || 0.5, 0.1, 6), pc: clamp(+store.get('steppc', 2) || 2, 1, 20)},
-  DB = {bass: 10, treb: 10, pre: 12, drive: 12, centre: 12, rear: 12, g0: 12, g1: 12, g2: 12},
+  DB = {bass: 10, treb: 10, ambass: 10, amtreb: 10, pre: 12, drive: 12, centre: 12, rear: 12, g0: 12, g1: 12, g2: 12},
   raw = {};
-const val = k => (k === 'vol' ? st.vol : k.startsWith('eq') ? fx.eq[+k.slice(2)] : fx[k]);
+const val = k => (k === 'vol' ? st.vol : k.startsWith('eqw') ? fx.eq[SEVEN[k[3]]] : k.startsWith('eq') ? fx.eq[+k.slice(2)] : fx[k]);
+/* One of the seven rockers takes the bands beside it along, less and less towards the next rocker */
+export const hat = (j, i) => {
+  const [from, mid, to] = [SEVEN[j - 1] ?? -1e9, SEVEN[j], SEVEN[j + 1] ?? 1e9];
+  return Math.max(0, i < mid ? 1 - (mid - i) / (mid - from) : 1 - (i - mid) / (to - mid));
+};
 export function put(k, v) {
   // snaps to the step, stores and announces
   const eq = k.startsWith('eq'),
@@ -400,7 +460,10 @@ export function put(k, v) {
     store.set('vol', v);
     tell(`Volume  ${Math.round(v * 100)}`);
   } else if (eq) {
-    const i = +k.slice(2);
+    const wide = k.startsWith('eqw'),
+      i = wide ? SEVEN[k[3]] : +k.slice(2),
+      by = v - fx.eq[i];
+    if (wide) fx.eq = fx.eq.map((x, n) => clamp(+(x + by * hat(+k[3], n)).toFixed(2), -RANGE, RANGE));
     fx.eq[i] = v;
     fx.preset = 'Custom';
     tell(`${hz(BANDS[i])} Hz  ${sign(v)} dB`.replace('k Hz', ' kHz'), 'eq');
@@ -412,7 +475,8 @@ export function put(k, v) {
       fx.user = {...fx.user, [fx.field]: Object.fromEntries(OWN.map(o => [o, fx[o]]))};
     }
     if (k === 'saatt') return (tell(`${NAMES[k]}  ${show(k)}`, 'sa'), reflect(), s);
-    if (k.startsWith('rev')) tell(`${NAMES[k]}  ${show(k)}`, 'rv');
+    if (k.startsWith('am')) tell(`${NAMES[k]}  ${show(k)}`, 'am');
+    else if (k.startsWith('rev')) tell(`${NAMES[k]}  ${show(k)}`, 'rv');
     else if (k === 'pre') tell(`${NAMES[k]}  ${show(k)}`, 'eq');
     else {
       if (/^[gf]\d$/.test(k)) Object.assign(fx, {peq: true, direct: false}); // turning the parametric equalizer is asking to hear it
@@ -482,8 +546,44 @@ export function toggle(k) {
     );
     return reflect();
   }
-  tell(`${NAMES[k]} ${fx[k] ? 'on' : 'off'}`, k === 'eqon' ? 'eq' : 'sp');
+  tell(
+    k === 'eqview' ? `Window: ${fx[k] ? 'the music' : 'your curve'}` : `${NAMES[k]} ${fx[k] ? 'on' : 'off'}`,
+    k.startsWith('eq') ? 'eq' : k.startsWith('am') ? 'am' : 'sp'
+  );
   if (k !== 'mute') ytNote();
+  reflect();
+}
+/* The other keys of the seven-band equalizer */
+export function curve7(a) {
+  const [k, v] = a.split(':');
+  if (k === 'pre') return put('pre', +v);
+  if (k === 'eqp') return preset(v);
+  if (k === 'eqrev') {
+    fx.eq = fx.eq.map(x => -x || 0);
+    fx.preset = 'Custom';
+    tell('The curve upside down', 'eq');
+  } else if (k === 'eqmem') {
+    st.eqarm = !st.eqarm;
+    tell(st.eqarm ? 'Now press 1, 2 or 3 to keep this curve' : 'Not kept', 'eq', 5000);
+  } else if (st.eqarm) {
+    st.eqarm = false;
+    fx.eqmem = fx.eqmem.map((m, i) => (i === +v ? [...fx.eq] : m));
+    tell(`Your curve is kept in memory ${+v + 1}`, 'eq');
+  } else if (fx.eqmem[v]) {
+    fx.eq = [...fx.eqmem[v]];
+    fx.preset = 'Custom';
+    tell(`Memory ${+v + 1}`, 'eq');
+  } else tell(`Memory ${+v + 1} is empty. Press MEMORY first, then ${+v + 1}`, 'eq', 5000);
+  ytNote();
+  reflect();
+}
+/* A key of the coloured reverberation machine: this room, or off when it is lit */
+export const roomKey = p => (fx.revpow && fx.revon && fx.revprog === p ? toggle('revon') : pickRoom(p));
+export const MODES = ['Stereo', 'Mono', 'Left and right changed over'];
+export function nextMode() {
+  fx.ammode = (fx.ammode + 1) % 3;
+  tell(`Mode: ${MODES[fx.ammode]}`, 'am');
+  ytNote();
   reflect();
 }
 export function pickRoom(p) {

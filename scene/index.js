@@ -1,27 +1,31 @@
 // The scene as the app sees it: changing rooms, drawing a picture
 import {buildVintage} from './vintage.js';
 import * as THREE from 'three';
-import {Q, sa} from './analyzer.js';
-import {A, disp} from './processor.js';
+import {sa} from './analyzer.js';
+import {disp} from './processor.js';
 import {aim, glide, level, setGlide, setMap, setShot, size} from './camera.js';
 import {backM, frontM, inlayM, insideM, labelM, plainM, spineM} from './case.js';
-import {C, tray, vfd} from './cd-player.js';
+import {setPlayer, vfd} from './cd-player.js';
 import {BOX, CELL, ROOMS} from './config.js';
-import {E, spec} from './equalizer.js';
+import {spec} from './equalizer.js';
 import {show, turn, zoom} from './hand.js';
 import {K} from './machine-parts.js';
 import {hits, white} from './materials.js';
 import {buildModern} from './modern.js';
 import {pose, setBefore} from './motion.js';
 import {shown} from './pointer.js';
-import {rev, V} from './reverb.js';
+import {rev} from './reverb.js';
+import {rev2} from './reverb-80.js';
+import {watts} from './amplifier-58.js';
+import {vfd2} from './cd-player-939.js';
+import {spec2} from './equalizer-7.js';
 import {floors, hang, indoors, reflectRoom, seeAll, seeInMirror, setMirrored, startMirror} from './room-parts.js';
 import {shelfCase} from './shelf-cases.js';
 import {sky} from './sky.js';
 import {cones} from './speakers.js';
 import {ease, hand, hover, S, setCarried} from './state.js';
 import {inspect, look, lookAt, looking, portrait} from './inspect.js';
-import {MACHINES, nextDeck, stackUp, wholeStack} from './stack.js';
+import {grab, letGo, MACHINES, nextDeck, stackUp, wholeStack} from './stack.js';
 import {rack, setSlots, slotPos, slots} from './storage-box.js';
 import {tex} from './textures.js';
 import {
@@ -82,11 +86,14 @@ function setRoom(id) {
   }
   if (ready) startMirror();
 }
+const machineOf = o => (o.parent === scene || !o.parent ? o : machineOf(o.parent));
 export const deck = {
   angle: () => orbit.getAzimuthalAngle(),
   where(name) {
     // where a thing stands on the screen: x, y and how big it looks there, in pixels
-    const l = (K[name] ? [K[name]] : hits.filter(h => h.userData.act === name)).filter(shown);
+    const l = (K[name] || hits.filter(h => h.userData.act === name))
+      .filter(shown)
+      .filter((o, i, all) => machineOf(o) === machineOf(all[0])); // two machines can have the same knob
     if (!l.length) return null;
     const b = new THREE.Box3();
     l.forEach(o => b.expandByObject(o));
@@ -104,6 +111,9 @@ export const deck = {
   nextDeck,
   wholeStack,
   stackUp,
+  grab,
+  letGo,
+  setPlayer,
   look,
   lookAt,
   looking,
@@ -115,9 +125,13 @@ export const deck = {
   rev,
   disp,
   sa,
+  vfd2,
+  spec2,
+  rev2,
+  watts,
   finish: (id, name) => MACHINES[id].wear(name),
   dim(on) {
-    for (const s of [vfd, spec, rev, disp, sa]) s.m.color.setScalar(on ? 0.45 : 1); // the dimmer
+    for (const s of [vfd, spec, rev, disp, sa, vfd2, spec2, rev2, watts]) s.m.color.setScalar(on ? 0.45 : 1); // the dimmer
     wakeUp();
   },
   turn,
@@ -126,11 +140,7 @@ export const deck = {
   cones,
   hang,
   paint() {
-    A.paint();
-    V.paint();
-    E.paint();
-    Q.paint();
-    C.paint();
+    for (const m of Object.values(MACHINES)) m.paint();
   },
   setArt(a) {
     setMap(frontM, tex(a.front));

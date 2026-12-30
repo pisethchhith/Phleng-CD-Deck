@@ -2,7 +2,7 @@
 import './reverb.js';
 import * as THREE from 'three';
 import {F, MARK, SPECTRUM, W} from './config.js';
-import {btn, K, knob, lamp, rear, screen, unit} from './machine-parts.js';
+import {btn, knob, lamp, rear, screen, unit} from './machine-parts.js';
 import {br, brR, dark, mesh, quiet, rb, shiny} from './materials.js';
 
 const skin = shiny({color: '#3d3936', metalness: 0.78, roughness: 0.36, map: br, roughnessMap: brR}, 0.8),
@@ -71,7 +71,7 @@ btn(
 lamp(Q, 'sanoise', 1.52, 0.535, '#ffb03a', [0.05, 0.012]);
 text('ON / OFF', 1.52, 0.33, 0.024);
 text('ATTENUATOR', 1.89, 0.7, 0.03);
-K.saatt = knob(
+knob(
   Q,
   'saatt',
   'Attenuator: makes the bars lower when the music is too loud for the display. It does not change the sound',

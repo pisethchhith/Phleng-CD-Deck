@@ -1,14 +1,11 @@
 // Joins small parts that never move, so a picture takes fewer drawings
 import './inspect.js';
 import * as THREE from 'three';
-import {Q} from './analyzer.js';
-import {A} from './processor.js';
-import {C, tray} from './cd-player.js';
-import {E} from './equalizer.js';
-import {K} from './machine-parts.js';
-import {caps, hits, pressers} from './materials.js';
-import {V} from './reverb.js';
+import {TRAYS} from './cd-player.js';
+import {K, levers} from './machine-parts.js';
+import {caps, hits, pressers, rockers} from './materials.js';
 import {spk} from './speakers.js';
+import {MACHINES} from './stack.js';
 import {panes, rack} from './storage-box.js';
 
 /* Hundreds of small parts never move by themselves: feet, panels, screws, tiles. Those of one material are joined into one shape, so a picture takes far fewer drawings. */
@@ -17,8 +14,10 @@ export function still2one(root) {
       ...hits,
       ...pressers,
       ...caps,
-      ...Object.values(K),
-      tray,
+      ...rockers,
+      ...Object.values(K).flat(),
+      ...levers.map(x => x.l),
+      ...Object.values(TRAYS).map(t => t[0]),
       ...panes,
       ...spk.flatMap(k => k.moving.flatMap(m => [m.c, ...(m.layers || [m]).map(l => l.edge)])).filter(Boolean)
     ]),
@@ -73,4 +72,4 @@ export function still2one(root) {
   }
   return root;
 }
-for (const g of [A.u, E.u, Q.u, C.u, V.u, rack, ...spk.map(k => k.u)]) still2one(g);
+for (const g of [...Object.values(MACHINES).map(m => m.u), rack, ...spk.map(k => k.u)]) still2one(g);

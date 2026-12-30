@@ -11,7 +11,7 @@
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.186.1/examples/jsm/"}}</script>
 <!-- every file of the app, so that the browser fetches them all at once; test/structure.mjs checks this list -->
 <link rel="modulepreload" href="app/amplifier.js">
-<link rel="modulepreload" href="app/analyzer-display.js">
+<link rel="modulepreload" href="app/analyzer-display.js"><link rel="modulepreload" href="app/model-displays.js">
 <link rel="modulepreload" href="app/artwork/art.js">
 <link rel="modulepreload" href="app/artwork/design.js">
 <link rel="modulepreload" href="app/artwork/find-covers.js">
@@ -49,7 +49,7 @@
 <link rel="modulepreload" href="app/tour.js">
 <link rel="modulepreload" href="app/youtube.js">
 <link rel="modulepreload" href="scene/processor.js">
-<link rel="modulepreload" href="scene/analyzer.js">
+<link rel="modulepreload" href="scene/analyzer.js"><link rel="modulepreload" href="scene/cd-player-939.js"><link rel="modulepreload" href="scene/equalizer-7.js"><link rel="modulepreload" href="scene/amplifier-58.js"><link rel="modulepreload" href="scene/reverb-80.js">
 <link rel="modulepreload" href="scene/camera.js">
 <link rel="modulepreload" href="scene/case.js">
 <link rel="modulepreload" href="scene/cd-player.js">
@@ -91,7 +91,7 @@
     <button id="shotbtn" type="button" title="Change the camera (V)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h12v10H3zM15 11l6-4v10l-6-4"/></svg><span id="shotname">Normal</span></button>
     <button id="gallerybtn" type="button" popovertarget="gallery" title="The machines: discover them and build your own stack"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v4H3zM3 10h18v4H3zM3 16h18v4H3z"/></svg><span>Gallery</span></button></div>
     <div id="rooms" popover role="group" aria-label="Room"></div>
-    <div id="gallery" popover role="group" aria-labelledby="galleryh"><h2 id="galleryh">Build your own system</h2><p>The music travels through these, from the CD to your ears:</p><div id="path"></div><div id="theme" class="row"></div><div id="kinds" class="row"></div><div id="cards"></div></div>
+    <div id="gallery" popover role="group" aria-labelledby="galleryh"><h2 id="galleryh">Build your own system</h2><p>The music travels through these, from the CD to your ears:</p><div id="path"></div><p>Hold a deck by its front, then drag it up or down: you can stack them in any order.</p><div id="theme" class="row"></div><div id="kinds" class="row"></div><div id="cards"></div></div>
     <section id="look" aria-live="polite" aria-label="About this machine" hidden></section>
     <div id="held" hidden><p></p><ul><li><kbd>Drag</kbd>Rotate</li><li><kbd>Scroll</kbd>Zoom</li><li><kbd>Right-drag</kbd>Move</li><li><kbd>Click</kbd>Open the case</li><li><kbd>R</kbd>Reset</li><li><kbd>Esc</kbd>Put it down</li></ul></div>
     <button id="tourbtn" type="button" title="Show me around" aria-label="Show me around">?</button><div id="ring" hidden aria-hidden="true"></div>
@@ -134,6 +134,11 @@
       <div class="row"><button id="spflat" type="button">Make the tone flat</button></div>
       <details><summary>Parametric equalizer</summary><div id="peqknobs"></div></details>
       </section>
+      <section id="sec-am">
+      <div class="plate"><b>AM-58</b>Stereo amplifier<i></i></div>
+      <div id="amkeys" class="row" style="margin:8px 0"></div>
+      <div id="amknobs"></div>
+      </section>
       <section id="sec-rv">
       <div class="plate"><b>RV-303</b>Reverberation amplifier<i></i></div>
       <canvas id="revview" class="glass" width="1170" height="420" aria-hidden="true"></canvas>
@@ -154,7 +159,7 @@
       <div class="row" style="margin-top:14px"><a id="ytlink" class="btn" target="_blank" rel="noopener" href="#">Open on YouTube</a><button id="newcover" type="button">Change the front</button><button id="newback" type="button">Change the back</button><button id="newdisc" type="button">Change the disc</button><button id="del" type="button">Remove from the box</button></div>
       <div class="plate"><b>KEYS</b>Keyboard and mouse<i></i></div>
       <ul class="keymap"><li><kbd>Space</kbd><span>Play or pause</span></li><li><kbd>S</kbd><span>Stop</span></li><li><kbd>←</kbd><kbd>→</kbd><span>Previous, next track</span></li><li><kbd>↑</kbd><kbd>↓</kbd><span>Volume</span></li><li><kbd>M</kbd><span>Mute</span></li><li><kbd>Z</kbd><span>Shuffle</span></li><li><kbd>R</kbd><span>Repeat</span></li><li><kbd>E</kbd><span>Open or close the tray</span></li><li><kbd>I</kbd><span>Insert a CD</span></li><li><kbd>B</kbd><span>Read the back cover up close</span></li><li><kbd>F</kbd><span>Save the song on your own CD</span></li><li><kbd>V</kbd><span>Camera: close, normal, wide</span></li><li><kbd>Page Up</kbd><kbd>Page Down</kbd><span>Up and down along the decks, in Close-up</span></li></ul>
-      <ul class="keymap"><li><kbd>Drag</kbd><span>Turn a knob, move a slider, carry a CD</span></li><li><kbd>Click</kbd><kbd>Scroll</kbd><span>Move a knob one step at a time</span></li><li><kbd>Right-drag</kbd><span>Near the hi-fi: move the picture up, down and sideways</span></li><li><kbd>Double-click</kbd><span>Put a knob back to the middle</span></li></ul>
+      <ul class="keymap"><li><kbd>Drag</kbd><span>Turn a knob, move a slider, carry a CD</span></li><li><kbd>Click</kbd><kbd>Scroll</kbd><span>Move a knob one step at a time</span></li><li><kbd>Right-drag</kbd><span>Near the hi-fi: move the picture up, down and sideways</span></li><li><kbd>Hold a deck</kbd><span>Then drag it to another place in the stack</span></li><li><kbd>Double-click</kbd><span>Put a knob back to the middle</span></li></ul>
     </div>
   </aside>
 </main>

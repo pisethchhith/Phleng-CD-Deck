@@ -217,7 +217,17 @@ export const lamp = (p, id, x, y, c = '#ff3a1c', r = 0.016, on = null) => {
   quiet(on ? mesh(g, m, x - on.position.x, y - on.position.y, 0.031, on) : mesh(g, m, x, y, F + (bar ? 0.021 : 0.006), p.u));
   (lamps[id] ??= []).push(m);
 };
-export function knob(p, name, tip, x, y, r, d, {pointer = p.suit.mark, skin = p.suit.key, cap: top = p.suit.cap} = {}) {
+/* dial: it has a few places, and goes to the next one with a click */
+export function knob(
+  p,
+  name,
+  tip,
+  x,
+  y,
+  r,
+  d,
+  {pointer = p.suit.mark, skin = p.suit.key, cap: top = p.suit.cap, dial = false, smooth = false} = {}
+) {
   quiet(mesh(new THREE.CylinderGeometry(r * 1.14, r * 1.14, 0.016, 64).rotateX(Math.PI / 2), dark, x, y, F, p.u));
   const k = new THREE.Group();
   k.position.set(x, y, F);
@@ -226,14 +236,15 @@ export function knob(p, name, tip, x, y, r, d, {pointer = p.suit.mark, skin = p.
     s = new THREE.Shape();
   for (let i = 0; i < n * 2; i++) {
     const a = (i / n) * Math.PI,
-      q = r - (i % 2 ? 0.007 : 0);
+      q = r - (i % 2 && !smooth ? 0.007 : 0);
     s.lineTo(Math.cos(a) * q, Math.sin(a) * q);
   }
   const b = mesh(new THREE.ExtrudeGeometry(s, {depth: d, bevelSize: 0.008, bevelThickness: 0.01, bevelSegments: 2}), skin, 0, 0, 0, k);
   quiet(mesh(new THREE.CircleGeometry(r * 0.93, 64), top, 0, 0, d + 0.012, k));
   quiet(mesh(new THREE.BoxGeometry(Math.max(0.012, r * 0.06), r * 0.42, 0.008), pointer, 0, r * 0.68, d + 0.014, k));
   act(b, name, tip);
-  b.userData.knob = name;
+  if (!dial) b.userData.knob = name;
+  (K[name] ??= []).push(k);
   return k;
 }
 export function screen(p, w, h, x, y, pw, ph, name, tip) {
@@ -251,12 +262,32 @@ export function screen(p, w, h, x, y, pw, ph, name, tip) {
     const v = new THREE.Vector3((at.getX(i) / w) * 0.42, (at.getY(i) / h) * 0.16, 1).normalize();
     normal.setXYZ(i, v.x, v.y, v.z);
   }
-  quiet(mesh(pane, glass, x, y, F + 0.018, p.u)).receiveShadow = false;
-  return {g, t, m};
+  const front = quiet(mesh(pane, glass, x, y, F + 0.018, p.u));
+  front.receiveShadow = false;
+  return {g, t, m, o, pane: front};
 }
 export const jack = (p, x, y) => {
   const o = quiet(mesh(new THREE.TorusGeometry(0.05, 0.014, 12, 32), foot, x, y, F + 0.01, p.u));
   quiet(mesh(new THREE.CircleGeometry(0.045, 24), dark, x, y, F + 0.008, p.u));
   return o;
 };
-export const K = {};
+/* A key with its name printed on itself */
+export const named = (p, name, tip, x, y, w, h, m) => {
+  const on = btn(p, name, tip, x, y, w, h, m);
+  p.print(x, y, w, h, {on});
+  return on;
+};
+/* A lever in an upright slot: up or down. `on`: 1 when up is on, -1 when down is */
+export function lever(p, name, tip, x, y, on = -1) {
+  quiet(mesh(rb(0.085, 0.25, 0.012, 0.006), p.suit.cap, x, y, F + 0.002, p.u));
+  quiet(mesh(new THREE.BoxGeometry(0.038, 0.19, 0.004), dark, x, y, F + 0.009, p.u));
+  const l = new THREE.Group();
+  l.position.set(x, y, F - 0.02);
+  p.u.add(l);
+  act(mesh(new THREE.CapsuleGeometry(0.026, 0.13, 6, 20).rotateX(Math.PI / 2).translate(0, 0, 0.13), p.suit.cap, 0, 0, 0, l), name, tip);
+  const area = new THREE.MeshBasicMaterial({transparent: true, opacity: 0, depthWrite: false});
+  quiet(act(mesh(new THREE.PlaneGeometry(0.17, 0.34), area, x, y, F + 0.012, p.u), name, tip)).receiveShadow = false; // wide enough for a finger
+  levers.push({l, name, on});
+}
+export const levers = [];
+export const K = {}; // every knob by its name; two machines can have the same one

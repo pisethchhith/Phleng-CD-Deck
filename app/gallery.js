@@ -10,34 +10,77 @@ import {S} from './stage.js';
 import {FINGER, fx, say, st} from './state.js';
 
 const byId = id => CATALOG.find(m => m.id === id),
-  can = CATALOG.filter(m => m.power); // these can be taken out; the rest always stays
-const out = new Set(store.get('decksout', []).filter(id => can.some(m => m.id === id)));
-export const inStack = id => !out.has(id);
+  decks = CATALOG.filter(m => m.kind !== 'out'),
+  old = store.get('decksout', []); // before models could be chosen only the machines taken out were remembered
+/* Your stack, from below. Of each kind there is one: the models of a kind do the same work, and share their settings */
+let stack = store
+  .get(
+    'stack',
+    ['rv', 'sp', 'eq', 'sa', 'cd'].filter(id => !old.includes(id))
+  )
+  .filter(id => decks.some(m => m.id === id))
+  .filter((id, i, all) => all.findIndex(x => byId(x).kind === byId(id).kind) === i);
+if (!stack.some(id => byId(id).kind === 'play')) stack.push('cd'); // without a player there is no music
+export const inStack = id => stack.includes(id);
+const twin = id => stack.find(x => x !== id && byId(x).kind === byId(id).kind);
 /* The stack and the side panel follow the choice. A machine that is out does nothing to the sound */
 function settleStack(now) {
-  deck.stackUp(inStack, now);
-  for (const {id, power} of can) {
-    if (!inStack(id)) fx[power] = false;
-    $('sec-' + id).hidden = !inStack(id);
+  store.set('stack', stack);
+  deck.stackUp(stack, now);
+  for (const {kind, power} of decks) {
+    if (!power) continue;
+    const isIn = stack.some(id => byId(id).kind === kind);
+    if (!isIn) fx[power] = false;
+    $('sec-' + kind).hidden = !isIn;
   }
+  if (!inStack('eq2')) fx.eqin = true; // only that model has a key for it
+  deck.setPlayer(inStack('cd2') ? 'cd2' : 'cd');
 }
 export function putDeck(id, isIn) {
-  if (isIn) out.delete(id);
-  else out.add(id);
-  store.set('decksout', [...out]);
-  fx[byId(id).power] = isIn; // put back, it is switched on
+  if (byId(id).kind === 'play' && S.tray > 0.01) return say('Close the tray first, then change the player');
+  const other = twin(id);
+  if (!isIn) stack = stack.filter(x => x !== id);
+  else if (other)
+    stack = stack.map(x => (x === other ? id : x)); // the same place
+  else stack = [...stack, id];
+  const {power} = byId(id);
+  if (power && !other) fx[power] = isIn; // put back, it is switched on
+  settle();
+}
+function settle() {
   settleStack();
   reflect();
   sound('touch');
   draw();
   if (deck.looking()) tell(deck.looking());
 }
+/* One place up or down */
+function moveDeck(id, by) {
+  const i = stack.indexOf(id),
+    to = i + by;
+  if (!(to in stack)) return;
+  [stack[i], stack[to]] = [stack[to], stack[i]];
+  settle();
+}
+/* By hand: hold a machine by its front, then drag it */
+on.lift = id => {
+  if (st.busy || S.near || S.tray > 0.01 || !deck.grab(id)) return false;
+  sound('pull');
+  navigator.vibrate?.(12);
+  return true;
+};
+on.passed = () => sound('touch');
+on.placed = () => {
+  stack = deck.letGo();
+  settleStack();
+  draw();
+};
 
 /* Every machine comes in black and in silver, each by itself or the whole stack at once */
 const finish = store.get('finish', {}),
   FINISHES = ['black', 'silver'],
-  wears = id => finish[id] || 'black',
-  dressed = CATALOG.filter(m => m.power || m.id === 'cd').map(m => m.id);
+  wears = id => finish[id] || byId(id).finish || 'black',
+  dressed = decks.map(m => m.id);
 function paintIn(ids, f) {
   for (const id of ids) {
     if (wears(id) === f) continue;
@@ -64,9 +107,22 @@ let kind = 'all';
 const pictures = {};
 const button = (textContent, onclick, more = {}) => node('button', {type: 'button', textContent, onclick, ...more});
 const stackKey = id =>
-  byId(id).power
-    ? button(inStack(id) ? 'Take out' : 'Add to the stack', () => putDeck(id, !inStack(id)), {className: inStack(id) ? '' : 'main'})
-    : node('i', {textContent: 'Always in your system'});
+  !decks.includes(byId(id))
+    ? node('i', {textContent: 'Always in your system'})
+    : inStack(id)
+      ? byId(id).power
+        ? button('Take out', () => putDeck(id, false))
+        : node('i', {textContent: 'In your stack'})
+      : button(twin(id) ? `Use instead of ${byId(twin(id)).name}` : 'Add to the stack', () => putDeck(id, true), {className: 'main'});
+const placeKeys = id =>
+  inStack(id)
+    ? [
+        [1, '▲', 'Move up'],
+        [-1, '▼', 'Move down']
+      ].map(([by, t, l]) =>
+        button(t, () => moveDeck(id, by), {ariaLabel: `${l}: ${byId(id).title}`, title: l, disabled: !(stack.indexOf(id) + by in stack)})
+      )
+    : [];
 function draw() {
   $('kinds').replaceChildren(
     ...Object.entries({all: 'All', ...KINDS}).map(([k, l]) =>
@@ -82,14 +138,16 @@ function draw() {
   );
   $('theme').replaceChildren(node('span', {textContent: 'Whole stack'}), ...finishKeys(dressed));
   // the way of the music, with the machines it passes now
-  $('path').replaceChildren(...CATALOG.filter(m => inStack(m.id) && !m.listens).map(m => node('span', {textContent: m.title})));
+  $('path').replaceChildren(
+    ...CATALOG.filter(m => (inStack(m.id) || m.kind === 'out') && !m.listens).map(m => node('span', {textContent: m.title}))
+  );
   $('cards').replaceChildren(
     ...CATALOG.filter(m => kind === 'all' || m.kind === kind).map(m => {
       const pic = button('', () => openLook(m.id), {className: 'pic', ariaLabel: 'Look closer: ' + m.title});
       pic.append((pictures[m.id] ??= node('canvas', {width: 640, height: 290})));
       return node(
         'article',
-        {className: inStack(m.id) ? 'card in' : 'card'},
+        {className: inStack(m.id) || m.kind === 'out' ? 'card in' : 'card'},
         pic,
         node('h3', {}, m.title, node('small', {textContent: m.name})),
         node('p', {textContent: m.lead}),
@@ -98,6 +156,7 @@ function draw() {
           {className: 'row'},
           button('Look closer', () => openLook(m.id)),
           stackKey(m.id),
+          ...placeKeys(m.id),
           ...(dressed.includes(m.id) ? finishKeys([m.id]) : [])
         )
       );
@@ -183,6 +242,7 @@ function tell(id) {
       {className: 'row foot'},
       button('◀', () => go(-1), {ariaLabel: 'Previous machine'}),
       stackKey(id),
+      ...placeKeys(id),
       button('▶', () => go(1), {ariaLabel: 'Next machine'})
     )
   );

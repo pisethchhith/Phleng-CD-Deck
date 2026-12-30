@@ -2,7 +2,7 @@
 import './processor.js';
 import * as THREE from 'three';
 import {BANDS, EQ, F, hz, W} from './config.js';
-import {brand, btn, K, knob, lamp, screen, unit, rear} from './machine-parts.js';
+import {brand, btn, knob, lamp, screen, unit, rear} from './machine-parts.js';
 import {act, caps, dark, mesh, quiet, rb, trim} from './materials.js';
 
 /* ---------- equalizer, on the twin-door chassis from the photo ---------- */
@@ -19,13 +19,14 @@ E.line(-0.68, 0, -0.68, E.h);
 E.line(0.84, 0, 0.84, E.h);
 E.label('GRAPHIC EQUALIZER', -0.95, 1.17, 0.042, {c: 'gold'});
 E.label('EIGHTEEN BANDS', 1.5, 1.17, 0.042, {c: 'gold'});
-export const EY = 0.6,
+const EY = 0.6,
   ET = 0.29; // slider centre and half travel
 BANDS.forEach((f, i) => {
   const x = i < 9 ? -1.96 + i * 0.147 : 0.965 + (i - 9) * 0.138;
   quiet(mesh(rb(0.035, ET * 2 + 0.1, 0.012, 0.005), dark, x, EY, F, E.u));
   const c = act(mesh(rb(0.098, 0.058, 0.1, 0.012), slide, x, EY, F + 0.06, E.u), 'eq' + i, `${hz(f)} Hz`.replace('k Hz', ' kHz'));
   c.userData.knob = 'eq' + i;
+  c.userData.slide = [i, EY, ET];
   caps.push(c);
   quiet(mesh(new THREE.BoxGeometry(0.098, 0.01, 0.004), new THREE.MeshBasicMaterial({color: '#f4eee4'}), 0, 0, 0.051, c));
   const grab = quiet(
@@ -65,6 +66,6 @@ export const spec = screen(E, 1.4, 0.66, 0.08, 0.925, 1400, 660);
   E.label(l, x, 0.405, 0.036);
 });
 lamp(E, 'eqon', -0.625, 0.5, '#ff3a1c', 0.012);
-K.pre = knob(E, 'pre', 'Input level', 0.64, 0.4, 0.095, 0.12);
+knob(E, 'pre', 'Input level', 0.64, 0.4, 0.095, 0.12);
 E.label('INPUT LEVEL', 0.64, 0.235, 0.036);
 E.label('EQUALIZER  PHLENG EQ-18', 0.78, 0.08, 0.044, {align: 'right'});

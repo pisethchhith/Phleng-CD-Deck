@@ -1,6 +1,6 @@
 // The reverberation amplifier at the foot of the stack, after the Pioneer SR-303 (window with glowing rings), in the black and wood of this deck
 import './cd-player.js';
-import {btn, K, knob, lamp, screen, unit, rear} from './machine-parts.js';
+import {btn, knob, lamp, screen, unit, rear} from './machine-parts.js';
 import * as THREE from 'three';
 import {F, MARK, REVERB, W} from './config.js';
 import {dark, mesh, quiet, rb, silver} from './materials.js';
@@ -38,7 +38,7 @@ lamp(V, 'revon', 0.05, 0.57, '#ff3018', 0.016);
   ['revtime', 'REVERB TIME', 'Reverberation time', 1.13],
   ['revmix', 'DEPTH', 'How deep the reverberation is', 1.73]
 ].forEach(([n, l, t, x]) => {
-  K[n] = knob(V, n, t, x, 0.46, 0.165, 0.2, {
+  knob(V, n, t, x, 0.46, 0.165, 0.2, {
     skin: silver,
     cap: silver,
     pointer: new THREE.MeshBasicMaterial({color: '#141210', toneMapped: false})

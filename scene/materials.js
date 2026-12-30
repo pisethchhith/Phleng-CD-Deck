@@ -45,7 +45,8 @@ export const acrylic = M({
 export const hits = [],
   pressers = [],
   lamps = {},
-  caps = [];
+  caps = [],
+  rockers = [];
 export const mesh = (g, m, x, y, z, p) => {
   const o = new THREE.Mesh(g, m);
   o.position.set(x, y, z);

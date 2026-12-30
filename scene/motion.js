@@ -4,8 +4,8 @@ import * as THREE from 'three';
 import {box, boxSock, disc, discFace, discM, labelM, lid, plainM} from './case.js';
 import {tray, traySock} from './cd-player.js';
 import {BOX, CELL, CELLS, makeRoom, PER, RANGE, rowOf, RX, STAND} from './config.js';
-import {ET, EY} from './equalizer.js';
-import {caps, lamps, pressers} from './materials.js';
+import {levers} from './machine-parts.js';
+import {caps, lamps, pressers, rockers} from './materials.js';
 import {looking} from './inspect.js';
 import {down, P, ray} from './pointer.js';
 import {
@@ -119,10 +119,13 @@ export function pose() {
   setStepT(at);
   /* the same speed on every screen, however many pictures a second it shows */ besides();
   tidy();
-  caps.forEach((c, i) => {
-    c.position.y = EY + (S.eq[i] / RANGE) * ET;
-  });
+  for (const c of caps) {
+    const [i, middle, half] = c.userData.slide;
+    c.position.y = middle + (S.eq[i] / RANGE) * half;
+  }
+  for (const {l, name, on} of levers) l.rotation.x += ((S.held[name] ? -on : on) * 0.42 - l.rotation.x) * 0.35;
   for (const n in lamps) for (const m of lamps[n]) m.emissiveIntensity = S.led[n] ? 3 : 0;
+  for (const o of rockers) o.rotation.x += ((o.userData.t > performance.now() ? -o.userData.side : 0) * 0.1 - o.rotation.x) * 0.4;
   for (const b of pressers)
     b.position.z += (b.userData.z - (b.userData.t > performance.now() || S.held[b.userData.act] ? 0.03 : 0) - b.position.z) * 0.35;
 }

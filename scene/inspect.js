@@ -15,7 +15,8 @@ const THINGS = Object.fromEntries(
   Object.entries(MACHINES).map(([id, m]) => [id, {u: m.u, w: W + 0.34, h: m.h, d: 3.5, mid: new THREE.Vector3(0, m.h / 2, 0.05), t: 0}])
 );
 THINGS.spk = {u: spk[0].u, w: SW, h: SH, d: SD, mid: new THREE.Vector3(0, SH / 2, 0), t: 0};
-for (const [id, {u}] of Object.entries(MACHINES)) act(u.children[0], 'look:' + id, ''); // the front plate itself, where no button is
+for (const [id, {u}] of Object.entries(MACHINES))
+  act(u.children[0], 'look:' + id, 'Click to look closer. Hold it, then drag it to another place in the stack'); // the front plate itself, where no button is
 for (const {u} of spk) {
   const o = quiet(
     new THREE.Mesh(new THREE.PlaneGeometry(SW, SH), new THREE.MeshBasicMaterial({transparent: true, opacity: 0, depthWrite: false}))
@@ -57,7 +58,7 @@ export function look(name, area) {
 /* Turns to one part of the machine and comes nearer; without a name the whole machine again */
 export function lookAt(name) {
   const inside = o => o && (o === THINGS[id].u || inside(o.parent)),
-    l = id && name ? (K[name] ? [K[name]] : hits.filter(h => h.userData.act === name && inside(h))) : [];
+    l = id && name ? (K[name] || hits.filter(h => h.userData.act === name)).filter(inside) : [];
   if (!l.length) return (Object.assign(goal, REST), wakeUp());
   const {u, mid, w, h} = THINGS[id],
     b = new THREE.Box3();

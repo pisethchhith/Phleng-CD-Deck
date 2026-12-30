@@ -1,5 +1,5 @@
 // The pair of loudspeakers and the movement of their cones
-import './analyzer.js';
+import './reverb-80.js';
 import * as THREE from 'three';
 import {MARK} from './config.js';
 import {foot, M, mesh, quiet, rb, shiny} from './materials.js';

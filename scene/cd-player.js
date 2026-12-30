@@ -7,10 +7,17 @@ import {act, dark, mesh, quiet, rb, shell, shiny} from './materials.js';
 import {canvas, tex} from './textures.js';
 
 /* ---------- CD player, tray on the left, display on the right ---------- */
-export const TX = -0.98,
-  TY = 0.7,
-  // in silver it follows the Akai CD-M939: champagne, between two black panels
-  C = unit(CD, false, {
+/* Each CD player has its own drawer; the disc goes to the one that stands in the stack */
+export const TRAYS = {};
+export let tray, traySock;
+export function setPlayer(id) {
+  if (tray) tray.position.z = 0;
+  [tray, traySock] = TRAYS[id];
+}
+const TX = -0.98,
+  TY = 0.7;
+// in silver it is champagne, between two black panels
+export const C = unit(CD, false, {
     silver: {
       skin: '#e3e1da',
       body: '#bdbab2',
@@ -94,10 +101,36 @@ for (let i = 0; i < 20; i++) {
 jack(C, 2.03, 0.17);
 C.label('PHONES', 2.03, 0.27, 0.034);
 
-export const tray = new THREE.Group();
-cd.add(tray);
+/* The drawer of a player: its front, the bed for the disc behind it, and the place where the disc lies */
+export function drawer(id, p, x, y, w, h) {
+  const g = new THREE.Group(),
+    sock = new THREE.Object3D(),
+    s = new THREE.Shape(
+      [
+        [-0.7, -0.8],
+        [0.7, -0.8],
+        [0.7, 0.76],
+        [-0.7, 0.76]
+      ].map(p => new THREE.Vector2(...p))
+    ),
+    hole = new THREE.Path(),
+    bed = y + h / 2 - 0.07;
+  p.u.add(g);
+  act(mesh(rb(w, h, 0.05, 0.01), p.suit.skin, x, y, F + 0.012, g), 'open', 'Open or close the tray');
+  hole.absarc(0, -0.02, 0.1, 0, Math.PI * 2, true);
+  s.holes.push(hole);
+  act(mesh(new THREE.ExtrudeGeometry(s, {depth: 0.03, bevelEnabled: false}), shell, x, bed, 1, g), 'open', 'Close the tray').rotation.x =
+    -Math.PI / 2;
+  mesh(new THREE.TorusGeometry(0.625, 0.012, 8, 80), dark, x, bed + 0.035, 1.02, g).rotation.x = Math.PI / 2;
+  sock.position.set(x, bed + 0.055, 1.02);
+  sock.rotation.x = -Math.PI / 2;
+  g.add(sock);
+  TRAYS[id] = [g, sock];
+  return g;
+}
+drawer('cd', C, TX, TY + 0.015, 1.58, 0.4);
+setPlayer('cd');
 {
-  act(mesh(rb(1.58, 0.4, 0.05, 0.01), C.suit.skin, TX, TY + 0.015, F + 0.012, tray), 'open', 'Open or close the tray');
   const g = canvas(1000, 250),
     t = tex(g);
   const front = C.paint;
@@ -141,25 +174,4 @@ cd.add(tray);
       tray
     )
   );
-  const s = new THREE.Shape(
-      [
-        [-0.7, -0.8],
-        [0.7, -0.8],
-        [0.7, 0.76],
-        [-0.7, 0.76]
-      ].map(p => new THREE.Vector2(...p))
-    ),
-    h = new THREE.Path();
-  h.absarc(0, -0.02, 0.1, 0, Math.PI * 2, true);
-  s.holes.push(h);
-  act(
-    mesh(new THREE.ExtrudeGeometry(s, {depth: 0.03, bevelEnabled: false}), shell, TX, TY + 0.145, 1, tray),
-    'open',
-    'Close the tray'
-  ).rotation.x = -Math.PI / 2;
-  mesh(new THREE.TorusGeometry(0.625, 0.012, 8, 80), dark, TX, TY + 0.18, 1.02, tray).rotation.x = Math.PI / 2;
 }
-export const traySock = new THREE.Object3D();
-traySock.position.set(TX, TY + 0.2, 1.02);
-traySock.rotation.x = -Math.PI / 2;
-tray.add(traySock);

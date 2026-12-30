@@ -1,7 +1,24 @@
 // The side panel
 import {racks} from './artwork/art.js';
 import {canvas} from '../scene/textures.js';
-import {amp, BANDS3, bind, NAMES, pickField, pickRate, pickRoom, preset, PROC, REV, STEP, TOG, toggle, TONE, upward} from './amplifier.js';
+import {
+  amp,
+  AMP,
+  BANDS3,
+  bind,
+  NAMES,
+  pickField,
+  pickRate,
+  pickRoom,
+  preset,
+  PROC,
+  REV,
+  STEP,
+  TOG,
+  toggle,
+  TONE,
+  upward
+} from './amplifier.js';
 import {codeOf, nameOf, singers} from './artwork/design.js';
 import {act} from './controls.js';
 import {$, clamp, mmss, node, store} from './helpers.js';
@@ -58,6 +75,7 @@ const keys = (id, l) => ($(id).innerHTML = l.map(key).join(''));
 keys('toggles', ['eqon']);
 keys('spkeys', ['dsp', ...PROC.filter(k => k !== 'sur'), 'mute']);
 keys('revkey', ['revpow', 'revon']);
+keys('amkeys', AMP);
 keys('sakeys', ['sapow', 'satape', 'saout', 'sanoise']);
 for (const m of ['L', 'LR', 'R']) $('m-' + m).onclick = () => act('sam:' + m);
 for (const k of TOG) if ($('t-' + k)) $('t-' + k).onclick = () => act(k);
@@ -67,6 +85,7 @@ $('fs').onchange = e => pickRate(e.target.value);
 $('spknobs').innerHTML = sliders([...OWN, ...TONE]);
 $('peqknobs').innerHTML = sliders(BANDS3);
 $('revknobs').innerHTML = sliders(REV);
+$('amknobs').innerHTML = sliders(['ambass', 'amtreb', 'ambal']);
 $('saknobs').innerHTML = sliders(['saatt']);
 for (const r of document.querySelectorAll('[id$=knobs] input')) bind(r.id.slice(2), r);
 for (const [id, l, f] of [

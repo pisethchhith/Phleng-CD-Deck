@@ -5,14 +5,15 @@ import {knob, lit, N, push, reflect, tone} from './amplifier.js';
 import {racks} from './artwork/art.js';
 import {freshen} from './artwork/song-list.js';
 import {act} from './controls.js';
-import {cells, drawSpec, drawVfd, meter, motion, N2, TICK} from './displays.js';
-import {closeLook, takePictures} from './gallery.js';
+import {cells, drawSpec, drawVfd, meter, motion, N2, seen, TICK} from './displays.js';
+import {closeLook, inStack, takePictures} from './gallery.js';
 import {$, calm, mmss, store, wait} from './helpers.js';
 import {db, discs, FATHER, save, setDiscs} from './library.js';
 import {press} from './machine-sounds.js';
 import {inOrder} from './order.js';
 import {drawProcessor, drawRings, processorKey, rings} from './processor-display.js';
 import {drawSpectrum, spectrum} from './analyzer-display.js';
+import {drawModels} from './model-displays.js';
 import {bar, facts, ICON, panel} from './panel.js';
 import {bag, ended} from './player.js';
 import {goDeck, nextShot, paintRoom} from './room.js';
@@ -83,6 +84,7 @@ export let vKey = '',
   pKey = '',
   aKey = '';
 let beat = 0;
+const VIEW = {cd: 'vfdview', eq: 'eqview', sp: 'spview', sa: 'saview', rv: 'revview'}; // the side panel shows these
 function showDisplays(now) {
   // a display is redrawn, and sent to the graphics card, only when what it shows has changed
   const D = st.disc,
@@ -133,12 +135,14 @@ function showDisplays(now) {
     fresh = !sKey; // an empty key: the panel opened, or the letters have just arrived
   const held = deck.looking(),
     slow = beat++ % 6 > 0,
-    due = id => !held || held === id || !slow; // while you hold one deck, those in the dark behind it are drawn 5 times a second
+    due = id => fresh || ((inStack(id) || held === id || !!seen(VIEW[id])) && (!held || held === id || !slow)); // while you hold one deck, those in the dark behind it are drawn 5 times a second
+  if (fresh) sKey = '-'; // once, also when the equalizer that uses this key is not in the stack
   const a = v !== vKey && due('cd'),
     b = q !== sKey && due('eq'),
     c = (r !== rKey || fresh) && due('rv'),
     d = (p3 !== pKey || fresh) && due('sp'),
     e = (s4 !== aKey || fresh) && due('sa');
+  const m = drawModels(due, fresh, r);
   if (e) {
     aKey = s4;
     drawSpectrum();
@@ -159,12 +163,12 @@ function showDisplays(now) {
     sKey = q;
     drawSpec();
   }
-  return a || b || c || d || e;
+  return a || b || c || d || e || m;
 }
 let last = 0,
   tick = 0,
   spin = 0,
-  seen = '';
+  last5 = '';
 setInterval(() => {
   const p = st.mode === 'play' && !st.busy ? src()?.pos() : null,
     one = (src() === yt && !st.disc.list) || (src() === fileSrc && !fileSrc.many);
@@ -188,8 +192,8 @@ setInterval(() => {
   $('tout').textContent = mmss(q?.t);
   lit();
   const k = [st.i, st.loc, st.mode, st.rep, st.rand, st.disc?.id, st.view?.id].join();
-  if (k !== seen) {
-    seen = k;
+  if (k !== last5) {
+    last5 = k;
     if (st.mode === 'play') fx.sanoise = false; // music again: the hiss goes
     reflect(); // another recording can have another sampling frequency
     facts();

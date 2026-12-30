@@ -18,9 +18,12 @@ export const shown = o => {
   for (; o; o = o.parent) if (!o.visible) return false;
   return true;
 };
-export const pick = e => {
+const aimAt = e => {
   const r = dom.getBoundingClientRect();
   P.set(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2);
+};
+export const pick = e => {
+  aimAt(e);
   ray.setFromCamera(P, cam);
   return ray.intersectObjects(hits.filter(shown), false)[0]?.object;
 };
@@ -91,7 +94,7 @@ dom.addEventListener(
   {capture: true, passive: false}
 );
 dom.addEventListener('contextmenu', e => {
-  if (S.near || closeBy()) e.preventDefault(); // the right button moves the picture
+  if (S.near || closeBy() || down) e.preventDefault(); // the right button moves the picture
 });
 dom.addEventListener(
   'dblclick',
@@ -107,6 +110,7 @@ dom.addEventListener(
   e => {
     touching.set(e.pointerId, e);
     if (touching.size > 1) {
+      drop();
       if (down?.keep) down.o.userData.t = 0;
       down = {moved: 99, two: true};
       orbit.enabled = false;
@@ -119,11 +123,30 @@ dom.addEventListener(
     }
     const o = pick(e);
     picked = o?.userData.knob || null;
+    const rocker = o?.userData.rocker;
+    if (rocker) {
+      // pressed at its upper or its lower end
+      rocker.userData.side = Math.sign(rocker.worldToLocal(ray.intersectObject(o)[0].point.clone()).y) || 1;
+      rocker.userData.t = performance.now() + 130;
+      on.press(o.userData.act);
+    }
     down = {o, x: e.clientX, y: e.clientY, moved: 0, can: movable(o)};
     if (o && !o.userData.knob && !down.can && !/^(case|slot:.*|frame:.|look:.*|graph)$/.test(o.userData.act)) {
       down.keep = /^(next|prev)$/.test(o.userData.act); // these can be held
       o.userData.t = down.keep ? Infinity : performance.now() + 130;
       on.press(o.userData.act);
+    }
+    if (/^look:/.test(o?.userData.act)) {
+      // held for a moment by its front, a machine can be put somewhere else
+      const d = down;
+      setTimeout(() => {
+        if (down !== d || d.moved >= 7 || !on.lift?.(o.userData.act.slice(5))) return;
+        d.hold = 'deck';
+        orbit.enabled = false;
+        dom.setPointerCapture(e.pointerId);
+        dom.style.cursor = 'grabbing';
+        on.tip('');
+      }, 320);
     }
     if (o?.userData.knob || down.can || down.keep) {
       orbit.enabled = false;
@@ -132,6 +155,13 @@ dom.addEventListener(
   },
   true
 );
+/* Puts the machine you hold where it is now */
+const drop = () => {
+  if (down?.hold !== 'deck') return;
+  down = null;
+  orbit.enabled = true;
+  on.placed();
+};
 const movable = o => {
   const a = o?.userData.act || '';
   return a === 'disc' ? 'disc' : a.startsWith('slot:') && a !== 'slot:blank' && o !== guest ? 'slot' : null;
@@ -161,10 +191,10 @@ dom.addEventListener('pointermove', e => {
     down.moved += Math.abs(dx) + Math.abs(dy);
     down.x = e.clientX;
     down.y = e.clientY;
-    if (k) on.knob(k, (k.startsWith('eq') ? -dy : dx - dy) / 260);
+    if (down.hold === 'deck') aimAt(e);
+    else if (k) on.knob(k, (k.startsWith('eq') ? -dy : dx - dy) / 260);
     else if (down.can && down.moved >= 7) {
-      const r = dom.getBoundingClientRect();
-      P.set(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2);
+      aimAt(e);
       if (!down.hold) {
         down.hold = down.can === 'slot' || on.hold() ? down.can : 'no';
         on.tip('');
@@ -207,6 +237,7 @@ const up = e => {
   touching.delete(e.pointerId);
   if (down?.two && touching.size) return; // the other finger is still there
   if (!down) return;
+  if (down.hold === 'deck') return (drop(), void (dom.style.cursor = 'grab'));
   const d = down;
   down = null;
   orbit.enabled = !S.near;
@@ -222,6 +253,8 @@ const up = e => {
     }
     return;
   }
+  if (e.type === 'pointerup' && d.moved < 7 && d.o?.userData.rocker)
+    return on.knob(d.o.userData.knob, d.o.userData.rocker.userData.side * 4, true);
   if (e.type === 'pointerup' && d.moved < 7 && d.o && !d.o.userData.knob) {
     d.o.userData.t = performance.now() + 130;
     on.tip('');

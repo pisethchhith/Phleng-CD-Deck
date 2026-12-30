@@ -72,7 +72,19 @@ export const fx = Object.assign(
     saout: false,
     sam: 'LR',
     saatt: 1,
-    sanoise: false
+    sanoise: false,
+    eqin: true, // the seven-band equalizer: its curve in or out, what its window shows, three curves kept in its memory
+    eqview: false,
+    eqmem: [null, null, null],
+    ampow: false, // the stereo amplifier: power, loudspeakers, its own tone, and stereo, mono or sides changed over
+    amspk: true,
+    amtone: true,
+    amloud: false,
+    amsub: false,
+    ambass: 0,
+    amtreb: 0,
+    ambal: 0,
+    ammode: 0
   },
   store.get('fx', {}),
   {sanoise: false} // never hisses by itself

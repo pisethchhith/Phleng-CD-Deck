@@ -4,6 +4,7 @@ export const KH = '"Kantumruy Pro",system-ui,sans-serif';
 export const LAB = '"Archivo Narrow","Arial Narrow",sans-serif',
   MARK = 'Michroma,"Arial Black",sans-serif';
 export const BANDS = [31, 63, 87, 125, 175, 250, 350, 500, 700, 1000, 1400, 2000, 2800, 4000, 5600, 8000, 11200, 16000],
+  SEVEN = [1, 4, 6, 9, 12, 14, 17], // the bands in the middle of the seven rockers of the other equalizer
   RANGE = 15; // equalizer: hertz, and dB either way
 export const hz = f => (f < 1000 ? String(f) : f / 1000 + 'k');
 export const W = 4.3,

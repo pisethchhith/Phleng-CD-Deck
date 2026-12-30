@@ -1,5 +1,5 @@
 // The digital sound processor, after a front drawing of the Sony TA-E1000ESD (1989): every part stands where it is on the machine
-import {brand, btn, jack, K, knob, lamp, screen, unit, rear} from './machine-parts.js';
+import {brand, btn, jack, knob, lamp, named, screen, unit, rear} from './machine-parts.js';
 import * as THREE from 'three';
 import {AMP, F, W} from './config.js';
 import {dark, M, mesh, quiet, rb, shiny, silver} from './materials.js';
@@ -22,12 +22,7 @@ export const A = unit(AMP, panel('#4a1f16', '#1d0905', '#7a3d28'), {
 mesh(new THREE.BoxGeometry(W, 0.04, 3.4), A.suit.body, 0, A.h - 0.03, -0.02, A.u);
 for (let i = 0; i < 24; i++) quiet(mesh(new THREE.BoxGeometry(1.9, 0.01, 0.045), dark, 0, A.h - 0.008, -1.2 + i * 0.1, A.u));
 const text = (s, x, y, size = 0.034, o) => A.label(s, x, y, size, o),
-  press = (n, tip, x, y, w = 0.14, h = 0.07) => btn(A, n, tip, x, y, w, h),
-  named = (n, tip, x, y, w, h) => {
-    const on = press(n, tip, x, y, w, h); // its name is printed on the key itself
-    A.print(x, y, w, h, {on});
-    return on;
-  };
+  press = (n, tip, x, y, w = 0.14, h = 0.07) => btn(A, n, tip, x, y, w, h);
 
 /* left: name, power, standby, headphones */
 rear(A, 'SP-1000', [
@@ -38,7 +33,7 @@ rear(A, 'SP-1000', [
   ['TO SPEAKERS', 1, 0.95]
 ]);
 brand(A, -1.98, 1.5, 0.07);
-named('dsp', 'Power of the sound processor. Off: the music passes it by', -1.9, 1.3, 0.24, 0.16);
+named(A, 'dsp', 'Power of the sound processor. Off: the music passes it by', -1.9, 1.3, 0.24, 0.16);
 text('POWER', -1.9, 1.3);
 text('ON/STANDBY', -1.9, 1.178, 0.03);
 quiet(mesh(rb(0.21, 0.13, 0.014, 0.01), pit, -1.9, 1.03, F, A.u));
@@ -76,7 +71,7 @@ quiet(mesh(rb(0.602, 0.098, 0.018, 0.008), pit, 0.884, 1.37, F, A.u));
   ['fielddown', '▽', 'Previous sound field', 0.884],
   ['fieldup', '△', 'Next sound field', 1.078]
 ].forEach(([n, l, t, x]) => {
-  named(n, t, x, 1.37, 0.189, 0.076);
+  named(A, n, t, x, 1.37, 0.189, 0.076);
   text(l, x, 1.37, l.length > 1 ? 0.024 : 0.04, l.length > 1 ? {max: 0.142} : {f: 'system-ui,sans-serif'});
 });
 
@@ -106,8 +101,8 @@ A.print(0.71, 0.859, 0.93, 0.76, {at: 0.0165});
   quiet(mesh(rb(0.058, 0.026, 0.012, 0.004), pit, 0.608, y, F + 0.014, A.u));
   lamp(A, 'row' + i, 0.608, y, '#ff9a1a', [0.046, 0.016]);
 });
-K.pa = knob(A, 'pa', 'Turns the left one of the lit pair', 0.448, 0.69, 0.082, 0.1);
-K.pb = knob(A, 'pb', 'Turns the right one of the lit pair', 0.764, 0.69, 0.082, 0.1);
+knob(A, 'pa', 'Turns the left one of the lit pair', 0.448, 0.69, 0.082, 0.1);
+knob(A, 'pb', 'Turns the right one of the lit pair', 0.764, 0.69, 0.082, 0.1);
 text('DIGITAL PROCESSING CONTROL', 0.606, 0.535, 0.026);
 [
   ['main', 'MAIN PARAM', 'Main parameters: the room, your seat, center and rear', 1.1],
@@ -141,7 +136,7 @@ quiet(mesh(new THREE.BoxGeometry(W - 0.03, 0.13, 0.012), pit, 0, 0.408, F, A.u))
   ].map(([f, l]) => ['field:' + f, l, `Sound field: ${f}. Press it again to switch it off`])
 ].forEach(([n, l, t], i) => {
   const x = -1.459 + 0.0938 + i * 0.1876;
-  const on = named(n, t, x, 0.41, 0.17, 0.085);
+  const on = named(A, n, t, x, 0.41, 0.17, 0.085);
   text(l, x, 0.404, 0.029, {max: 0.135});
   lamp(A, n, x, 0.444, '#ffb03a', [0.05, 0.007], on);
 });
@@ -159,12 +154,12 @@ text('DIGITAL SIGNAL PROCESSOR   PHLENG SP-1000', 2.08, 0.06, 0.034, {align: 'ri
 
 /* right: the big volume knob with its lit pointer, and muting */
 text('MASTER VOLUME', 1.677, 1.5, 0.038);
-K.vol = knob(A, 'vol', 'Master volume', 1.677, 1.02, 0.283, 0.27, {
+const big = knob(A, 'vol', 'Master volume', 1.677, 1.02, 0.283, 0.27, {
   pointer: A.add('volmark', new THREE.MeshBasicMaterial({color: '#c4ff3a', toneMapped: false}), '#1b1a19'),
   skin: A.add('volside', shiny({color: '#46474d', metalness: 0.7, roughness: 0.3}), '#c4c2bd'),
   cap: A.add('volcap', shiny({color: '#606168', metalness: 0.85, roughness: 0.26}), '#dddbd6')
 });
-quiet(mesh(new THREE.TorusGeometry(0.272, 0.006, 10, 96), silver, 0, 0, 0.281, K.vol)); // the bright edge of the knob
+quiet(mesh(new THREE.TorusGeometry(0.272, 0.006, 10, 96), silver, 0, 0, 0.281, big)); // the bright edge of the knob
 text('MIN', 1.47, 0.69, 0.03);
 text('MAX', 1.885, 0.69, 0.03);
 press('mute', 'Muting, -20 dB', 1.344, 0.69, 0.07, 0.055);

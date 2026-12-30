@@ -1,6 +1,14 @@
 // The machines of the gallery and what is told about them, in words for somebody who never owned a hi-fi. Text only.
-// A new machine is one more entry here, plus its file in scene/. parts: [its buttons and knobs, title, text]; the first name is where the picture goes when you choose it
-export const KINDS = {play: 'CD players', eq: 'Equalizers', sa: 'Analyzers', sp: 'Sound processors', rv: 'Reverb', out: 'Loudspeakers'};
+// A new machine is one more entry here, plus its file in scene/. Of each kind one stands in the stack. finish: the one it comes in. parts: [its buttons and knobs, title, text]; the first name is where the picture goes when you choose it
+export const KINDS = {
+  play: 'CD players',
+  eq: 'Equalizers',
+  sa: 'Analyzers',
+  sp: 'Sound processors',
+  am: 'Amplifiers',
+  rv: 'Reverb',
+  out: 'Loudspeakers'
+};
 export const CATALOG = [
   {
     id: 'cd',
@@ -14,7 +22,7 @@ export const CATALOG = [
       'The player reads these changes as zeros and ones. Together they describe the music 44,100 times every second, for the left and for the right ear.',
       'The disc turns fast when the laser is near the middle and slower towards the edge, so that the pits always pass by at the same speed.'
     ],
-    know: 'The first CD player in the shops was the Sony CDP-101. It came out in Japan on 1 October 1982. In silver, this player follows the Akai CD-M939.',
+    know: 'The first CD player in the shops was the Sony CDP-101. It came out in Japan on 1 October 1982.',
     parts: [
       [['open'], 'The tray', 'Press here and the tray comes out. Lay the disc on it, and press again.'],
       [
@@ -42,6 +50,32 @@ export const CATALOG = [
     ]
   },
   {
+    id: 'cd2',
+    kind: 'play',
+    finish: 'silver',
+    name: 'CD-939',
+    title: 'CD player',
+    lead: 'A quiet silver player: large white numbers in one long black window.',
+    what: 'It does the same as the CD-257, but shows only what you need: the number of the song and the time. All its keys lie in one line below the window.',
+    how: [
+      'A small laser reads the pits of the disc from below, from the middle outwards.',
+      'The numbers it reads go through a filter that works out three values between every two: that is what 4 times oversampling means. It keeps the high notes clean.',
+      'Then a converter turns the numbers into the electric signal that goes to the next machine.'
+    ],
+    know: 'Laid out after the Akai CD-M939 from the end of the 1980s, with its dark side panels.',
+    parts: [
+      [['open'], 'The tray', 'Press here and the tray comes out. Lay the disc on it, and press again.'],
+      [['toggle', 'stop'], 'Play/pause and stop', 'One wide key plays and pauses. A filled square stops.'],
+      [['next', 'prev'], 'Next and previous', 'Press for the next song. Hold it, and the disc runs on while you hear it.'],
+      [['t1', /^t\d+$/], 'Numbers 1 to 10', 'Go straight to a song.'],
+      [['time'], 'The display', 'The song and how long it has played. DISPLAY changes to the time that is left.'],
+      [['fav'], 'Heart', 'Saves the song that plays now on your own CD.'],
+      [['rep', 'rand', 'info'], 'Repeat, shuffle, info', 'Play again, mix the order, or open the side panel.'],
+      [['power'], 'Power', 'Without the CD player there is no music, whatever else is on.'],
+      [['back'], 'The back', 'The music leaves here through two cables, white for left and red for right.']
+    ]
+  },
+  {
     id: 'eq',
     kind: 'eq',
     name: 'EQ-18',
@@ -54,7 +88,7 @@ export const CATALOG = [
       'Every slider belongs to one group. Up makes it louder, down makes it softer, the middle leaves it alone.',
       'How much is counted in decibels, dB. 3 dB is a small step you can just hear well; 10 dB sounds about twice as loud.'
     ],
-    know: 'It is called graphic because the sliders draw a picture: their knobs show the shape of the sound. In silver, it follows the Akai EA-A7 with its blue sliders.',
+    know: 'It is called graphic because the sliders draw a picture: their knobs show the shape of the sound.',
     parts: [
       [
         ['eq1', /^eq[0-3]$/],
@@ -71,6 +105,34 @@ export const CATALOG = [
       [['eqflat'], 'Flat', 'Puts every slider back to the middle.'],
       [['pre'], 'Input level', 'Turn it down when many sliders are up, so that the sound does not get rough.'],
       [['eqon'], 'Power', 'Off: the music goes past it, unchanged. Switch it on and off to hear what it does.'],
+      [['back'], 'The back', 'The music comes in at IN and leaves at OUT, a little changed.']
+    ]
+  },
+  {
+    id: 'eq2',
+    kind: 'eq',
+    finish: 'silver',
+    name: 'EQ-7',
+    title: 'Computer equalizer',
+    power: 'eqon',
+    lead: 'Seven blue keys instead of sliders, and a memory for your own curves.',
+    what: 'It changes how loud the bass, the voices and the high notes are, like the EQ-18, but in seven wide groups. That is quicker to learn. It remembers three curves of yours.',
+    how: [
+      'Press the upper end of a blue key and its group gets 2 dB louder, press the lower end and it gets softer. You can also drag it.',
+      'Every key takes the notes beside it along, less and less towards the next key, so the curve is always smooth.',
+      'The window shows either your curve or the music itself, left and right side by side.'
+    ],
+    know: 'Laid out after the Akai EA-A7 from the early 1980s, one of the first equalizers with a small computer inside.',
+    parts: [
+      [['eqw3', /^eqw/], 'The seven blue keys', '63 and 175 are the bass, 350 to 2.8k the voices, 5.6k and 16k the high notes.'],
+      [['eqview'], 'Curve or spectrum', 'Changes what the window shows: your curve, or how loud each group of the music is.'],
+      [['eqin'], 'Equalizer on/off', 'Takes the curve out and puts it back in, so that you can compare.'],
+      [['eqmem', /^eqm:/], 'Memory', 'Press MEMORY, then 1, 2 or 3: your curve is kept. Later press only the number to have it back.'],
+      [['eqrev'], 'Curve reverse', 'Turns the curve upside down. A surprising way to hear what it did.'],
+      [['eqflat'], 'Flat', 'Puts all bands back to the middle.'],
+      [['eqnext', 'eqprev', /^eqp:/], 'Ready-made curves', 'VOCAL, BASS and LIVE are three of them. PRE and SET go through all.'],
+      [['pre:0', /^pre:/], 'Input level', 'Turn it down when you lift many bands, so that the sound does not get rough.'],
+      [['eqon'], 'Power', 'Off: the music goes past it, unchanged.'],
       [['back'], 'The back', 'The music comes in at IN and leaves at OUT, a little changed.']
     ]
   },
@@ -125,7 +187,7 @@ export const CATALOG = [
       'Every room has its own echoes. A jazz club is small and short, a church is long and dark, a stadium answers late.',
       'Its equalizer has three movable bands instead of many sliders. You choose where a band stands (frequency), how much it lifts or lowers (level), and how wide it reaches (Q).'
     ],
-    know: 'Laid out after the Sony TA-E1000ESD from 1989, with the display of its big brother, the TA-E2000ESD: from the first years when homes could have a concert hall in a box. In silver, it follows the Pioneer SA-5800 amplifier with its walnut sides.',
+    know: 'Laid out after the Sony TA-E1000ESD from 1989, with the display of its big brother, the TA-E2000ESD: from the first years when homes could have a concert hall in a box.',
     parts: [
       [['field:Hall 2', /^field/], 'Rooms', 'Press HALL 1, CHURCH or JAZZ to sit there. Press the lit one again to go back home.'],
       [
@@ -161,6 +223,39 @@ export const CATALOG = [
     ]
   },
   {
+    id: 'am',
+    kind: 'am',
+    finish: 'silver',
+    name: 'AM-58',
+    title: 'Stereo amplifier',
+    power: 'ampow',
+    lead: 'The strong one: big silver knobs, levers, and a window that shows the watts.',
+    what: 'The signal from a CD player is far too weak to move a loudspeaker. An amplifier makes it strong. On its front you also set the volume and the tone.',
+    how: [
+      'A small signal opens and closes a gate, and the strong current from the wall flows through that gate. So a strong copy of the music goes to the loudspeakers.',
+      'How strong is counted in watts. For normal listening 1 watt is enough. Only loud drums need 20 or more, for a moment.',
+      'Bass and treble turn the lowest and the highest notes up or down. The middle, where the voice is, stays as it is.'
+    ],
+    know: 'Laid out after the Pioneer SA-5800 from 1979, when silver fronts and walnut were the fashion.',
+    parts: [
+      [['vol'], 'Volume', 'How loud everything is. The volume knob of the sound processor turns with it.'],
+      [['watts'], 'The window', 'Watts for the left and the right loudspeaker. The words on top show where the sound comes from.'],
+      [['ambass', 'amtreb'], 'Bass and treble', 'A quick way to change the tone. The middle position changes nothing.'],
+      [['ambal'], 'Balance', 'Moves the sound to the left or to the right, when you do not sit in the middle.'],
+      [['amloud'], 'Loudness', 'At low volume our ears hear less bass. This gives it back.'],
+      [['amsub'], 'Subsonic filter', 'Takes away what lies below 15 Hz. You cannot hear it, but it shakes the cones.'],
+      [['ammode'], 'Mode', 'Stereo, mono, or left and right changed over.'],
+      [
+        ['amtone', 'mute'],
+        'Tone and muting',
+        'TONE takes bass and treble out, to compare. MUTING makes everything very soft for a moment.'
+      ],
+      [['amspk'], 'Speakers', 'Switches the loudspeakers off, and on again.'],
+      [['ampow'], 'Power', 'Off: the music goes past it, unchanged.'],
+      [['back'], 'The back', 'Every machine is connected here, and the loudspeakers too.']
+    ]
+  },
+  {
     id: 'rv',
     kind: 'rv',
     name: 'RV-303',
@@ -173,11 +268,35 @@ export const CATALOG = [
       'REVERB TIME is how long the echo stays. DEPTH is how much of it you hear.',
       'The window shows the echo itself: a quiet one lights only the middle ring, a loud one all of them. When the song stops, watch the light die away with it.'
     ],
-    know: 'Made after the Pioneer SR-303, which made its echo with a chip. The older Pioneer SR-202 sent the music through real metal springs. In silver, it also follows the Kenwood RA-80.',
+    know: 'Made after the Pioneer SR-303, which made its echo with a chip. The older Pioneer SR-202 sent the music through real metal springs.',
     parts: [
       [['revtime'], 'Reverb time', 'From a small room to a great hall. For slow songs turn it up, for fast ones keep it short.'],
       [['revmix'], 'Depth', 'Start at 3. If the singer sounds far away, turn it back.'],
       [['revon', 'revoff', 'revroom'], 'On, room, off', 'ROOM changes the kind of echo: hall, room, plate, vocal and temple.'],
+      [['revpow'], 'Power', 'Off: the music goes past it, unchanged.'],
+      [['back'], 'The back', 'In and out, and a third pair to record the music with its echo on tape.']
+    ]
+  },
+  {
+    id: 'rv2',
+    kind: 'rv',
+    finish: 'silver',
+    name: 'RV-80',
+    title: 'Reverberation amplifier',
+    power: 'revpow',
+    lead: 'Echo you can see: a tunnel of red, orange, green and blue light.',
+    what: 'It does the same work as the RV-303: it lets a dry recording sound as if it was made in a room. Here every kind of room has its own key.',
+    how: [
+      'Sound in a room comes back from the walls many times, softer each time, until it has died away. That is reverberation.',
+      'The machine works out all those echoes and adds them to the music. REVERB TIME says how long they last, DEPTH how loud they are.',
+      'The light follows the echo: a soft one glows only in the red end, a loud one reaches the blue.'
+    ],
+    know: 'Laid out after the Kenwood RA-80 from the early 1980s, famous for its coloured window.',
+    parts: [
+      [['glow'], 'The tunnel of light', 'Watch it when the song stops: the light goes back as the echo dies away.'],
+      [['rvk:Hall', /^rvk/], 'The rooms', 'Hall, room, plate, vocal and temple. Press the lit one again and the echo is off.'],
+      [['revtime'], 'Reverb time', 'From a small room to a great hall.'],
+      [['revmix'], 'Depth', 'Start at 3. If the singer sounds far away, turn it back.'],
       [['revpow'], 'Power', 'Off: the music goes past it, unchanged.'],
       [['back'], 'The back', 'In and out, and a third pair to record the music with its echo on tape.']
     ]

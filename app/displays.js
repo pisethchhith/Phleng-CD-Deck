@@ -19,7 +19,7 @@ const VW = '#9deaff',
   VR = '#ff3d2e';
 const SEG = ['1110111', '0010010', '1011101', '1011011', '0111010', '1101011', '1101111', '1010010', '1111111', '1111011'];
 Object.assign(SEG, {O: '1110111', P: '1111100', E: '1101101', N: '1110110'});
-function digit(g, ch, x, y, w, h) {
+export function digit(g, ch, x, y, w, h) {
   const t = w * 0.13,
     m = SEG[ch] || '0000000';
   g.save();
@@ -252,6 +252,7 @@ const along = d => {
 /* The side panel shows the same displays. Copying one takes as long as drawing it, so only those you can see are copied, and at once when they come into view */
 const COPY = {vfdview: deck.vfd, eqview: deck.spec, spview: deck.disp, saview: deck.sa, revview: deck.rev},
   inView = new Set();
+export const seen = id => inView.has(id);
 export const copy = id => inView.has(id) && $(id).getContext('2d').drawImage(COPY[id].g.canvas, 0, 0);
 {
   const eye = new IntersectionObserver(l => {

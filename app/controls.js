@@ -1,7 +1,7 @@
 // What every button and key does
 import {searched} from './search.js';
 import {deck} from '../scene/index.js';
-import {OFF, pickRoom, pickSide, preset, PROC, processor, TOG, toggle} from './amplifier.js';
+import {curve7, nextMode, OFF, pickRoom, pickSide, preset, PROC, processor, roomKey, TOG, toggle} from './amplifier.js';
 import {takeBlank} from './artwork/art.js';
 import {codeOf, nameOf, singers} from './artwork/design.js';
 import {$, node, store} from './helpers.js';
@@ -100,7 +100,12 @@ export async function act(a) {
   if (/^sa(?!pow)/.test(a) && !fx.sapow) return say('The spectrum analyzer is off. Press its Power first.');
   if (a === 'sanoise' && !fx.sanoise && st.mode === 'play') await act('pause'); // the hiss alone, or you can't read it
   if (a.startsWith('sam:')) return pickSide(a.slice(4));
+  if (/^am(?!pow)/.test(a) && !fx.ampow) return say('The amplifier is off. Press its Power first.');
+  if (/^(eq(in|view|rev|mem|m:.|p:.*)|pre:.*)$/.test(a) && !fx.eqon) return say('The equalizer is off. Press its Power first.');
+  if (a === 'ammode') return nextMode();
   if (TOG.includes(a)) return toggle(a);
+  if (/^(eqrev|eqmem|eqm:.|eqp:.*|pre:.*)$/.test(a)) return curve7(a);
+  if (a.startsWith('rvk:')) return roomKey(a.slice(4));
   if (a === 'revoff') return fx.revon ? toggle('revon') : undefined;
   if (a === 'revroom') {
     const n = Object.keys(PROGRAMS);
