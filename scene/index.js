@@ -19,6 +19,7 @@ import {shelfCase} from './shelf-cases.js';
 import {sky} from './sky.js';
 import {cones} from './speakers.js';
 import {ease, hand, hover, S, setCarried} from './state.js';
+import {inspect, look, lookAt, looking, portrait} from './inspect.js';
 import {stackUp} from './stack.js';
 import {rack, setSlots, slotPos, slots} from './storage-box.js';
 import {tex} from './textures.js';
@@ -96,6 +97,10 @@ export const deck = {
   setRoom,
   setShot,
   stackUp,
+  look,
+  lookAt,
+  looking,
+  portrait,
   S,
   K,
   vfd,
@@ -171,6 +176,7 @@ export const deck = {
     }
     indoors();
     orbit.update();
+    inspect();
     pose();
     sky.drift(performance.now()); // shadows are redrawn only while something moves
     const now = [

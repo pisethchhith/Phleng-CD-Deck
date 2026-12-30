@@ -1,0 +1,148 @@
+// The machines of the gallery and what is told about them, in words for somebody who never owned a hi-fi. Text only.
+// A new machine is one more entry here, plus its file in scene/. parts: [its buttons and knobs, title, text]; the first name is where the picture goes when you choose it
+export const KINDS = {play: 'CD players', eq: 'Equalizers', sp: 'Sound processors', rv: 'Reverb', out: 'Loudspeakers'};
+export const CATALOG = [
+  {
+    id: 'cd',
+    kind: 'play',
+    name: 'CD-257',
+    title: 'CD player',
+    lead: 'Reads the disc and turns it into music.',
+    what: 'A CD holds music as numbers. The player reads those numbers and makes a sound signal out of them. Every system starts here, so this one always stays.',
+    how: [
+      'A small laser shines on the turning disc. The disc is covered with tiny pits, and the light comes back differently from a pit than from the flat part between.',
+      'The player reads these changes as zeros and ones. Together they describe the music 44,100 times every second, for the left and for the right ear.',
+      'The disc turns fast when the laser is near the middle and slower towards the edge, so that the pits always pass by at the same speed.'
+    ],
+    know: 'The first CD player in the shops was the Sony CDP-101. It came out in Japan on 1 October 1982.',
+    parts: [
+      [['open'], 'The tray', 'Press here and the tray comes out. Lay the disc on it, and press again.'],
+      [
+        ['play', 'pause', 'stop', 'prev', 'next'],
+        'Play, pause, stop, next',
+        'The same signs as on every player today: a triangle plays, two bars pause, a square stops.'
+      ],
+      [
+        ['time'],
+        'The display',
+        'Shows the song, how long it has played, and how loud the left (L) and right (R) sides are. Press it to see the time that is left.'
+      ],
+      [['t1', /^t\d+$/], 'Buttons 1 to 20', 'Go straight to a song by its number.'],
+      [
+        ['rep', 'rand', 'info'],
+        'Repeat, shuffle, info',
+        'Repeat plays again, shuffle mixes the order of the songs, info opens the side panel.'
+      ],
+      [['power'], 'Power', 'Without the CD player there is no music, whatever else is on.']
+    ]
+  },
+  {
+    id: 'eq',
+    kind: 'eq',
+    name: 'EQ-18',
+    title: 'Graphic equalizer',
+    power: 'eqon',
+    lead: 'Makes the bass, the voices or the high notes louder or softer.',
+    what: 'Music is a mix of low, middle and high notes. An equalizer lets you change how loud each group is, so the music suits your room, your ears or an old recording.',
+    how: [
+      'The sound is divided into 18 groups, from deep bass on the left (31) to the highest notes on the right (16k). The numbers are hertz: how many times a second the air moves.',
+      'Every slider belongs to one group. Up makes it louder, down makes it softer, the middle leaves it alone.',
+      'How much is counted in decibels, dB. 3 dB is a small step you can just hear well; 10 dB sounds about twice as loud.'
+    ],
+    know: 'It is called graphic because the sliders draw a picture: their knobs show the shape of the sound.',
+    parts: [
+      [
+        ['eq1', /^eq[0-3]$/],
+        'Bass sliders',
+        '31 to 125 Hz: drums and bass guitar. A little up makes the music warm; too much makes it boom.'
+      ],
+      [
+        ['eq9', /^eq([4-9]|1[0-2])$/],
+        'Middle sliders',
+        '175 Hz to 2.8 kHz: voices, guitars, most of the song. Pull 350 down a little when it sounds muddy.'
+      ],
+      [['eq15', /^eq1[3-7]$/], 'High sliders', '4 to 16 kHz: cymbals, breath, clearness. Old recordings often have hiss up here.'],
+      [['eqnext', 'eqprev'], 'Presets', 'Ready-made shapes, such as Vocal or Old recording. The easiest way to start.'],
+      [['eqflat'], 'Flat', 'Puts every slider back to the middle.'],
+      [['pre'], 'Input level', 'Turn it down when many sliders are up, so that the sound does not get rough.'],
+      [['eqon'], 'Power', 'Off: the music goes past it, unchanged. Switch it on and off to hear what it does.']
+    ]
+  },
+  {
+    id: 'sp',
+    kind: 'sp',
+    name: 'SP-1000',
+    title: 'Sound processor',
+    power: 'dsp',
+    lead: 'Lets the music sound as if you sat in a hall, a church or a jazz club.',
+    what: 'A computer for sound. It adds the echoes that a real place would give, and it has a very exact equalizer. The big volume knob is on it too.',
+    how: [
+      'When somebody sings in a hall, you hear the voice first, then the first echoes from the walls, then a long soft tail. The machine works out those echoes and adds them.',
+      'Every room has its own echoes. A jazz club is small and short, a church is long and dark, a stadium answers late.',
+      'Its equalizer has three points instead of many sliders. You choose where a point stands (frequency), how much it lifts or lowers (level), and how wide it reaches (Q).'
+    ],
+    know: 'Laid out after the Sony TA-E1000ESD from 1989, from the first years when homes could have a concert hall in a box.',
+    parts: [
+      [['field:Hall 2', /^field/], 'Rooms', 'Press HALL 1, CHURCH or JAZZ to sit there. Press the lit one again to go back home.'],
+      [
+        ['graph'],
+        'The display',
+        'The line is the sound: flat means unchanged. In the room you can drag it with the mouse. The list beside it shows the ten rooms.'
+      ],
+      [['pa', 'pb'], 'The two small knobs', 'They turn whatever row is lit beside them: room size and wall, your seat, or the equalizer.'],
+      [
+        ['main', 'second', 'band', 'slope'],
+        'What the knobs turn',
+        'MAIN PARAM is the room, EQ BAND the equalizer, SUB PARAM the rest. EQ SLOPE makes a point wide or narrow.'
+      ],
+      [['dyn'], 'Dynamics', 'Makes quiet parts louder and loud parts softer. Good at night.'],
+      [['vol'], 'Master volume', 'How loud everything is. It works even when the machine is off.'],
+      [['mute', 'dim'], 'Muting and dimmer', 'Muting makes the music very soft for a moment. The dimmer darkens the displays.'],
+      [
+        ['direct', 'mono', 'loud', 'lim', 'peq', 'user'],
+        'More keys',
+        'DIRECT passes every machine by. LOUD adds bass when you listen softly. LIMIT keeps the sound from cracking.'
+      ],
+      [['dsp'], 'Power', 'Off: the music goes past it, unchanged.']
+    ]
+  },
+  {
+    id: 'rv',
+    kind: 'rv',
+    name: 'RV-303',
+    title: 'Reverberation amplifier',
+    power: 'revpow',
+    lead: 'Adds a soft echo with only two knobs.',
+    what: 'Reverberation is the sound that stays in a room for a moment after the singer stops. This machine adds it to the music. It is the simple brother of the sound processor: use one of the two at a time, or the voices get far away.',
+    how: [
+      'Think of singing in a bathroom and then in a bedroom. The bathroom gives your voice back, the bedroom swallows it. This machine is the bathroom, as big as you like.',
+      'REVERB TIME is how long the echo stays. DEPTH is how much of it you hear.',
+      'The rings in the blue window grow with the echo, like a stone thrown into water.'
+    ],
+    know: 'Made after the Pioneer SR-303, which made its echo with a chip. The older Pioneer SR-202 sent the music through real metal springs.',
+    parts: [
+      [['revtime'], 'Reverb time', 'From a small room to a great hall. For slow songs turn it up, for fast ones keep it short.'],
+      [['revmix'], 'Depth', 'Start at 3. If the singer sounds far away, turn it back.'],
+      [['revon', 'revoff', 'revroom'], 'On, room, off', 'ROOM changes the kind of echo: hall, room, plate, vocal and temple.'],
+      [['revpow'], 'Power', 'Off: the music goes past it, unchanged.']
+    ]
+  },
+  {
+    id: 'spk',
+    kind: 'out',
+    name: 'SP200',
+    title: 'Loudspeakers',
+    lead: 'Turn the signal into air you can hear.',
+    what: 'Everything before this is only electricity. A loudspeaker moves the air, and that is what reaches your ears. You need two, so that you can hear where each musician stands.',
+    how: [
+      'Behind every round cone is a coil of wire in a magnet. The music flows through the coil and pushes it out and in, and the cone pushes the air.',
+      'Big cones are slow and strong, for the bass. Small ones are quick, for the high notes. So the music is divided: each cone gets only its own part.',
+      'The two at the bottom play the bass, the one at the top the voices, and the small one the highest notes. Play a song with live sound and watch them move.'
+    ],
+    know: 'After the Spendor Classic 200, a closed box as tall as a child of six, with two bass cones of about 30 cm each.',
+    parts: []
+  }
+];
+/* What is told about a button: the part it belongs to, or nothing */
+export const partOf = (id, name) =>
+  CATALOG.find(m => m.id === id)?.parts.find(([l]) => l.some(n => (typeof n === 'string' ? n === name : n.test(name))));

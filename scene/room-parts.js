@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import {Reflector} from 'three/addons/objects/Reflector.js';
 import {CELLS, RX} from './config.js';
 import {built} from './index.js';
+import {looking} from './inspect.js';
 import {act, M, rb, white} from './materials.js';
 import {SD, spk, SW} from './speakers.js';
 import {canvas, relief, tex} from './textures.js';
@@ -285,7 +286,7 @@ export function startMirror() {
 }
 export function reflectRoom() {
   const f = high && built[size.id] && floors[size.id];
-  if (!f?.ready) return;
+  if (!f?.ready || looking()) return; // behind the shade nobody sees the floor shine
   cam.updateMatrixWorld();
   const now = size.id + cam.matrixWorld.elements.join() + cam.fov + cam.aspect;
   if (now === mirrored && settle !== 1) return;

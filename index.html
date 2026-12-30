@@ -16,11 +16,12 @@
 <link rel="modulepreload" href="app/artwork/mixtape-card.js">
 <link rel="modulepreload" href="app/artwork/print.js">
 <link rel="modulepreload" href="app/artwork/song-list.js">
+<link rel="modulepreload" href="app/catalog.js">
 <link rel="modulepreload" href="app/controls.js">
-<link rel="modulepreload" href="app/decks.js">
 <link rel="modulepreload" href="app/displays.js">
 <link rel="modulepreload" href="app/dot-letters.js">
 <link rel="modulepreload" href="app/files.js">
+<link rel="modulepreload" href="app/gallery.js">
 <link rel="modulepreload" href="app/helpers.js">
 <link rel="modulepreload" href="app/insert.js">
 <link rel="modulepreload" href="app/library.js">
@@ -52,6 +53,7 @@
 <link rel="modulepreload" href="scene/equalizer.js">
 <link rel="modulepreload" href="scene/hand.js">
 <link rel="modulepreload" href="scene/index.js">
+<link rel="modulepreload" href="scene/inspect.js">
 <link rel="modulepreload" href="scene/machine-parts.js">
 <link rel="modulepreload" href="scene/materials.js">
 <link rel="modulepreload" href="scene/merge.js">
@@ -82,9 +84,10 @@
     <div id="tip" hidden></div>
     <div id="views"><button id="roombtn" type="button" popovertarget="rooms" title="Choose a room"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span id="roomname">Room</span></button>
     <button id="shotbtn" type="button" title="Change the camera (V)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h12v10H3zM15 11l6-4v10l-6-4"/></svg><span id="shotname">Normal</span></button>
-    <button id="decksbtn" type="button" popovertarget="decks" title="Choose the machines in your stack"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v4H3zM3 10h18v4H3zM3 16h18v4H3z"/></svg><span>Decks</span></button></div>
+    <button id="gallerybtn" type="button" popovertarget="gallery" title="The machines: discover them and build your own stack"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v4H3zM3 10h18v4H3zM3 16h18v4H3z"/></svg><span>Gallery</span></button></div>
     <div id="rooms" popover role="group" aria-label="Room"></div>
-    <div id="decks" popover role="group" aria-label="Machines in the stack"></div>
+    <div id="gallery" popover role="group" aria-labelledby="galleryh"><h2 id="galleryh">Build your own system</h2><p>The music travels through these, from the CD to your ears:</p><div id="path"></div><div id="kinds" class="row"></div><div id="cards"></div></div>
+    <section id="look" aria-live="polite" aria-label="About this machine" hidden></section>
     <div id="held" hidden><p></p><ul><li><kbd>Drag</kbd>Rotate</li><li><kbd>Scroll</kbd>Zoom</li><li><kbd>Right-drag</kbd>Move</li><li><kbd>Click</kbd>Open the case</li><li><kbd>R</kbd>Reset</li><li><kbd>Esc</kbd>Put it down</li></ul></div>
     <button id="tourbtn" type="button" title="Show me around" aria-label="Show me around">?</button><div id="ring" hidden aria-hidden="true"></div>
     <div id="dock"><section id="tour" aria-live="polite" aria-label="Tour" hidden><p id="tourno"></p><h2 id="tourh"></h2><p id="tourt"></p><div id="tourbtns" class="row"></div><button id="tourskip" type="button">Skip the tour</button><div id="tourbar" aria-hidden="true"></div></section><p id="say" class="glass" role="status" aria-live="polite"></p><div id="bar"></div></div>

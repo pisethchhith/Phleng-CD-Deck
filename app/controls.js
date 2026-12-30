@@ -6,6 +6,7 @@ import {takeBlank} from './artwork/art.js';
 import {codeOf, nameOf, singers} from './artwork/design.js';
 import {$, node, store} from './helpers.js';
 import {openAdd} from './insert.js';
+import {openLook} from './gallery.js';
 import {discs} from './library.js';
 import {sound} from './machine-sounds.js';
 import {love} from './mixtape.js';
@@ -61,6 +62,7 @@ export async function act(a) {
     $('wallpic').dataset.i = a.slice(6);
     return $('wallpic').click();
   }
+  if (a.startsWith('look:')) return openLook(a.slice(5));
   if (a === 'slot:blank') return takeBlank();
   if (a.startsWith('slot:')) return choose(discs.find(d => d.id === a.slice(5)));
   if (a === 'look') return st.loc === 'none' ? say('Pull a CD from the box first') : S.near ? run(setDown, true) : handle(true);

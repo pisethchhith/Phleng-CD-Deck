@@ -6,6 +6,7 @@ import {racks} from './artwork/art.js';
 import {freshen} from './artwork/song-list.js';
 import {act} from './controls.js';
 import {cells, drawSpec, drawVfd, meter, motion, N2, TICK} from './displays.js';
+import {closeLook, takePictures} from './gallery.js';
 import {$, calm, mmss, store, wait} from './helpers.js';
 import {db, discs, FATHER, save, setDiscs} from './library.js';
 import {press} from './machine-sounds.js';
@@ -31,6 +32,7 @@ addEventListener('keydown', e => {
     (e.key === ' ' && /^(BUTTON|A|SUMMARY)$/.test(e.target.tagName))
   )
     return;
+  if (deck.looking()) return e.key === 'Escape' ? closeLook() : undefined; // the keys belong to what you look at
   if (S.near && /^(Escape|Enter|r)$|^Arrow|^[+=-]$/i.test(e.key) && !(e.key === 'Enter' && /^(BUTTON|A)$/.test(e.target.tagName))) {
     e.preventDefault();
     const t = {ArrowLeft: [-0.3, 0], ArrowRight: [0.3, 0], ArrowUp: [0, -0.25], ArrowDown: [0, 0.25]}[e.key];
@@ -236,6 +238,7 @@ const fonts = Promise.all(
   await deck.prepare();
   $('wait').remove();
   await racks();
+  setTimeout(takePictures, 2500);
   if (!store.get('toured', true) && !$('dlg').open) $('hello').showModal();
   freshen();
   fonts.then(() => {

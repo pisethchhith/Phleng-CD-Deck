@@ -39,6 +39,7 @@ export function unit([y, h], wood, {skin = face, sheet: over = 0.003} = {}) {
   return {
     u,
     h,
+    over,
     label,
     line: (x1, y1, x2, y2) => items.push({l: [x1, y1, x2, y2]}),
     paint() {
@@ -75,8 +76,8 @@ export function unit([y, h], wood, {skin = face, sheet: over = 0.003} = {}) {
   };
 }
 const badge = (p, x, y) => {
-  quiet(mesh(new THREE.RingGeometry(0.018, 0.052, 40), foot, x, y, F + 0.006, p.u));
-  quiet(mesh(new THREE.CircleGeometry(0.009, 20), foot, x, y, F + 0.006, p.u));
+  quiet(mesh(new THREE.RingGeometry(0.018, 0.052, 40), foot, x, y, F + p.over + 0.003, p.u));
+  quiet(mesh(new THREE.CircleGeometry(0.009, 20), foot, x, y, F + p.over + 0.003, p.u));
 };
 export const GOLD = '#d3a45c',
   brand = (p, x = -1.88, y = p.h - (p.h < 1.2 ? 0.085 : 0.13), size = p.h < 1.2 ? 0.074 : 0.092) => {

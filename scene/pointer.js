@@ -17,7 +17,7 @@ export const shown = o => {
   for (; o; o = o.parent) if (!o.visible) return false;
   return true;
 };
-const pick = e => {
+export const pick = e => {
   const r = dom.getBoundingClientRect();
   P.set(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2);
   ray.setFromCamera(P, cam);
@@ -117,7 +117,7 @@ dom.addEventListener(
     picked = o?.userData.knob || null;
     down = {o, x: e.clientX, y: e.clientY, moved: 0, can: movable(o), draw: o?.userData.act === 'graph'};
     if (down.draw) on.draw(...spot(o, e), true);
-    if (o && !o.userData.knob && !down.can && !down.draw && !/^(case|slot:.*|frame:.)$/.test(o.userData.act)) {
+    if (o && !o.userData.knob && !down.can && !down.draw && !/^(case|slot:.*|frame:.|look:.*)$/.test(o.userData.act)) {
       o.userData.t = performance.now() + 130;
       on.press(o.userData.act);
     }
@@ -172,7 +172,15 @@ dom.addEventListener('pointermove', e => {
     was = hover;
   setHover(o && slots.includes(o) ? o : null);
   if (hover && hover !== was) on.touch();
-  dom.style.cursor = o ? (o.userData.knob ? 'ns-resize' : o.userData.act === 'graph' ? 'crosshair' : 'pointer') : 'grab';
+  dom.style.cursor = o
+    ? o.userData.act.startsWith('look:')
+      ? 'zoom-in'
+      : o.userData.knob
+        ? 'ns-resize'
+        : o.userData.act === 'graph'
+          ? 'crosshair'
+          : 'pointer'
+    : 'grab';
   on.tip(o && o === guest ? 'Back to this CD. The other one returns to its place' : o?.userData.tip || '', e);
 });
 dom.addEventListener('pointerleave', () => {

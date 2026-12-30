@@ -81,7 +81,8 @@ body {
 aside,
 #bar,
 #rooms,
-#decks,
+#gallery,
+#look,
 dialog {
   background: repeating-linear-gradient(0deg, #ffffff05 0 1px, #0000 1px 3px), var(--face);
 }
@@ -563,7 +564,7 @@ button.main:hover {
   stroke-width: 2.4;
 }
 #rooms,
-#decks {
+#gallery {
   position: fixed;
   inset: 60px auto auto 12px;
   margin: 0;
@@ -575,41 +576,177 @@ button.main:hover {
   border-radius: 4px;
   color: var(--ink);
 }
-#decks:popover-open {
-  display: grid;
-  gap: 4px;
-  width: min(360px, calc(100vw - 24px));
+#gallery {
+  width: min(430px, calc(100vw - 24px));
+  max-height: calc(100% - 72px);
+  overflow-y: auto;
+  padding: 18px;
 }
-#decks p {
-  margin: 4px 8px 6px;
+#gallery h2,
+#look h2 {
+  margin: 0;
+  font: 600 24px/1.3 var(--ui);
+}
+#gallery > p {
+  margin: 6px 0 8px;
   color: var(--dim);
 }
-.deck {
-  display: grid;
-  grid-template-columns: 78px 1fr auto;
-  gap: 10px;
-  align-items: center;
-  min-height: 48px;
-  padding: 0 12px;
-  text-align: left;
-  justify-content: stretch;
-  font: 500 16px var(--ui);
-}
-.deck b {
-  font: 600 17px var(--label);
-}
-.deck i {
-  font: 16px var(--vfd);
-  color: var(--dim);
-}
-.deck[aria-pressed='true'] i {
+#path {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 0;
+  margin-bottom: 16px;
+  font: 600 16px var(--label);
   color: var(--lit);
 }
-.deck[aria-pressed='false'] {
-  opacity: 0.62;
+#path span:not(:last-child)::after {
+  content: '▸';
+  margin: 0 9px;
+  color: var(--gold);
+}
+#kinds {
+  margin-bottom: 14px;
+}
+#kinds button {
+  min-height: 38px;
+  padding: 0 11px;
+}
+#cards {
+  display: grid;
+  gap: 14px;
+}
+.card {
+  display: grid;
+  gap: 8px;
+  padding: 0 0 14px;
+  background: #0f1113;
+  border: 1px solid #000;
+  border-radius: 4px;
+  box-shadow: inset 0 0 0 1px #2c3134;
+}
+.card.in {
+  box-shadow: inset 0 0 0 1px var(--mid);
+}
+.card .pic {
+  display: block;
+  width: 100%;
+  min-height: 0;
+  padding: 1px;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  cursor: zoom-in;
+}
+#gallery canvas {
+  position: static;
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 3px 3px 0 0;
+}
+.card h3 {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin: 0 14px;
+  font: 600 19px var(--ui);
+}
+.card small,
+#look header small {
+  font: 600 15px var(--label);
+  color: var(--gold);
+}
+.card p {
+  margin: 0 14px;
+  color: var(--dim);
+}
+.card .row {
+  margin: 2px 14px 0;
+  align-items: center;
+}
+.card .row i,
+#look .foot i {
+  font-style: normal;
+  color: var(--dim);
+}
+#look {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  bottom: 12px;
+  width: 410px;
+  overflow-y: auto;
+  padding: 18px 20px;
+  border: 1px solid #000;
+  border-radius: 4px;
+  box-shadow:
+    inset 0 1px 0 #4a5054,
+    0 10px 30px #0009;
+  z-index: 3;
+  animation: held 0.4s both;
+}
+#look header {
+  position: relative;
+  padding-right: 52px;
+}
+#lookend {
+  position: absolute;
+  top: -4px;
+  right: -6px;
+  width: 44px;
+  padding: 0;
+}
+#look h3 {
+  margin: 20px 0 4px;
+  font: 600 17px var(--label);
+  color: var(--mid);
+}
+#look p,
+#look li {
+  margin: 0 0 8px;
+  line-height: 1.55;
+}
+#look ol {
+  list-style: decimal;
+  padding: 0 0 0 22px;
+}
+#part {
+  margin: 16px 2px 0;
+  padding: 12px 14px;
+}
+#part b {
+  font: 600 18px var(--ui);
+}
+#part p {
+  margin: 4px 0 0;
+}
+#part button {
+  margin-top: 10px;
+  min-height: 38px;
+}
+#look .foot {
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 20px;
+}
+.looking #dock,
+.looking #views,
+.looking #tourbtn {
+  visibility: hidden;
+}
+@media (max-width: 860px) {
+  #look {
+    top: auto;
+    left: 8px;
+    right: 8px;
+    bottom: 8px;
+    width: auto;
+    height: 52%;
+    padding: 14px 16px;
+  }
 }
 @media (max-width: 520px) {
-  #decksbtn span {
+  #gallerybtn span {
     display: none;
   }
 }

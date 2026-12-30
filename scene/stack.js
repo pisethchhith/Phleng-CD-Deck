@@ -8,7 +8,7 @@ import {A} from './processor.js';
 import {V} from './reverb.js';
 import {setStill, wakeUp} from './view.js';
 
-const MACHINES = {rv: V, sp: A, eq: E, cd: C}, // from below
+export const MACHINES = {rv: V, sp: A, eq: E, cd: C}, // from below
   GAP = 0.15; // the height of the feet
 /* `inside(id)` tells whether a machine is in the stack. The others move together, and Close-up fits what is left */
 export function stackUp(inside, now) {
@@ -16,8 +16,9 @@ export function stackUp(inside, now) {
   for (const id in MACHINES) {
     const {u, h} = MACHINES[id];
     u.visible = id === 'cd' || inside(id);
+    u.userData.out = !u.visible;
     if (!u.visible) continue;
-    u.position.y = y + GAP;
+    u.position.y = u.userData.home = y + GAP;
     y += GAP + h;
   }
   const view = SHOTS.close.view,
