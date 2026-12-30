@@ -55,4 +55,3 @@ A.label('PHONES', -1.85, 0.55, 0.036);
   A.label(n === 'bal' ? 'R' : n === 'width' ? 'WIDE' : n === 'comp' || n === 'drive' ? 'MAX' : '+', x + 0.17, 0.3, 0.034);
 });
 A.label('INTEGRATED STEREO AMPLIFIER  PHLENG A-333', 2.02, 0.08, 0.044, {align: 'right'});
-A.label('ANGKOR SERIES', -2.02, 0.08, 0.036, {align: 'left'});
