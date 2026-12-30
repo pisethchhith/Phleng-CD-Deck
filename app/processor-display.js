@@ -2,12 +2,13 @@
 import './displays.js';
 import {LAB} from '../scene/config.js';
 import {deck} from '../scene/index.js';
-import {N, show} from './amplifier.js';
+import {N, OFF, pickField, put, show, toggle} from './amplifier.js';
 import {lampsOf} from './dot-letters.js';
+import {act} from './controls.js';
 import {$, clamp} from './helpers.js';
 import {fileSrc, live} from './sources.js';
-import {bandAt, FIELDS, hertz, SLOPES, THIRDS} from './soundfield.js';
-import {fx, st} from './state.js';
+import {bandAt, FIELDS, hertz, knobOf, SLOPES, THIRDS} from './soundfield.js';
+import {fx, say, st} from './state.js';
 import {src, yt} from './youtube.js';
 
 const WHITE = '#f1f3ff',
@@ -39,7 +40,7 @@ export function line(page = st.page, b = st.band) {
 const busy = now => now < st.spT,
   words = now => (!busy(now) ? source() : (st.spMsg ?? line()));
 export const processorKey = now =>
-  [fx.dsp, fx.direct, fx.sur, fx.field, busy(now), words(now), ...THIRDS.map(f => curve(f).toFixed(1))].join();
+  [fx.dsp, fx.direct, fx.sur, fx.field, st.page === 3 && st.band, busy(now), words(now), ...THIRDS.map(f => curve(f).toFixed(1))].join();
 /* The text line in lamps, a little taller than wide; `centre`: x is its middle */
 function dots(g, s, x, y, centre) {
   const px = Math.min(13.6, 1810 / (s.length * 6)),
@@ -61,6 +62,47 @@ function dots(g, s, x, y, centre) {
   }
 }
 const print = (g, s) => (g.font = `700 ${s}px ${LAB}`); // the small words are fixed print, not lamps
+const X = f => 233 + ((Math.log(f) - Math.log(20)) / Math.log(1000)) * 1206,
+  Y = v => 432 - clamp(v, -13, 13) * 12.1; // from +12 at the top of the scale to -12 at its foot
+/* A finger or the mouse on the display, 0 to 1 from its top left corner. On the graph the nearest band is taken and follows; a name in the list is that sound field */
+let held = false;
+export function touchGraph(u, v, start) {
+  if (u === null) return held && act('spflat'); // a double-click on the graph
+  const x = u * 2004,
+    y = v * 864;
+  if (start) {
+    held = false;
+    if (!fx.dsp) return say(OFF);
+    if (x > 1500 && y > 288 && y < 562) {
+      const n = names[Math.floor((y - 289) / 54.6) + (x > 1723 ? 5 : 0)];
+      return n === fx.field && fx.sur ? toggle('sur') : pickField(n);
+    }
+    held = x > 180 && x < 1495 && y > 215 && y < 650;
+    if (!held) return;
+    const far = b => Math.abs(X(hertz(fx['f' + b])) - x);
+    st.band = [0, 1, 2].reduce((a, b) => (far(b) < far(a) ? b : a));
+    return put('g' + st.band, fx['g' + st.band]); // only chosen: it moves when you do
+  }
+  if (!held) return;
+  const dB = (432 - y) / 12.1;
+  fx['f' + st.band] = clamp(Math.round(((x - 233) / 1206) * 90) / 90, 0, 1);
+  put('g' + st.band, Math.abs(dB) < 0.5 ? 0 : dB / 12); // it catches at zero
+}
+{
+  // the copy in the side panel, with the mouse; a finger there scrolls, and has the sliders below
+  const c = $('spview'),
+    at = (e, start) => {
+      const r = c.getBoundingClientRect();
+      touchGraph((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height, start);
+    };
+  c.addEventListener('pointerdown', e => {
+    if (e.pointerType !== 'mouse') return;
+    c.setPointerCapture(e.pointerId);
+    at(e, true);
+  });
+  c.addEventListener('pointermove', e => c.hasPointerCapture(e.pointerId) && (e.movementX || e.movementY) && at(e));
+  c.addEventListener('dblclick', () => touchGraph(null));
+}
 export function drawProcessor() {
   const {g, t} = deck.disp,
     now = performance.now(),
@@ -70,8 +112,6 @@ export function drawProcessor() {
   g.fillRect(0, 0, 2004, 864);
   g.textBaseline = 'alphabetic';
   // printed on the glass, so always there
-  const X = f => 233 + ((Math.log(f) - Math.log(20)) / Math.log(1000)) * 1206,
-    Y = v => 432 - clamp(v, -13, 13) * 12.1; // from +12 at the top of the scale to -12 at its foot
   g.fillStyle = '#b9b5ad';
   g.textAlign = 'center';
   print(g, 54);
@@ -114,6 +154,19 @@ export function drawProcessor() {
     print(g, 48);
     for (const v of [12, 6, 0, -6, -12]) g.fillText(v > 0 ? '+' + v : v, 172, Y(v) + 17);
     for (const f of THIRDS) g.fillRect(X(f) - 11, Y(curve(f)) - 5, 22, 10); // one dash for every third of an octave
+    if (st.page === 3 && fx.peq && !fx.direct)
+      for (const b of [0, 1, 2]) {
+        // the three bands as points on the curve; the one in your hands is lit
+        const f = hertz(fx['f' + b]),
+          mine = b === st.band;
+        g.beginPath();
+        g.arc(X(f), Y(curve(f)), mine ? 17 : 12, 0, 7);
+        g.fillStyle = mine ? AMBER : '#43211f';
+        g.fill();
+        g.lineWidth = 5;
+        g.strokeStyle = mine ? WHITE : AMBER;
+        g.stroke();
+      }
     if (fx.direct || fx.sur) {
       g.fillStyle = RED;
       g.fillRect(1512, 232, 224, 48);

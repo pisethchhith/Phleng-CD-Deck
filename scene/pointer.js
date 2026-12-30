@@ -23,6 +23,16 @@ const pick = e => {
   ray.setFromCamera(P, cam);
   return ray.intersectObjects(hits.filter(shown), false)[0]?.object;
 };
+/* Where the pointer is on a display that can be drawn on, 0 to 1 from its top left corner, also when it has slid off its edge */
+const spot = (o, e) => {
+  const r = dom.getBoundingClientRect(),
+    {width, height} = o.geometry.parameters,
+    at = new THREE.Vector3().setFromMatrixPosition(o.matrixWorld);
+  P.set(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2);
+  ray.setFromCamera(P, cam);
+  const p = ray.ray.at((at.z - ray.ray.origin.z) / ray.ray.direction.z, new THREE.Vector3()).sub(at);
+  return [p.x / width + 0.5, 0.5 - p.y / height];
+};
 const fingers = new Map();
 dom.addEventListener(
   'pointerdown',
@@ -105,12 +115,13 @@ dom.addEventListener(
   e => {
     const o = pick(e);
     picked = o?.userData.knob || null;
-    down = {o, x: e.clientX, y: e.clientY, moved: 0, can: movable(o)};
-    if (o && !o.userData.knob && !down.can && !/^(case|slot:.*|frame:.)$/.test(o.userData.act)) {
+    down = {o, x: e.clientX, y: e.clientY, moved: 0, can: movable(o), draw: o?.userData.act === 'graph'};
+    if (down.draw) on.draw(...spot(o, e), true);
+    if (o && !o.userData.knob && !down.can && !down.draw && !/^(case|slot:.*|frame:.)$/.test(o.userData.act)) {
       o.userData.t = performance.now() + 130;
       on.press(o.userData.act);
     }
-    if (o?.userData.knob || down.can) {
+    if (o?.userData.knob || down.can || down.draw) {
       orbit.enabled = false;
       dom.setPointerCapture(e.pointerId);
     }
@@ -124,7 +135,7 @@ const movable = o => {
 dom.addEventListener(
   'touchstart',
   e => {
-    if (S.near || down?.o?.userData.knob || down?.can === 'disc') e.preventDefault();
+    if (S.near || down?.o?.userData.knob || down?.can === 'disc' || down?.draw) e.preventDefault();
   },
   {passive: false}
 );
@@ -136,7 +147,9 @@ dom.addEventListener('pointermove', e => {
     down.moved += Math.abs(dx) + Math.abs(dy);
     down.x = e.clientX;
     down.y = e.clientY;
-    if (k) on.knob(k, (k.startsWith('eq') ? -dy : dx - dy) / 260);
+    if (down.draw) {
+      if (down.moved >= 4) on.draw(...spot(down.o, e));
+    } else if (k) on.knob(k, (k.startsWith('eq') ? -dy : dx - dy) / 260);
     else if (down.can && down.moved >= 7) {
       const r = dom.getBoundingClientRect();
       P.set(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2);
@@ -159,7 +172,7 @@ dom.addEventListener('pointermove', e => {
     was = hover;
   setHover(o && slots.includes(o) ? o : null);
   if (hover && hover !== was) on.touch();
-  dom.style.cursor = o ? (o.userData.knob ? 'ns-resize' : 'pointer') : 'grab';
+  dom.style.cursor = o ? (o.userData.knob ? 'ns-resize' : o.userData.act === 'graph' ? 'crosshair' : 'pointer') : 'grab';
   on.tip(o && o === guest ? 'Back to this CD. The other one returns to its place' : o?.userData.tip || '', e);
 });
 dom.addEventListener('pointerleave', () => {
@@ -173,6 +186,7 @@ const up = e => {
   down = null;
   orbit.enabled = !S.near;
   dom.style.cursor = 'grab';
+  if (d.draw) return;
   if (d.hold === 'disc') return on.drop(e.type === 'pointerup' && hand.way);
   if (d.hold === 'slot') {
     if (carried) {
@@ -191,8 +205,9 @@ const up = e => {
 dom.addEventListener('pointerup', up);
 dom.addEventListener('pointercancel', up);
 dom.addEventListener('dblclick', e => {
-  const k = pick(e)?.userData.knob;
-  if (k && k !== 'vol') on.knob(k, null);
+  const o = pick(e)?.userData;
+  if (o?.act === 'graph') on.draw(null);
+  if (o?.knob && o.knob !== 'vol') on.knob(o.knob, null);
 });
 dom.addEventListener(
   'wheel',

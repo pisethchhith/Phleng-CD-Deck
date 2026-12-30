@@ -903,6 +903,12 @@ kbd {
   color: var(--dim);
   margin: 0 0 12px;
 }
+section > .plate:first-child {
+  margin-top: 28px;
+}
+#spview {
+  cursor: crosshair;
+}
 #spview,
 #revview {
   display: block;

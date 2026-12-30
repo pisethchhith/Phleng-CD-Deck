@@ -57,7 +57,17 @@ text('SOUNDFIELD PROGRAM', 0.884, 1.45, 0.03);
 
 /* the window: a deep black frame, the display on the left and the parameters on the right */
 quiet(mesh(rb(2.74, 0.95, 0.02, 0.03), pit, -0.15, 0.83, F, A.u));
-export const disp = screen(A, 1.67, 0.72, -0.61, 0.859, 2004, 864, 'spflat', 'Click to make the tone truly flat');
+export const disp = screen(
+  A,
+  1.67,
+  0.72,
+  -0.61,
+  0.859,
+  2004,
+  864,
+  'graph',
+  'Drag the curve up, down or sideways. Double-click: flat. Click a room to hear it'
+);
 quiet(mesh(rb(0.93, 0.76, 0.03, 0.012), satin, 0.71, 0.859, F, A.u));
 [
   ['ROOM SIZE', 'WALL', 1.115],

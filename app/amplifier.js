@@ -365,6 +365,7 @@ export function put(k, v) {
     if (k.startsWith('rev')) tell(`${NAMES[k]}  ${show(k)}`, 'rv');
     else if (k === 'pre') tell(`${NAMES[k]}  ${show(k)}`, 'eq');
     else {
+      if (/^[gf]\d$/.test(k)) Object.assign(fx, {peq: true, direct: false}); // turning the parametric equalizer is asking to hear it
       turnTo(k);
       page(`${NAMES[k]}  ${show(k)}`);
     }
