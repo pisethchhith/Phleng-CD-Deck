@@ -2,7 +2,7 @@
 import './reverb.js';
 import * as THREE from 'three';
 import {MARK} from './config.js';
-import {M, mesh, quiet, rb} from './materials.js';
+import {foot, M, mesh, quiet, rb} from './materials.js';
 import {canvas, cherry, tex} from './textures.js';
 import {scene, wakeUp} from './view.js';
 
@@ -101,6 +101,9 @@ export const SH = 3.75,
     for (const x of [-1, 1]) mesh(new THREE.BoxGeometry(e, B, SD), wood, (x * (SW - e)) / 2, 0, 0, cab);
     for (const y of [-1, 1]) mesh(new THREE.BoxGeometry(SW - e * 2, e, SD), wood, 0, (y * (B - e)) / 2, 0, cab);
     mesh(new THREE.BoxGeometry(SW - e, B - e, 0.04), base, 0, 0, -z + 0.03, cab);
+    quiet(mesh(rb(0.42, 0.34, 0.02, 0.01), rim, 0, -B / 2 + 0.4, -z + 0.004, cab)); // where the cable goes in
+    for (const x of [-0.09, 0.09])
+      quiet(mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.12, 24).rotateX(Math.PI / 2), foot, x, -B / 2 + 0.4, -z - 0.05, cab));
     mesh(rb(SW - 0.06, PL - 0.05, SD - 0.06, 0.015), base, 0, 0.05 + (PL - 0.05) / 2, 0, u);
     for (const x of [-0.42, 0.42])
       for (const w of [-0.6, 0.6]) mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.05, 20), base, x, 0.025, w, u);

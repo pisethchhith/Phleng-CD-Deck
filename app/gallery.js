@@ -28,7 +28,7 @@ export function putDeck(id, isIn) {
   fx[byId(id).power] = isIn; // put back, it is switched on
   settleStack();
   reflect();
-  sound('seat');
+  sound('touch');
   draw();
   if (deck.looking()) tell(deck.looking());
 }
@@ -169,6 +169,7 @@ function showPart([names, title, text], near) {
   if (near) deck.lookAt(names[0]);
   $('look').scrollTo({top: 0, behavior: 'smooth'});
 }
+on.thud = () => sound('seat');
 on.part = (name, tip) => {
   const p = partOf(deck.looking(), name);
   sound('touch');

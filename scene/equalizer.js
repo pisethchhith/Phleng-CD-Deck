@@ -2,11 +2,15 @@
 import './processor.js';
 import * as THREE from 'three';
 import {BANDS, EQ, F, hz, W} from './config.js';
-import {brand, btn, GOLD, K, knob, lamp, screen, unit} from './machine-parts.js';
+import {brand, btn, GOLD, K, knob, lamp, screen, unit, rear} from './machine-parts.js';
 import {act, caps, dark, mesh, quiet, rb, shell, trim} from './materials.js';
 
 /* ---------- equalizer, on the twin-door chassis from the photo ---------- */
 export const E = unit(EQ, true);
+rear(E, 'EQ-18', [
+  ['IN', 1, -1.2],
+  ['OUT', 1, -0.5]
+]);
 brand(E);
 mesh(new THREE.BoxGeometry(W, 0.04, 3.4), shell, 0, E.h - 0.03, -0.02, E.u);
 E.line(-0.68, 0, -0.68, E.h);

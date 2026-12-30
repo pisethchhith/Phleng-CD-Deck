@@ -5,6 +5,7 @@ import {F, LAB, MARK, W} from './config.js';
 import {canvas, tex} from './textures.js';
 import {scene} from './view.js';
 
+export const GOLD = '#d3a45c';
 /* ---------- building blocks for a component ---------- */
 export function unit([y, h], wood, {skin = face, sheet: over = 0.003} = {}) {
   // skin: the front; over: how far before the front the print lies, over parts that stand forward
@@ -16,10 +17,15 @@ export function unit([y, h], wood, {skin = face, sheet: over = 0.003} = {}) {
   if (wood)
     for (const s of [-1, 1]) mesh(rb(0.16, h + 0.02, 3.5, 0.02), wood === true ? rose : wood, s * (W / 2 + 0.082), h / 2, F - 1.72, u);
   else for (const s of [-1, 1]) mesh(new THREE.BoxGeometry(0.04, h - 0.03, 3.4), shell, s * (W / 2 - 0.03), h / 2, F - 1.75, u);
+  // the bottom, closed, with cooling slots; the feet are screwed to it
+  mesh(new THREE.BoxGeometry(W - 0.02, 0.04, 3.36), shell, 0, 0.021, F - 1.74, u);
+  for (let i = 0; i < 9; i++)
+    for (const x of [-0.62, 0.62]) quiet(mesh(new THREE.BoxGeometry(0.9, 0.004, 0.05), dark, x, -0.0005, F - 1.2 - i * 0.14, u));
   for (const x of [-1.72, 1.72])
     for (const z of [1.4, -1.3]) {
-      mesh(new THREE.CylinderGeometry(0.23, 0.23, 0.1, 48), foot, x, -0.06, z, u);
+      mesh(new THREE.CylinderGeometry(0.23, 0.23, 0.1, 48), foot, x, -0.048, z, u);
       mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.15, 48), foot, x, -0.075, z, u);
+      quiet(mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.004, 20), dark, x, -0.151, z, u));
     }
   const g = canvas(Math.round(W * 600), Math.round(h * 600)),
     t = tex(g),
@@ -75,15 +81,82 @@ export function unit([y, h], wood, {skin = face, sheet: over = 0.003} = {}) {
     }
   };
 }
+/* The back: groups of sockets, a red and a white one for the right and the left side, a plate with the name, and the mains. groups: [text, how many pairs, x] */
+const red = M({color: '#a3211b', roughness: 0.45}),
+  pale = M({color: '#d9d4ca', roughness: 0.5}),
+  steel = M({color: '#8d8a86', metalness: 0.9, roughness: 0.35});
+export function rear(p, name, groups) {
+  const b = new THREE.Group(),
+    h = p.h,
+    g = canvas(1290, Math.round(h * 300)),
+    say = (s, x, y, size = 0.05, c = '#d8d2c8', align = 'center') => {
+      g.fillStyle = c;
+      g.textAlign = align;
+      g.font = `700 ${size * 300}px ${LAB}`;
+      g.fillText(s, (x + W / 2) * 300, (h - y) * 300);
+    };
+  b.position.z = F - 3.426;
+  b.rotation.y = Math.PI; // seen from behind, x runs the other way
+  p.u.add(b);
+  const row = Math.min(h - 0.36, 0.62);
+  for (const [, pairs, x] of groups)
+    for (let i = 0; i < pairs; i++)
+      [pale, red].forEach((m, k) => {
+        const X = x + (i - (pairs - 1) / 2) * 0.24,
+          y = row + 0.09 - k * 0.2;
+        quiet(mesh(new THREE.CylinderGeometry(0.066, 0.066, 0.03, 28).rotateX(Math.PI / 2), m, X, y, 0.012, b));
+        quiet(mesh(new THREE.CylinderGeometry(0.043, 0.043, 0.1, 24).rotateX(Math.PI / 2), foot, X, y, 0.05, b));
+        quiet(mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.102, 14).rotateX(Math.PI / 2), dark, X, y, 0.0505, b));
+      });
+  quiet(mesh(rb(0.34, 0.24, 0.05, 0.02), dark, 1.78, 0.3, 0.02, b)); // the mains
+  for (const [x, y] of [
+    [-0.06, 0],
+    [0.06, 0],
+    [0, 0.05]
+  ])
+    quiet(mesh(new THREE.BoxGeometry(0.02, 0.06, 0.03), steel, 1.78 + x, 0.29 + y, 0.035, b));
+  for (const x of [-W / 2 + 0.1, W / 2 - 0.1])
+    for (const y of [0.1, h - 0.1])
+      quiet(mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.02, 20).rotateX(Math.PI / 2), steel, x, y, 0.008, b));
+  const t = tex(g);
+  quiet(
+    act(
+      mesh(
+        new THREE.PlaneGeometry(W, h),
+        new THREE.MeshBasicMaterial({map: t, transparent: true, depthWrite: false, toneMapped: false}),
+        0,
+        h / 2,
+        0.004,
+        b
+      ),
+      'back',
+      'The back: where the music goes in and out'
+    )
+  );
+  const paint = p.paint;
+  p.paint = () => {
+    paint();
+    g.clearRect(0, 0, 1290, h * 300);
+    g.textBaseline = 'middle';
+    for (const [s, pairs, x] of groups) {
+      say(s, x, row + 0.24, 0.056);
+      const left = x - (pairs * 0.24) / 2 - 0.05;
+      say('L', left, row + 0.09, 0.05);
+      say('R', left, row - 0.11, 0.05);
+    }
+    say('AC IN  220V 50Hz', 1.78, 0.49, 0.05);
+    say(`PHLENG ${name}`, -1.95, 0.16, 0.085, GOLD, 'left');
+    t.needsUpdate = true;
+  };
+}
 const badge = (p, x, y) => {
   quiet(mesh(new THREE.RingGeometry(0.018, 0.052, 40), foot, x, y, F + p.over + 0.003, p.u));
   quiet(mesh(new THREE.CircleGeometry(0.009, 20), foot, x, y, F + p.over + 0.003, p.u));
 };
-export const GOLD = '#d3a45c',
-  brand = (p, x = -1.88, y = p.h - (p.h < 1.2 ? 0.085 : 0.13), size = p.h < 1.2 ? 0.074 : 0.092) => {
-    p.label('PHLENG', x, y, size, {f: MARK, w: 400, align: 'left', c: '#f2eee8'});
-    badge(p, x - 0.08, y);
-  };
+export const brand = (p, x = -1.88, y = p.h - (p.h < 1.2 ? 0.085 : 0.13), size = p.h < 1.2 ? 0.074 : 0.092) => {
+  p.label('PHLENG', x, y, size, {f: MARK, w: 400, align: 'left', c: '#f2eee8'});
+  badge(p, x - 0.08, y);
+};
 export const btn = (p, name, tip, x, y, w, h, m = trim) => {
   quiet(mesh(rb(w + 0.024, h + 0.024, 0.016, 0.006), dark, x, y, F, p.u));
   const b = act(mesh(rb(w, h, 0.06, 0.01), m, x, y, F + 0.022, p.u), name, tip);

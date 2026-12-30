@@ -1,6 +1,6 @@
 // The reverberation amplifier at the foot of the stack, after the Pioneer SR-303 (window with glowing rings), in the black and wood of this deck
 import './cd-player.js';
-import {btn, GOLD, K, knob, lamp, screen, unit} from './machine-parts.js';
+import {btn, GOLD, K, knob, lamp, screen, unit, rear} from './machine-parts.js';
 import * as THREE from 'three';
 import {F, MARK, REVERB, W} from './config.js';
 import {dark, mesh, quiet, rb, shell, silver} from './materials.js';
@@ -16,6 +16,11 @@ btn(V, 'revpow', 'Power of the reverberation amplifier. Off: the music passes it
 /* the frame that holds the window and the buttons, with thin bright lines above and below */
 for (const y of [0.76, 0.21]) quiet(mesh(rb(2.18, 0.01, 0.014, 0.004), silver, -0.37, y, F + 0.002, V.u));
 quiet(mesh(rb(0.01, 0.54, 0.014, 0.004), silver, -0.16, 0.485, F + 0.002, V.u));
+rear(V, 'RV-303', [
+  ['IN', 1, -1.2],
+  ['OUT', 1, -0.5],
+  ['TO TAPE', 1, 0.2]
+]);
 export const rev = screen(V, 1.17, 0.42, -0.81, 0.485, 1170, 420);
 text('REVERBERATION', 0.275, 0.68, 0.034);
 [

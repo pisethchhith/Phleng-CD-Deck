@@ -214,21 +214,21 @@ export const deck = {
     }
     setAwake(awake - 1);
     const t0 = performance.now();
-    reflectRoom();
-    renderer.render(scene, cam);
-    sky.drawn(performance.now() - t0);
     if (high && drew) {
       late = t0 - drew > 42 ? late + 1 : Math.max(0, late - 2);
       if (late > 45) {
         setHigh(false);
         shadows();
-        setStill('');
-        /* the smaller shadow is drawn at once: without one nothing lit by the lamp can be drawn */ size.w = 0;
+        renderer.shadowMap.needsUpdate = true; // the smaller shadow is drawn at once: without one nothing lit by the lamp can be drawn
+        size.w = 0; // a new size empties the picture, so this comes before drawing
         size();
         for (const f of Object.values(floors)) if (f.k) f.k.value = 0;
         wakeUp();
       }
     }
+    reflectRoom();
+    renderer.render(scene, cam);
+    sky.drawn(performance.now() - t0);
     drew = t0; // fewer than 24 pictures a second for a while: the plain picture from now on
   }
 };

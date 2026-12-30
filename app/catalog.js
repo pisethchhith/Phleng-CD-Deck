@@ -33,7 +33,12 @@ export const CATALOG = [
         'Repeat, shuffle, info',
         'Repeat plays again, shuffle mixes the order of the songs, info opens the side panel.'
       ],
-      [['power'], 'Power', 'Without the CD player there is no music, whatever else is on.']
+      [['power'], 'Power', 'Without the CD player there is no music, whatever else is on.'],
+      [
+        ['back'],
+        'The back',
+        'The music leaves here through two cables, a white one for left and a red one for right. They go to the next machine.'
+      ]
     ]
   },
   {
@@ -65,7 +70,8 @@ export const CATALOG = [
       [['eqnext', 'eqprev'], 'Presets', 'Ready-made shapes, such as Vocal or Old recording. The easiest way to start.'],
       [['eqflat'], 'Flat', 'Puts every slider back to the middle.'],
       [['pre'], 'Input level', 'Turn it down when many sliders are up, so that the sound does not get rough.'],
-      [['eqon'], 'Power', 'Off: the music goes past it, unchanged. Switch it on and off to hear what it does.']
+      [['eqon'], 'Power', 'Off: the music goes past it, unchanged. Switch it on and off to hear what it does.'],
+      [['back'], 'The back', 'The music comes in at IN and leaves at OUT, a little changed.']
     ]
   },
   {
@@ -103,7 +109,12 @@ export const CATALOG = [
         'More keys',
         'DIRECT passes every machine by. LOUD adds bass when you listen softly. LIMIT keeps the sound from cracking.'
       ],
-      [['dsp'], 'Power', 'Off: the music goes past it, unchanged.']
+      [['dsp'], 'Power', 'Off: the music goes past it, unchanged.'],
+      [
+        ['back'],
+        'The back',
+        'Here all the music sources of a house came together: the CD player, a tape deck, the radio. One pair of cables goes on to the loudspeakers.'
+      ]
     ]
   },
   {
@@ -124,7 +135,8 @@ export const CATALOG = [
       [['revtime'], 'Reverb time', 'From a small room to a great hall. For slow songs turn it up, for fast ones keep it short.'],
       [['revmix'], 'Depth', 'Start at 3. If the singer sounds far away, turn it back.'],
       [['revon', 'revoff', 'revroom'], 'On, room, off', 'ROOM changes the kind of echo: hall, room, plate, vocal and temple.'],
-      [['revpow'], 'Power', 'Off: the music goes past it, unchanged.']
+      [['revpow'], 'Power', 'Off: the music goes past it, unchanged.'],
+      [['back'], 'The back', 'In and out, and a third pair to record the music with its echo on tape.']
     ]
   },
   {

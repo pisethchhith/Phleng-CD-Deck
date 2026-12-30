@@ -6,9 +6,9 @@ import {K} from './machine-parts.js';
 import {act, hits, quiet} from './materials.js';
 import {pick, shown} from './pointer.js';
 import {SD, SH, spk, SW} from './speakers.js';
-import {MACHINES} from './stack.js';
+import {MACHINES, pull, stackMove} from './stack.js';
 import {ease, UP} from './state.js';
-import {cam, dom, on, orbit, renderer, scene, setStill, stage, wakeUp} from './view.js';
+import {cam, dom, on, orbit, renderer, scene, setSettle, shadows, stage, wakeUp} from './view.js';
 
 /* everything you can look at: its group, its size, and where its middle lies in it */
 const THINGS = Object.fromEntries(
@@ -56,7 +56,8 @@ export function look(name, area) {
 }
 /* Turns to one part of the machine and comes nearer; without a name the whole machine again */
 export function lookAt(name) {
-  const l = id && name ? (K[name] ? [K[name]] : hits.filter(h => h.userData.act === name)) : [];
+  const inside = o => o && (o === THINGS[id].u || inside(o.parent)),
+    l = id && name ? (K[name] ? [K[name]] : hits.filter(h => h.userData.act === name && inside(h))) : [];
   if (!l.length) return (Object.assign(goal, REST), wakeUp());
   const {u, mid, w, h} = THINGS[id],
     b = new THREE.Box3();
@@ -64,6 +65,7 @@ export function lookAt(name) {
   l.forEach(o => b.expandByObject(o));
   const p = u.worldToLocal(b.getCenter(new THREE.Vector3())).sub(mid),
     size = Math.max(0.5, b.getSize(new THREE.Vector3()).length());
+  if (name === 'back') return Object.assign(goal, REST, {yaw: Math.PI - 0.3, tip: 0.1, zoom: 1.15});
   Object.assign(goal, {yaw: -0.12, tip: 0.05, zoom: Math.min(3.2, Math.max(1.25, (0.45 * Math.max(w, h)) / size)), x: p.x, y: p.y});
   wakeUp();
 }
@@ -73,12 +75,15 @@ const q = new THREE.Quaternion(),
   to = new THREE.Vector3(),
   from = new THREE.Vector3(),
   shift = new THREE.Vector3();
+let quick = false; // the light shadow, while something is on its way or held out
 export function inspect() {
   const t0 = performance.now(),
     dt = Math.min(0.05, (t0 - stamp) / 1000);
   stamp = t0;
+  const falling = stackMove(dt);
   let dark = 0,
-    moving = false;
+    moving = false,
+    freed = null; // the machine that has left the stack far enough for the others to drop
   for (const [name, x] of Object.entries(THINGS)) {
     const {u, w, h, d, mid} = x,
       active = name === id;
@@ -106,19 +111,26 @@ export function inspect() {
     to.set((free.x * 2 - 1) * ta * far, (1 - free.y * 2) * th * far, -deep).applyMatrix4(cam.matrixWorld);
     to.sub(shift.set(mid.x + now.x, mid.y + now.y, mid.z).applyQuaternion(q));
     const home = from.copy(x.from);
-    if (name !== 'spk') home.y = u.userData.home ?? home.y;
+    if (name !== 'spk') home.y = u.userData.y; // where it really is, as it may still be on its way up or down
     if (u.userData.out) home.copy(to).addScaledVector(UP, -7); // one that is not in the stack comes from below
     u.position.set(home.x + (to.x - home.x) * late, home.y + (to.y - home.y) * late, home.z + (to.z - home.z) * e);
     u.quaternion.copy(x.turn).slerp(q, late);
+    if (active && name in MACHINES && !u.userData.out && u.position.z > 3.6 && Object.values(THINGS).every(o => o === x || !o.t))
+      freed = name;
     u.visible = !u.userData.out || x.t > 0;
     dark = Math.max(dark, e);
     if (active) shade.position.set(0, 0, -deep - d * 0.75 - 0.4).applyMatrix4(cam.matrixWorld);
     if (!x.t) for (const c of x.clear) c.renderOrder = 0;
-    if (before !== x.t && (x.t === 0 || x.t === 1)) setStill(''); // the shadows of the room are drawn again only when it has left or is back: turning it changes none of them
+    if (before !== x.t && (x.t === 0 || x.t === 1)) setSettle(2); // the shadows of the room are drawn again only when it has left or is back: turning it changes none of them
     if (active) shade.scale.set((deep + 5) * ta * 2.6, (deep + 5) * th * 2.6, 1);
   }
+  pull(freed);
   shade.quaternion.copy(cam.quaternion);
   shade.visible = dark > 0;
+  if (quick !== (dark > 0 || falling)) {
+    shadows((quick = !quick));
+    setSettle(2);
+  }
   shade.material.opacity = 0.72 * dark;
   if (moving) wakeUp(3);
 }

@@ -1,5 +1,5 @@
 // The digital sound processor, after a front drawing of the Sony TA-E1000ESD (1989): every part stands where it is on the machine
-import {brand, btn, GOLD, jack, K, knob, lamp, screen, unit} from './machine-parts.js';
+import {brand, btn, GOLD, jack, K, knob, lamp, screen, unit, rear} from './machine-parts.js';
 import * as THREE from 'three';
 import {AMP, F, W} from './config.js';
 import {dark, M, mesh, quiet, rb, shell, silver} from './materials.js';
@@ -17,6 +17,13 @@ const text = (s, x, y, size = 0.034, o) => A.label(s, x, y, size, o),
   press = (n, tip, x, y, w = 0.14, h = 0.07) => btn(A, n, tip, x, y, w, h, key);
 
 /* left: name, power, standby, headphones */
+rear(A, 'SP-1000', [
+  ['CD', 1, -1.7],
+  ['TAPE', 2, -1.05],
+  ['TUNER', 1, -0.35],
+  ['DIGITAL IN', 1, 0.25],
+  ['TO SPEAKERS', 1, 0.95]
+]);
 brand(A, -1.98, 1.5, 0.07);
 press('dsp', 'Power of the sound processor. Off: the music passes it by', -1.9, 1.3, 0.24, 0.16);
 text('POWER', -1.9, 1.3);

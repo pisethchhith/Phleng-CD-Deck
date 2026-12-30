@@ -2,7 +2,7 @@
 import './equalizer.js';
 import * as THREE from 'three';
 import {CD, F, LAB, MARK, W} from './config.js';
-import {brand, btn, lamp, GOLD, jack, screen, unit} from './machine-parts.js';
+import {brand, btn, lamp, GOLD, jack, screen, unit, rear} from './machine-parts.js';
 import {act, dark, face, mesh, quiet, rb, shell, trim} from './materials.js';
 import {canvas, tex} from './textures.js';
 
@@ -11,8 +11,12 @@ export const TX = -0.98,
   TY = 0.7,
   C = unit(CD, false),
   cd = C.u;
+rear(C, 'CD-257', [
+  ['LINE OUT', 1, -1.2],
+  ['DIGITAL OUT', 1, -0.2]
+]);
 brand(C);
-mesh(new THREE.BoxGeometry(W - 0.06, 0.5, 3.3), shell, 0, 0.27, -0.08, cd);
+mesh(new THREE.BoxGeometry(W - 0.06, 0.5, 3.18), shell, 0, 0.27, -0.02, cd); // ends just inside the back plate
 quiet(mesh(new THREE.BoxGeometry(W - 0.1, 0.02, 3.2), dark, 0, 0.53, 0, cd));
 {
   // a plain steel lid, as on a real player: cooling slots at the back and a screw in each corner

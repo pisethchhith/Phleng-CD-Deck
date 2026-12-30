@@ -65,9 +65,12 @@ orbit.target.set(0.98, 2.02, 0.1);
 export const key = new THREE.DirectionalLight('#ffe6c6', 2.1);
 key.position.set(4.5, 9, 7);
 key.castShadow = true;
-export const shadows = () => {
-  key.shadow.mapSize.setScalar(high ? 6144 : 2048);
-  key.shadow.radius = high ? 10 : 5;
+/* `quick`: while decks move. The fine shadow takes most of the time of a picture (14 ms against 70 to 130, measured) */
+export const shadows = quick => {
+  const n = high && !quick ? 6144 : 2048;
+  key.shadow.radius = high ? n / 614 : 5; // equally soft at both sizes
+  if (key.shadow.map && key.shadow.mapSize.x === n) return;
+  key.shadow.mapSize.setScalar(n);
   key.shadow.map?.dispose();
   key.shadow.map = null;
 };
