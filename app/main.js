@@ -14,11 +14,10 @@ import {inOrder} from './order.js';
 import {drawProcessor, drawRings, processorKey, rings} from './processor-display.js';
 import {bar, facts, ICON, panel} from './panel.js';
 import {bag, ended} from './player.js';
-import {nextShot, paintRoom} from './room.js';
+import {goDeck, nextShot, paintRoom} from './room.js';
 import {fileSrc, follow, live} from './sources.js';
 import {hold} from './search.js';
 import {S} from './stage.js';
-import {walkKey} from './stroll.js';
 import {fx, st} from './state.js';
 import {src, yt} from './youtube.js';
 
@@ -48,22 +47,23 @@ addEventListener('keydown', e => {
             ? deck.show(false, S.lid > 0.5)
             : deck.zoom(e.key === '-' ? 0.85 : 1.18);
   }
-  if (walkKey(e)) return e.preventDefault();
   const f = {
     ' ': () => act('toggle'),
     ArrowRight: () => e.repeat || hold((arrow = 'next')),
     ArrowLeft: () => e.repeat || hold((arrow = 'prev')),
     ArrowUp: () => knob('vol', 1, true),
     ArrowDown: () => knob('vol', -1, true),
-    o: () => act('open'),
+    e: () => act('open'),
     i: () => act('insert'),
     r: () => act('rep'),
-    x: () => act('stop'),
+    s: () => act('stop'),
     m: () => act('mute'),
     z: () => act('rand'),
     b: () => act('look'),
     f: () => act('fav'),
-    v: nextShot
+    v: nextShot,
+    PageUp: () => goDeck(-1),
+    PageDown: () => goDeck(1)
   }[e.key.length === 1 ? e.key.toLowerCase() : e.key];
   if (f) {
     e.preventDefault();

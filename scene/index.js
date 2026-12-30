@@ -2,7 +2,7 @@
 import {buildVintage} from './vintage.js';
 import * as THREE from 'three';
 import {A, disp} from './processor.js';
-import {aim, glide, setGlide, setMap, size} from './camera.js';
+import {aim, glide, level, setGlide, setMap, setShot, size} from './camera.js';
 import {backM, frontM, inlayM, insideM, labelM, plainM, spineM} from './case.js';
 import {C, tray, vfd} from './cd-player.js';
 import {BOX, CELL, ROOMS} from './config.js';
@@ -20,8 +20,7 @@ import {sky} from './sky.js';
 import {cones} from './speakers.js';
 import {ease, hand, hover, S, setCarried} from './state.js';
 import {inspect, look, lookAt, looking, portrait} from './inspect.js';
-import {camera, press, stepBack, stroll, use, using, walking, wholeHifi} from './walk.js';
-import {stackUp} from './stack.js';
+import {nextDeck, stackUp, wholeStack} from './stack.js';
 import {rack, setSlots, slotPos, slots} from './storage-box.js';
 import {tex} from './textures.js';
 import {
@@ -100,13 +99,9 @@ export const deck = {
       : [((c.x + 1) / 2) * r.width, ((1 - c.y) / 2) * r.height, ((size / far / Math.tan((cam.fov * Math.PI) / 360)) * r.height) / 2];
   },
   setRoom,
-  setShot: camera,
-  walking,
-  using,
-  use,
-  press,
-  stepBack,
-  wholeHifi,
+  setShot,
+  nextDeck,
+  wholeStack,
   stackUp,
   look,
   lookAt,
@@ -181,17 +176,15 @@ export const deck = {
   },
   render(changed) {
     if (!ready) return;
-    const strolls = stroll();
-    if (glide && !strolls) {
-      const k = Math.min(1, (performance.now() - glide.at) / 1100);
+    if (glide) {
+      const k = Math.min(1, (performance.now() - glide.at) / glide.ms);
       aim(ease(k));
       if (k === 1) setGlide(null);
       wakeUp(4);
     }
-    if (!strolls) {
-      indoors();
-      orbit.update();
-    }
+    indoors();
+    level();
+    orbit.update();
     inspect();
     pose();
     sky.drift(performance.now()); // shadows are redrawn only while something moves

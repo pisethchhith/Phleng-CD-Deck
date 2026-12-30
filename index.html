@@ -43,7 +43,6 @@
 <link rel="modulepreload" href="app/sources.js">
 <link rel="modulepreload" href="app/stage.js">
 <link rel="modulepreload" href="app/state.js">
-<link rel="modulepreload" href="app/stroll.js">
 <link rel="modulepreload" href="app/study.js">
 <link rel="modulepreload" href="app/tour.js">
 <link rel="modulepreload" href="app/youtube.js">
@@ -77,7 +76,6 @@
 <link rel="modulepreload" href="scene/town.js">
 <link rel="modulepreload" href="scene/view.js">
 <link rel="modulepreload" href="scene/vintage.js">
-<link rel="modulepreload" href="scene/walk.js">
 <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.module.min.js"><link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.core.min.js">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 </head>
@@ -94,7 +92,7 @@
     <section id="look" aria-live="polite" aria-label="About this machine" hidden></section>
     <div id="held" hidden><p></p><ul><li><kbd>Drag</kbd>Rotate</li><li><kbd>Scroll</kbd>Zoom</li><li><kbd>Right-drag</kbd>Move</li><li><kbd>Click</kbd>Open the case</li><li><kbd>R</kbd>Reset</li><li><kbd>Esc</kbd>Put it down</li></ul></div>
     <button id="tourbtn" type="button" title="Show me around" aria-label="Show me around">?</button><div id="ring" hidden aria-hidden="true"></div>
-    <svg id="aim" viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden="true"><polygon/></svg><i id="dot" aria-hidden="true"></i><button id="usebtn" type="button" hidden></button><button id="exitbtn" type="button" hidden><kbd>Esc</kbd> Step back</button><div id="stick" role="group" aria-label="Walk" hidden><i></i></div>
+    <div id="levels" role="group" aria-label="Up and down along the decks" hidden><button id="deckup" type="button" title="One deck up (Page Up)" aria-label="One deck up"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 15l7-7 7 7"/></svg></button><button id="deckdown" type="button" title="One deck down (Page Down)" aria-label="One deck down"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></button></div>
     <div id="dock"><section id="tour" aria-live="polite" aria-label="Tour" hidden><p id="tourno"></p><h2 id="tourh"></h2><p id="tourt"></p><div id="tourbtns" class="row"></div><button id="tourskip" type="button">Skip the tour</button><div id="tourbar" aria-hidden="true"></div></section><p id="say" class="glass" role="status" aria-live="polite"></p><div id="bar"></div></div>
   </div>
   <aside aria-label="Disc and sound">
@@ -145,7 +143,7 @@
       </details>
       <div class="row" style="margin-top:14px"><a id="ytlink" class="btn" target="_blank" rel="noopener" href="#">Open on YouTube</a><button id="newcover" type="button">Change the front</button><button id="newback" type="button">Change the back</button><button id="newdisc" type="button">Change the disc</button><button id="del" type="button">Remove from the box</button></div>
       <div class="plate"><b>KEYS</b>Keyboard and mouse<i></i></div>
-      <ul class="keymap"><li><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><span>Walk</span></li><li><kbd>E</kbd><span>Step up to it, and back</span></li><li><kbd>Space</kbd><span>Play or pause</span></li><li><kbd>X</kbd><span>Stop</span></li><li><kbd>←</kbd><kbd>→</kbd><span>Previous, next track</span></li><li><kbd>↑</kbd><kbd>↓</kbd><span>Volume</span></li><li><kbd>M</kbd><span>Mute</span></li><li><kbd>Z</kbd><span>Shuffle</span></li><li><kbd>R</kbd><span>Repeat</span></li><li><kbd>O</kbd><span>Open or close the tray</span></li><li><kbd>I</kbd><span>Insert a CD</span></li><li><kbd>B</kbd><span>Read the back cover up close</span></li><li><kbd>F</kbd><span>Save the song on your own CD</span></li><li><kbd>V</kbd><span>Camera: close, normal, wide</span></li></ul>
+      <ul class="keymap"><li><kbd>Space</kbd><span>Play or pause</span></li><li><kbd>S</kbd><span>Stop</span></li><li><kbd>←</kbd><kbd>→</kbd><span>Previous, next track</span></li><li><kbd>↑</kbd><kbd>↓</kbd><span>Volume</span></li><li><kbd>M</kbd><span>Mute</span></li><li><kbd>Z</kbd><span>Shuffle</span></li><li><kbd>R</kbd><span>Repeat</span></li><li><kbd>E</kbd><span>Open or close the tray</span></li><li><kbd>I</kbd><span>Insert a CD</span></li><li><kbd>B</kbd><span>Read the back cover up close</span></li><li><kbd>F</kbd><span>Save the song on your own CD</span></li><li><kbd>V</kbd><span>Camera: close, normal, wide</span></li><li><kbd>Page Up</kbd><kbd>Page Down</kbd><span>Up and down along the decks, in Close-up</span></li></ul>
       <ul class="keymap"><li><kbd>Drag</kbd><span>Turn a knob, move a slider, carry a CD</span></li><li><kbd>Click</kbd><kbd>Scroll</kbd><span>Move a knob one step at a time</span></li><li><kbd>Double-click</kbd><span>Put a knob back to the middle</span></li></ul>
     </div>
   </aside>

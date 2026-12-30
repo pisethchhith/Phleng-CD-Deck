@@ -1,6 +1,7 @@
 // Mouse and fingers: what is under them and what they do
 import './merge.js';
 import * as THREE from 'three';
+import {closeBy, nearer, slide} from './camera.js';
 import {move, turn, zoom} from './hand.js';
 import {hits} from './materials.js';
 import {guest, setBefore, shelve} from './motion.js';
@@ -23,7 +24,8 @@ export const pick = e => {
   ray.setFromCamera(P, cam);
   return ray.intersectObjects(hits.filter(shown), false)[0]?.object;
 };
-const fingers = new Map();
+const fingers = new Map(),
+  touching = new Map(); // two fingers zoom, also when one of them lies on a button; one slides
 dom.addEventListener(
   'pointerdown',
   e => {
@@ -103,6 +105,13 @@ dom.addEventListener(
 dom.addEventListener(
   'pointerdown',
   e => {
+    touching.set(e.pointerId, e);
+    if (touching.size > 1) {
+      if (down?.keep) down.o.userData.t = 0;
+      down = {moved: 99, two: true};
+      orbit.enabled = false;
+      return;
+    }
     const o = pick(e);
     picked = o?.userData.knob || null;
     down = {o, x: e.clientX, y: e.clientY, moved: 0, can: movable(o)};
@@ -130,6 +139,16 @@ dom.addEventListener(
   {passive: false}
 );
 dom.addEventListener('pointermove', e => {
+  if (down?.two) {
+    const a = touching.get(e.pointerId),
+      b = [...touching.values()].find(p => p !== a);
+    touching.set(e.pointerId, e);
+    if (a && b)
+      nearer(
+        Math.hypot(e.clientX - b.clientX, e.clientY - b.clientY) / Math.max(1, Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY))
+      );
+    return;
+  }
   if (down) {
     const dx = e.clientX - down.x,
       dy = e.clientY - down.y,
@@ -153,7 +172,7 @@ dom.addEventListener('pointermove', e => {
       }
       if (down.hold === 'disc') reach();
       if (down.hold === 'slot' && carried) shelve();
-    }
+    } else if (!down.keep && down.moved >= 7 && touching.size === 1 && e.buttons === 1 && closeBy()) slide(dy);
     return;
   }
   const o = pick(e),
@@ -177,10 +196,13 @@ dom.addEventListener('pointerleave', () => {
   on.tip('');
 });
 const up = e => {
+  touching.delete(e.pointerId);
+  if (down?.two && touching.size) return; // the other finger is still there
   if (!down) return;
   const d = down;
   down = null;
   orbit.enabled = !S.near;
+  if (d.two) return;
   dom.style.cursor = 'grab';
   if (d.keep) d.o.userData.t = 0;
   if (d.hold === 'disc') return on.drop(e.type === 'pointerup' && hand.way);

@@ -2,6 +2,7 @@
 import './panel.js';
 import {ROOMS, SHOTS} from '../scene/config.js';
 import {deck} from '../scene/index.js';
+import {on} from '../scene/view.js';
 import {canvas} from '../scene/textures.js';
 import {img} from './files.js';
 import {$, store} from './helpers.js';
@@ -80,13 +81,14 @@ if (!(shotId in SHOTS)) shotId = 'normal';
 deck.setShot(shotId, true);
 const paintShot = () => {
   $('shotname').textContent = SHOTS[shotId].name;
+  $('levels').hidden = shotId !== 'close';
 };
 paintShot();
 export function useShot(id) {
   shotId = id;
   store.set('shot', id);
   paintShot();
-  deck.setShot(id);
+  id === 'close' ? deck.wholeStack() : deck.setShot(id);
 }
 export function nextShot() {
   if (S.near) return;
@@ -94,3 +96,15 @@ export function nextShot() {
   useShot(l[(l.indexOf(shotId) + 1) % l.length]);
 }
 $('shotbtn').onclick = nextShot;
+/* Up and down along the decks, in Close-up */
+let deckAt = '';
+on.deck = (id, last) => {
+  deckAt = id;
+  $('deckup').disabled = !id;
+  $('deckdown').disabled = !!last;
+};
+on.deck('');
+export const goDeck = n => !S.near && !deck.looking() && shotId === 'close' && deck.nextDeck(n);
+$('deckup').onclick = () => goDeck(-1);
+$('deckdown').onclick = () => goDeck(1);
+export const seeAllDecks = () => deckAt && deck.wholeStack();

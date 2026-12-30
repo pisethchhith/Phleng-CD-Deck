@@ -6,7 +6,7 @@ import {$, clamp, node, store} from './helpers.js';
 import {openAdd} from './insert.js';
 import {discs, FATHER} from './library.js';
 import {sound} from './machine-sounds.js';
-import {roomId, shotId, useShot} from './room.js';
+import {roomId, seeAllDecks, shotId, useShot} from './room.js';
 import {live} from './sources.js';
 import {S} from './stage.js';
 import {FINGER, say, st} from './state.js';
@@ -66,7 +66,7 @@ const STEPS = [
     },
     {
       h: 'Change the camera',
-      t: () => `Press the camera button${FINGER ? '' : ', or V,'} to see it close, normal or wide, or to walk through the room yourself.`,
+      t: () => `Press the camera button${FINGER ? '' : ', or V,'} to see it close, normal or wide.`,
       css: 'shot',
       begin: () => {
         tour.from = shotId;
@@ -134,7 +134,8 @@ function tourTo(i) {
     $('app').classList.add('t-help');
     return;
   }
-  if (shotId === 'walk' || (s.at && shotId === 'wide')) useShot('normal'); // from far away the thing to touch is too small, or behind this card
+  if (s.at) seeAllDecks();
+  if (s.at && shotId === 'wide') useShot('normal'); // from far away the thing to touch is too small, or behind this card
   s.begin?.();
   if (s.css) $('app').classList.add('t-' + s.css);
 }

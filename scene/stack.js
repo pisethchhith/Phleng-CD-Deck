@@ -7,7 +7,7 @@ import {E} from './equalizer.js';
 import {A} from './processor.js';
 import {V} from './reverb.js';
 import {ease} from './state.js';
-import {on, setSettle, setStill, wakeUp} from './view.js';
+import {on, orbit, setSettle, setStill, wakeUp} from './view.js';
 
 /* from below. y: where it is now, v: how fast it falls, go: 0 in the stack, 1 carried away */
 export const MACHINES = Object.fromEntries(
@@ -51,10 +51,32 @@ export function stackUp(inside, now) {
   if (view[1] !== high) {
     view[1] = high;
     view[2] = high / 2 - 1.7;
-    if (shot === 'close') setShot('close', now);
+    if (shot === 'close') wholeStack(now);
   }
   setStill('');
   wakeUp();
+}
+/* In Close-up you go up and down from deck to deck: first the whole stack, then each one from the top, with a bit of its neighbours */
+let at = '';
+const stops = () => [
+    '',
+    ...Object.keys(MACHINES)
+      .filter(id => MACHINES[id].inn)
+      .reverse()
+  ],
+  middle = id => MACHINES[id].u.userData.home + MACHINES[id].h / 2;
+export function nextDeck(n) {
+  const l = stops();
+  if (shot !== 'close') return;
+  if (at) at = l.slice(1).reduce((a, b) => (Math.abs(middle(b) - orbit.target.y) < Math.abs(middle(a) - orbit.target.y) ? b : a)); // you may have slid to another one
+  at = l[Math.min(l.length - 1, Math.max(0, l.indexOf(at) + n))];
+  setShot('close', false, at && [6, MACHINES[at].h + 1.5, middle(at), 2.4, 25, 0]);
+  on.deck?.(at, at === l.at(-1));
+}
+export function wholeStack(now) {
+  at = '';
+  setShot('close', now);
+  on.deck?.('');
 }
 /* Tells whether something moves */
 export function stackMove(dt) {

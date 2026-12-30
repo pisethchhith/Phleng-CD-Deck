@@ -3,7 +3,7 @@ import './pointer.js';
 import * as THREE from 'three';
 import {ROOMS, SHOTS} from './config.js';
 import {white} from './materials.js';
-import {calm2, cam, dom, high, orbit, ready, renderer, scene, stage, wakeUp} from './view.js';
+import {calm2, cam, dom, high, on, orbit, ready, renderer, scene, stage, wakeUp} from './view.js';
 
 const app = stage.parentElement;
 let sliding = false;
@@ -36,20 +36,20 @@ export function size() {
   dom.style.width = sliding ? full + 'px' : '';
   dom.style.left = sliding ? (w - full) / 2 + 'px' : '';
   cam.aspect = full / h;
-  if (size.mine)
-    cam.updateProjectionMatrix(); // you walk, or stand before something: the place is yours
-  else if (!glide) aim(1);
+  if (!glide) aim(1);
   const free = innerWidth > 860 || stage.parentElement.classList.contains('closed');
   orbit.enableZoom = free || navigator.maxTouchPoints > 0;
   /* two fingers never scroll the page */ dom.style.touchAction = free ? 'none' : 'pan-y'; // leave swipes to the page when it scrolls
 }
 export let shot = 'normal',
   glide = null;
+let place = null, // a nearer place than the preset's, in front of one deck
+  full = 1; // how far away the preset stands
 export function aim(k) {
   // puts the camera where its preset wants it, or k of the way there from where it was; once there, the direction you look from is yours
   const r = size.room || ROOMS.modern,
-    [wide, high, look, away, fov = 25] = SHOTS[shot].view || r.view,
-    from = glide || {fov, look, dist: 0},
+    [wide, high, look, away, fov = 25, x = 0.98] = place || SHOTS[shot].view || r.view,
+    from = glide || {fov, look, x, dist: 0},
     mix = (a, b) => a + (b - a) * k,
     t = Math.tan((fov * Math.PI) / 360),
     dist = Math.max(high / 2 / t, wide / 2 / t / cam.aspect) + 1.8,
@@ -57,6 +57,9 @@ export function aim(k) {
     dir = !size.done ? start : glide ? glide.dir.clone().lerp(start, k) : cam.position.clone().sub(orbit.target);
   size.done = true;
   cam.fov = mix(from.fov, fov);
+  full = dist;
+  slid = false;
+  orbit.target.x = mix(from.x, x);
   orbit.target.y = mix(from.look, look);
   cam.position.copy(orbit.target).addScaledVector(dir.normalize(), mix(from.dist, dist));
   cam.updateProjectionMatrix();
@@ -67,9 +70,9 @@ export function aim(k) {
   orbit.minDistance = k < 1 ? 0 : dist * 0.35;
   orbit.maxDistance = k < 1 ? Infinity : dist * away;
 }
-export function setShot(id, now) {
-  shot = SHOTS[id]?.from ? id : 'normal';
-  if (size.mine) return;
+export function setShot(id, now, at = null) {
+  shot = id in SHOTS ? id : 'normal';
+  place = at;
   if (now || calm2) size.done = false;
   glide =
     now || calm2
@@ -77,12 +80,59 @@ export function setShot(id, now) {
       : {
           dir: cam.position.clone().sub(orbit.target).normalize(),
           at: performance.now(),
+          ms: at ? 700 : 1100,
+          x: orbit.target.x,
           fov: cam.fov,
           look: orbit.target.y,
           dist: cam.position.distanceTo(orbit.target)
         };
   if (!glide) aim(1);
   wakeUp();
+}
+/* Up and down: near the hi-fi a drag upwards or downwards slides the camera along the decks, down to the CDs in the cabinet, instead of tilting it. It never shows more than there is */
+let slid = false,
+  want = 0,
+  before = 0;
+export const closeBy = () => shot === 'close' || cam.position.distanceTo(orbit.target) < full * 0.65;
+const inside = y => {
+  const half = cam.position.distanceTo(orbit.target) * Math.tan((cam.fov * Math.PI) / 360),
+    low = half - 3.4,
+    top = Math.max(5.4, SHOTS.close.view[1] - 1) - half;
+  return low < top ? Math.min(top, Math.max(low, y)) : (low + top) / 2;
+};
+export function slide(px) {
+  if (!slid) {
+    want = orbit.target.y;
+    on.deck?.('between'); // from here both arrows lead somewhere
+  }
+  slid = true;
+  want = inside(want + (px * 2 * cam.position.distanceTo(orbit.target) * Math.tan((cam.fov * Math.PI) / 360)) / dom.clientHeight);
+  wakeUp();
+}
+/* k times as large, for two fingers */
+export function nearer(k) {
+  const d = cam.position.distanceTo(orbit.target);
+  cam.position
+    .sub(orbit.target)
+    .setLength(Math.min(orbit.maxDistance, Math.max(orbit.minDistance, d / k)))
+    .add(orbit.target);
+  wakeUp();
+}
+export function level() {
+  const at = performance.now(),
+    dt = Math.min(0.05, (at - before) / 1000);
+  before = at;
+  orbit.maxPolarAngle = 1.5;
+  if (glide) return;
+  if (closeBy())
+    orbit.minPolarAngle = orbit.maxPolarAngle = Math.acos((cam.position.y - orbit.target.y) / cam.position.distanceTo(orbit.target)); // no tilting
+  if (!slid) return;
+  want = inside(want); // also after zooming out
+  const y = (want - orbit.target.y) * (1 - Math.exp(-dt * 14));
+  if (Math.abs(y) < 1e-4) return;
+  orbit.target.y += y;
+  cam.position.y += y;
+  wakeUp(3);
 }
 const stageSize = new ResizeObserver(() => {
   size();

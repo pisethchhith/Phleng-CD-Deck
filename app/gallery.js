@@ -82,12 +82,11 @@ export function takePictures() {
   if (!todo.length) return;
   const calm = window.requestIdleCallback || (f => setTimeout(f, 60));
   calm(() => {
-    const seen = $('gallery').matches(':popover-open');
-    if (st.busy || deck.looking() || S.near || (deck.walking() && !seen)) return setTimeout(takePictures, 800); // each costs a moment you would feel while walking
+    if (st.busy || deck.looking() || S.near) return setTimeout(takePictures, 800);
     const id = todo.shift(),
       c = (pictures[id] ??= node('canvas', {width: 640, height: 290}));
     c.getContext('2d').drawImage(deck.portrait(id), 0, 0);
-    setTimeout(takePictures, seen ? 0 : 250);
+    setTimeout(takePictures, $('gallery').matches(':popover-open') ? 0 : 250);
   });
 }
 $('gallery').addEventListener('beforetoggle', e => e.newState === 'open' && draw());

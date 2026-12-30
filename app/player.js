@@ -1,11 +1,11 @@
 // Taking out, loading, playing and putting back a CD
 import {sound} from './machine-sounds.js';
-import {deck} from '../scene/index.js';
 import {amp, reflect, tone} from './amplifier.js';
 import {art, wear} from './artwork/art.js';
 import {caption} from './controls.js';
 import {calm, clamp, wait, WEB} from './helpers.js';
 import {bar, open, panel} from './panel.js';
+import {seeAllDecks} from './room.js';
 import {spot} from './shelf.js';
 import {fileSrc, live, liveSound, route} from './sources.js';
 import {S, tween} from './stage.js';
@@ -53,7 +53,7 @@ const lift = async d => {
   S.slot = spot(d);
   S.pull = S.lid = S.fly = S.flip = S.spin = 0;
   S.out = true;
-  deck.wholeHifi();
+  seeAllDecks(); // from one deck you would not see where the CD goes
   sound('pull');
   setTimeout(() => sound('put'), calm ? 0 : 1290);
   await tween('pull', 1, 1440);
