@@ -193,6 +193,7 @@ setInterval(() => {
     st.i = p.i;
   }
   if (yt.ready && st.loc !== 'in' && !yt.p.isMuted?.()) tone();
+  if (document.hidden) return; // keep playback checks above running, skip DOM work while hidden
   const q = st.mode === 'play' || st.mode === 'pause' ? src()?.pos() : null;
   if (!$('seek').matches(':active')) $('seek').value = q?.d ? (q.t / q.d) * 1000 : 0;
   $('tout').textContent = mmss(q?.t);
@@ -212,8 +213,13 @@ setInterval(() => {
   }
   if (performance.now() > st.msgT && $('say').textContent) $('say').textContent = '';
 }, 200);
+let raf = 0;
 function frame(now) {
-  requestAnimationFrame(frame);
+  if (document.hidden) {
+    raf = 0;
+    return;
+  }
+  raf = requestAnimationFrame(frame);
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
   const want = !calm && st.loc === 'in' && (st.mode === 'play' || st.mode === 'read') ? 9 : 0;
@@ -228,11 +234,17 @@ function frame(now) {
   }
   deck.render(changed); // the light displays run at 30 frames a second
 }
+addEventListener('visibilitychange', () => {
+  if (!document.hidden && !raf) {
+    last = tick = performance.now();
+    raf = requestAnimationFrame(frame);
+  }
+});
 if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) setInterval(() => fetch('api/ping').catch(() => {}), 60000); // keeps the local helper awake while the deck is open
 let shown;
 bar();
 reflect();
-requestAnimationFrame(frame);
+if (!document.hidden) raf = requestAnimationFrame(frame);
 const fonts = Promise.all(
   [
     '600 20px "Kantumruy Pro"',

@@ -26,16 +26,7 @@ Object.assign(on, {
   drop: letGo,
   arrange,
   slide: () => slide(),
-  tip(t, e) {
-    const p = $('tip');
-    p.hidden = !t;
-    if (t) {
-      p.textContent = t;
-      const r = $('stage').getBoundingClientRect();
-      p.style.left = clamp(e.clientX - r.left, 126, r.width - 126) + 'px';
-      p.style.top = e.clientY - r.top + 'px';
-    }
-  }
+  tip() {}
 });
 export const S = deck.S;
 export function tween(k, to, ms) {

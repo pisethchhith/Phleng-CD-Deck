@@ -87,6 +87,74 @@ function setRoom(id) {
   if (ready) startMirror();
 }
 const machineOf = o => (o.parent === scene || !o.parent ? o : machineOf(o.parent));
+const prevScalars = [],
+  prevSlots = [],
+  prevLed = Object.create(null);
+let prevLedLen = 0,
+  prevHover = null;
+function stateChanged() {
+  let diff = false;
+  const cx = S.near ? cam.position.x : 0,
+    cy = S.near ? cam.position.y : 0,
+    cz = S.near ? cam.position.z : 0,
+    ha = S.grip ? hand.at : null,
+    hid = hover?.id ?? null;
+  const vals = [
+    S.side,
+    S.tray,
+    S.lid,
+    S.flip,
+    S.fly,
+    S.pull,
+    S.out,
+    S.slot,
+    S.eq,
+    S.blank,
+    S.power,
+    S.near,
+    cx,
+    cy,
+    cz,
+    S.grip,
+    ha
+  ];
+  if (prevScalars.length !== vals.length) diff = true;
+  else
+    for (let i = 0; i < vals.length; i++)
+      if (prevScalars[i] !== vals[i]) {
+        diff = true;
+        break;
+      }
+  if (diff) for (let i = 0; i < vals.length; i++) prevScalars[i] = vals[i];
+  if (prevSlots.length !== slots.length) {
+    diff = true;
+    prevSlots.length = slots.length;
+    for (let i = 0; i < slots.length; i++) prevSlots[i] = slots[i].id;
+  } else
+    for (let i = 0; i < slots.length; i++)
+      if (prevSlots[i] !== slots[i].id) {
+        diff = true;
+        prevSlots[i] = slots[i].id;
+      }
+  if (hid !== prevHover) {
+    diff = true;
+    prevHover = hid;
+  }
+  let n = 0;
+  for (const k in S.led) {
+    n++;
+    if (prevLed[k] !== S.led[k]) {
+      diff = true;
+      prevLed[k] = S.led[k];
+    }
+  }
+  if (n !== prevLedLen) {
+    diff = true;
+    for (const k in prevLed) if (!(k in S.led)) delete prevLed[k];
+    prevLedLen = n;
+  }
+  return diff;
+}
 export const deck = {
   angle: () => orbit.getAzimuthalAngle(),
   where(name) {
@@ -201,8 +269,15 @@ export const deck = {
     wakeUp(60);
     setTimeout(startMirror, 300); // the first picture goes ahead
   },
+  stats: () => ({
+    calls: renderer.info.render.calls,
+    tris: renderer.info.render.triangles,
+    geos: renderer.info.memory.geometries,
+    texs: renderer.info.memory.textures,
+    progs: renderer.info.programs?.length ?? 0
+  }),
   render(changed) {
-    if (!ready) return;
+    if (!ready || document.hidden) return;
     if (glide) {
       const k = Math.min(1, (performance.now() - glide.at) / glide.ms);
       aim(ease(k));
@@ -215,28 +290,7 @@ export const deck = {
     inspect();
     pose();
     sky.drift(performance.now()); // shadows are redrawn only while something moves
-    const now = [
-      S.side,
-      S.tray,
-      S.lid,
-      S.flip,
-      S.fly,
-      S.pull,
-      S.out,
-      S.slot,
-      S.eq,
-      S.blank,
-      S.power,
-      S.near,
-      S.near && cam.position.toArray(),
-      S.grip,
-      S.grip && hand.at,
-      slots.map(s => s.id),
-      JSON.stringify(S.led),
-      hover?.id
-    ].join();
-    if (now !== still) {
-      setStill(now);
+    if (stateChanged()) {
       setSettle(24);
       wakeUp();
     }

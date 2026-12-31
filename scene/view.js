@@ -38,8 +38,8 @@ Object.assign(orbit, {
   enablePan: false,
   minPolarAngle: 1.2,
   maxPolarAngle: 1.5,
-  rotateSpeed: 0.55,
-  dampingFactor: 0.06
+  rotateSpeed: 0.95,
+  dampingFactor: 0.12
 });
 orbit.target.set(0.98, 2.02, 0.1);
 /* What the shiny things of the hi-fi see of the room in front of them, where you are: a window with its cross, a lamp and the ceiling. Made once, so it costs nothing afterwards */

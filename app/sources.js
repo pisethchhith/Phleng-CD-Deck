@@ -164,7 +164,6 @@ export function liveSound(id = st.disc?.yt) {
           'phleng-speaker',
           `popup,width=300,height=230,left=${screen.availWidth - 320},top=${screen.availHeight - 280}`
         );
-    say('Press Share once. It lets the displays, the equalizer and the disc work with YouTube.', 90000);
     return (async () => {
       const s = await share,
         a = s?.getAudioTracks()[0],
