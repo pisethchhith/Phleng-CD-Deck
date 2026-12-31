@@ -225,7 +225,7 @@ async function burnAgain(D, d) {
     }
   }
   if (st.view === D) st.vi = -1;
-  await save(D);
+  if (!(await save(D))) say('It is saved for now, but the browser had no room to remember it.', 7000);
   await art(D, true);
   if (shownCD() === D) wear(D);
   panel();

@@ -1,4 +1,5 @@
 // Your CDs, kept in this browser
+import {store} from './helpers.js';
 
 /* ---------- disc library, kept in this browser ---------- */
 const PS = 'ព្រាប សុវត្ថិ',
@@ -28,8 +29,23 @@ export const FATHER = {
     [2203, 'ឈ្លើយសង្គ្រាមស្នេហ៍', NB]
   ].map(([s, title, artist]) => ({s, title, artist}))
 };
+const FB = 'discs-fb',
+  strip = d => {
+    const {urls, art, mini, ...keep} = d;
+    return keep;
+  }, // drawn pictures can't be stored, and are made again
+  fbAll = () => {
+    const v = store.get(FB, []);
+    return Array.isArray(v) ? v : [];
+  },
+  fbDrop = id => {
+    const l = fbAll(),
+      next = l.filter(x => x.id !== id);
+    if (next.length !== l.length) store.set(FB, next);
+  };
 export const db = {
   h: null,
+  failed: false,
   open() {
     return (this.h ??= new Promise((ok, no) => {
       const r = indexedDB.open('phleng', 1);
@@ -47,25 +63,49 @@ export const db = {
       t.onerror = t.onabort = () => no(t.error);
     });
   },
-  all() {
-    return this.run('readonly', s => s.getAll());
+  async all() {
+    const fb = fbAll();
+    try {
+      const rows = await this.run('readonly', s => s.getAll());
+      this.failed = false;
+      const seen = new Set(rows.map(d => d.id));
+      return [...rows, ...fb.filter(d => !seen.has(d.id))];
+    } catch (e) {
+      this.failed = true;
+      if (fb.length) return fb;
+      throw e;
+    }
   },
-  put(d) {
-    const {urls, art, mini, ...keep} = d;
-    /* drawn pictures can't be stored, and are made again */ return this.run('readwrite', s => s.put(keep));
+  async put(d) {
+    const keep = strip(d);
+    try {
+      await this.run('readwrite', s => s.put(keep));
+      this.failed = false;
+      fbDrop(keep.id);
+    } catch (e) {
+      this.failed = true;
+      // localStorage fallback keeps YouTube albums when IndexedDB is unavailable
+      if (keep.kind === 'file' || !store.set(FB, [...fbAll().filter(x => x.id !== keep.id), keep])) throw e;
+    }
   },
-  del(id) {
+  async del(id) {
+    fbDrop(id);
     return this.run('readwrite', s => s.delete(id));
   }
 };
 export let discs = [];
+let saving = 0;
+export const pendingSaves = () => saving;
 export async function save(d) {
+  saving++;
   try {
     await db.put(d);
     return true;
   } catch (e) {
     console.warn('Not saved:', e);
     return false;
+  } finally {
+    saving--;
   }
 }
 

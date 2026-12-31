@@ -8,7 +8,7 @@ import {act} from './controls.js';
 import {cells, drawSpec, drawVfd, meter, motion, N2, TICK} from './displays.js';
 import {closeLook, inStack, takePictures} from './gallery.js';
 import {$, calm, mmss, store, wait} from './helpers.js';
-import {db, discs, FATHER, save, setDiscs} from './library.js';
+import {db, discs, FATHER, pendingSaves, save, setDiscs} from './library.js';
 import {press} from './machine-sounds.js';
 import {inOrder} from './order.js';
 import {drawProcessor, drawRings, processorKey, rings} from './processor-display.js';
@@ -20,7 +20,7 @@ import {goDeck, nextShot, paintRoom} from './room.js';
 import {fileSrc, follow, live} from './sources.js';
 import {hold} from './search.js';
 import {S} from './stage.js';
-import {FINGER, fx, st} from './state.js';
+import {FINGER, fx, say, st} from './state.js';
 import {src, yt} from './youtube.js';
 
 /* ---------- keyboard and frame loop ---------- */
@@ -245,11 +245,14 @@ const fonts = Promise.all(
     '400 20px DotGothic16'
   ].map(f => document.fonts.load(f, 'Aក'))
 ).catch(() => {});
+addEventListener('beforeunload', e => {
+  if (pendingSaves() > 0) e.preventDefault();
+});
 (async () => {
   try {
     setDiscs((await db.all()).filter(d => d.kind !== 'sp').sort((a, b) => (a.id < b.id ? -1 : 1)));
   } catch {
-    /* start fresh */
+    say('Your browser blocked saved CDs here, so changes may not stay after closing.', 8000);
   } // 'sp': Spotify CDs, tried once and taken out again
   if (!store.get('moved', false)) store.set('toured', store.get('toured', false)); // only somebody who was never here before gets the welcome
   if (!store.get('moved', false)) {

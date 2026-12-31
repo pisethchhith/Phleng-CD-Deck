@@ -14,8 +14,9 @@ export const store = {
   set(k, v) {
     try {
       localStorage.setItem('phleng-' + k, JSON.stringify(v));
+      return true;
     } catch {
-      /* storage off */
+      return false;
     }
   }
 };
