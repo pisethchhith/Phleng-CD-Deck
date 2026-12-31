@@ -122,11 +122,75 @@ export function nearer(k) {
     .add(orbit.target);
   wakeUp();
 }
+/* Gentle showcase parallax on mouse hover, optional Pointer Lock look mode (L), and WASD panning */
+const lookWant = {x: 0, y: 0},
+  lookNow = {x: 0, y: 0},
+  moveKeys = new Set(),
+  _off = new THREE.Vector3(),
+  _sph = new THREE.Spherical();
+const locked = () => document.pointerLockElement === dom;
+export const toggleLook = () => (locked() ? document.exitPointerLock() : dom.requestPointerLock?.());
+const typing = e =>
+  document.querySelector('dialog[open]') ||
+  e.ctrlKey ||
+  e.metaKey ||
+  e.altKey ||
+  /INPUT|TEXTAREA|SELECT/.test(e.target?.tagName || '');
+document.addEventListener('mousemove', e => {
+  if (!locked()) return;
+  _off.copy(cam.position).sub(orbit.target);
+  _sph.setFromVector3(_off);
+  const lo = size.right ?? -0.92;
+  _sph.theta = Math.min(orbit.maxAzimuthAngle, Math.max(lo, _sph.theta - e.movementX * 0.0025));
+  _sph.phi = Math.min(orbit.maxPolarAngle, Math.max(orbit.minPolarAngle, _sph.phi - e.movementY * 0.0025));
+  cam.position.copy(orbit.target).add(_off.setFromSpherical(_sph));
+  cam.lookAt(orbit.target);
+  wakeUp(4);
+});
+dom.addEventListener('pointermove', e => {
+  if (locked() || e.pointerType !== 'mouse' || e.buttons || calm2 || closeBy()) {
+    lookWant.x = lookWant.y = 0;
+    return;
+  }
+  const r = dom.getBoundingClientRect();
+  lookWant.x = ((e.clientX - r.left) / r.width - 0.5) * 0.9;
+  lookWant.y = (0.5 - (e.clientY - r.top) / r.height) * 0.36;
+  wakeUp(2);
+});
+dom.addEventListener('pointerleave', () => {
+  lookWant.x = lookWant.y = 0;
+  wakeUp(2);
+});
+addEventListener('keydown', e => {
+  const k = e.key.toLowerCase();
+  if (!/^[wasd]$/.test(k) || typing(e) || (!closeBy() && !locked())) return;
+  moveKeys.add(k);
+  wakeUp(2);
+});
+addEventListener('keyup', e => moveKeys.delete(e.key.toLowerCase()));
+addEventListener('blur', () => moveKeys.clear());
+export function hoverOffset(active) {
+  const on = active && !locked() && !closeBy() && !calm2,
+    tx = on ? lookWant.x : 0,
+    ty = on ? lookWant.y : 0;
+  lookNow.x += (tx - lookNow.x) * 0.08;
+  lookNow.y += (ty - lookNow.y) * 0.08;
+  if (Math.abs(tx - lookNow.x) > 1e-3 || Math.abs(ty - lookNow.y) > 1e-3) wakeUp(2);
+  return [lookNow.x, lookNow.y];
+}
 export function level() {
   const at = performance.now(),
-    f = 1 - Math.exp(-Math.min(0.05, (at - before) / 1000) * 14);
+    dt = Math.min(0.05, (at - before) / 1000),
+    f = 1 - Math.exp(-dt * 14);
   before = at;
-  if (glide || !slid) return;
+  if (glide) return;
+  if (moveKeys.size && (closeBy() || locked())) {
+    const step = dt * 520,
+      dx = (moveKeys.has('a') ? 1 : 0) - (moveKeys.has('d') ? 1 : 0),
+      dy = (moveKeys.has('w') ? 1 : 0) - (moveKeys.has('s') ? 1 : 0);
+    if (dx || dy) slide(dx * step, dy * step);
+  }
+  if (!slid) return;
   hold(); // also after zooming out
   const x = (want.x - orbit.target.x) * f,
     y = (want.y - orbit.target.y) * f;

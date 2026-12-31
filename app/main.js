@@ -36,6 +36,7 @@ addEventListener('keydown', e => {
   )
     return;
   if (deck.looking()) return e.key === 'Escape' ? closeLook() : undefined; // the keys belong to what you look at
+  if ((deck.closeBy() || document.pointerLockElement) && /^[wasd]$/i.test(e.key)) return; // WASD pans the camera (handled in scene/camera.js)
   if (S.near && /^(Escape|Enter|r)$|^Arrow|^[+=-]$/i.test(e.key) && !(e.key === 'Enter' && /^(BUTTON|A)$/.test(e.target.tagName))) {
     e.preventDefault();
     const t = {ArrowLeft: [-0.3, 0], ArrowRight: [0.3, 0], ArrowUp: [0, -0.25], ArrowDown: [0, 0.25]}[e.key];
@@ -63,6 +64,11 @@ addEventListener('keydown', e => {
     z: () => act('rand'),
     b: () => act('look'),
     f: () => act('fav'),
+    l: () => {
+      const entering = !document.pointerLockElement;
+      deck.toggleLook();
+      if (entering) say('Look mode: move mouse to look, WASD to pan, Esc to exit', 3000);
+    },
     v: nextShot,
     PageUp: () => goDeck(-1),
     PageDown: () => goDeck(1)
