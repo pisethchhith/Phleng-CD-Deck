@@ -31,7 +31,7 @@ export const wakeUp = (n = 40) => {
 };
 export const scene = new THREE.Scene();
 scene.background = new THREE.Color('#2a180e');
-export const cam = new THREE.PerspectiveCamera(25, 1, 0.1, 700),
+export const cam = new THREE.PerspectiveCamera(25, 1, 0.5, 700),
   orbit = new OrbitControls(cam, dom);
 Object.assign(orbit, {
   enableDamping: true,

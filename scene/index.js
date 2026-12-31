@@ -3,7 +3,7 @@ import {buildVintage} from './vintage.js';
 import * as THREE from 'three';
 import {sa} from './analyzer.js';
 import {disp} from './processor.js';
-import {aim, closeBy, glide, hoverOffset, level, setGlide, setMap, setShot, size, toggleLook} from './camera.js';
+import {aim, closeBy, glide, level, setGlide, setMap, setShot, size, toggleLook} from './camera.js';
 import {backM, frontM, inlayM, insideM, labelM, plainM, spineM} from './case.js';
 import {setPlayer, vfd} from './cd-player.js';
 import {BOX, CELL, F, ROOMS, W} from './config.js';
@@ -319,16 +319,7 @@ export const deck = {
       }
     }
     reflectRoom();
-    const [hx, hy] = hoverOffset(!S.near && !looking());
-    if (hx || hy) {
-      cam.position.x += hx;
-      cam.position.y += hy;
-    }
     renderer.render(scene, cam);
-    if (hx || hy) {
-      cam.position.x -= hx;
-      cam.position.y -= hy;
-    }
     sky.drawn(performance.now() - t0);
     drew = t0; // fewer than 24 pictures a second for a while: the plain picture from now on
   }

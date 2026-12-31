@@ -122,10 +122,8 @@ export function nearer(k) {
     .add(orbit.target);
   wakeUp();
 }
-/* Gentle showcase parallax on mouse hover, optional Pointer Lock look mode (L), and WASD panning */
-const lookWant = {x: 0, y: 0},
-  lookNow = {x: 0, y: 0},
-  moveKeys = new Set(),
+/* Optional Pointer Lock look mode (L), and WASD camera panning when zoomed in close */
+const moveKeys = new Set(),
   _off = new THREE.Vector3(),
   _sph = new THREE.Spherical();
 const locked = () => document.pointerLockElement === dom;
@@ -147,20 +145,6 @@ document.addEventListener('mousemove', e => {
   cam.lookAt(orbit.target);
   wakeUp(4);
 });
-dom.addEventListener('pointermove', e => {
-  if (locked() || e.pointerType !== 'mouse' || e.buttons || calm2 || closeBy()) {
-    lookWant.x = lookWant.y = 0;
-    return;
-  }
-  const r = dom.getBoundingClientRect();
-  lookWant.x = ((e.clientX - r.left) / r.width - 0.5) * 0.9;
-  lookWant.y = (0.5 - (e.clientY - r.top) / r.height) * 0.36;
-  wakeUp(2);
-});
-dom.addEventListener('pointerleave', () => {
-  lookWant.x = lookWant.y = 0;
-  wakeUp(2);
-});
 addEventListener('keydown', e => {
   const k = e.key.toLowerCase();
   if (!/^[wasd]$/.test(k) || typing(e) || (!closeBy() && !locked())) return;
@@ -169,15 +153,6 @@ addEventListener('keydown', e => {
 });
 addEventListener('keyup', e => moveKeys.delete(e.key.toLowerCase()));
 addEventListener('blur', () => moveKeys.clear());
-export function hoverOffset(active) {
-  const on = active && !locked() && !closeBy() && !calm2,
-    tx = on ? lookWant.x : 0,
-    ty = on ? lookWant.y : 0;
-  lookNow.x += (tx - lookNow.x) * 0.08;
-  lookNow.y += (ty - lookNow.y) * 0.08;
-  if (Math.abs(tx - lookNow.x) > 1e-3 || Math.abs(ty - lookNow.y) > 1e-3) wakeUp(2);
-  return [lookNow.x, lookNow.y];
-}
 export function level() {
   const at = performance.now(),
     dt = Math.min(0.05, (at - before) / 1000),
