@@ -1,4 +1,5 @@
 // Taking out, loading, playing and putting back a CD
+import {deck} from '../scene/index.js';
 import {sound} from './machine-sounds.js';
 import {amp, reflect, tone} from './amplifier.js';
 import {art, wear} from './artwork/art.js';
@@ -13,12 +14,22 @@ import {say, st} from './state.js';
 import {tour} from './tour.js';
 import {src, yt} from './youtube.js';
 
+const watchPlayer = async fn => {
+  deck.followPlayer(S.near > 0 || deck.looking());
+  try {
+    return await fn();
+  } finally {
+    deck.endPlayer();
+  }
+};
 export const trayTo = async v => {
   if (Math.abs(S.tray - v) < 0.01) return;
   st.open = v > 0;
   sound(v ? 'trayout' : 'trayin');
-  await wait(calm ? 0 : 150);
-  await tween('tray', v, 770);
+  await watchPlayer(async () => {
+    await wait(calm ? 0 : 150);
+    await tween('tray', v, 770);
+  });
 }; // the latch lets go first; the recorded end stop is heard as it arrives
 export const lidTo = async v => {
   if (S.lid === v) return;
@@ -114,12 +125,13 @@ const pull = async d => {
   await lift(d);
   st.loc = 'case';
 };
-export const toTray = async () => {
-  await Promise.all([lidTo(1), trayTo(1)]);
-  await tween('fly', 1, 1150);
-  st.loc = 'tray';
-  lidTo(0);
-};
+export const toTray = () =>
+  watchPlayer(async () => {
+    await Promise.all([lidTo(1), trayTo(1)]);
+    await tween('fly', 1, 1150);
+    st.loc = 'tray';
+    lidTo(0);
+  });
 const shut = async () => {
   st.toc = false;
   if (!live.wait) say('', 0);
@@ -132,29 +144,32 @@ const shut = async () => {
   await wait(calm ? 10 : 420);
   st.mode = 'stop';
 }; // clamped, spun up and its contents read; then the track chart appears
-export const eject = async (ready = bring()) => {
-  src()?.stop();
-  st.mode = 'stop';
-  if (st.loc === 'in') {
-    st.open = true;
-    st.toc = false;
-    sound('brake');
-    await wait(calm ? 10 : 950);
-  }
-  await ready;
-  await trayTo(1);
-}; // the disc is braked before the tray moves
+export const eject = (ready = bring()) =>
+  watchPlayer(async () => {
+    src()?.stop();
+    st.mode = 'stop';
+    if (st.loc === 'in') {
+      st.open = true;
+      st.toc = false;
+      sound('brake');
+      await wait(calm ? 10 : 950);
+    }
+    await ready;
+    await trayTo(1);
+  }); // the disc is braked before the tray moves
 export const unload = async () => {
   src()?.stop();
   st.mode = 'stop';
   st.i = 0;
   if (st.loc === 'case') return;
-  const ready = bring();
-  await Promise.all([eject(ready), ready.then(() => lidTo(1))]);
-  st.loc = 'tray';
-  await tween('fly', 0, 1150);
-  st.loc = 'case';
-  await Promise.all([lidTo(0), trayTo(0)]);
+  await watchPlayer(async () => {
+    const ready = bring();
+    await Promise.all([eject(ready), ready.then(() => lidTo(1))]);
+    st.loc = 'tray';
+    await tween('fly', 0, 1150);
+    st.loc = 'case';
+    await Promise.all([lidTo(0), trayTo(0)]);
+  });
 };
 export const putBack = async () => {
   await unload();
@@ -187,10 +202,12 @@ export async function playTrack(i, off = 0) {
   const me = ++token;
   st.i = clamp(i, 0, st.disc.tracks.length - 1);
   if (st.loc !== 'in')
-    await run(async () => {
-      if (st.loc === 'case') await toTray();
-      await shut();
-    });
+    await watchPlayer(() =>
+      run(async () => {
+        if (st.loc === 'case') await toTray();
+        await shut();
+      })
+    );
   if (st.disc?.kind === 'yt' && WEB && !yt.ok) {
     say('Waiting for YouTube…', 20000);
     if (!(await yt.boot())) await yt.boot(true);

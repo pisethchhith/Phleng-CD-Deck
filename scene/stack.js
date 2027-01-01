@@ -2,7 +2,7 @@
 import './motion.js';
 import * as THREE from 'three';
 import {Q} from './analyzer.js';
-import {glide, setShot, shot} from './camera.js';
+import {cancelFollow, followView, glide, releaseFollow, setShot, shot} from './camera.js';
 import {AM} from './amplifier-58.js';
 import {C} from './cd-player.js';
 import {D} from './cd-player-939.js';
@@ -99,8 +99,24 @@ const HELD = 3.75; // clear of the others, which are 3.5 deep
 let held = null;
 const front = new THREE.Plane(new THREE.Vector3(0, 0, -1), F + HELD),
   hit = new THREE.Vector3();
+/* Part B helpers: frame whichever CD player stands in the stack, or the whole stack during deck changes */
+let stackWait = false;
+export function playerView() {
+  const id = MACHINES.cd2.inn ? 'cd2' : 'cd';
+  return [6.2, MACHINES[id].h + 2.0, middle(id), 2.4, 25, 0];
+}
+export const followPlayer = blocked => {
+  if (!blocked && !held) followView('player', playerView());
+};
+export const endPlayer = () => releaseFollow('player');
+export const followStack = blocked => {
+  if (blocked || held) return;
+  stackWait = true;
+  followView('stack', [...SHOTS.close.view]);
+};
 export function grab(id) {
   if (!MACHINES[id]?.inn || standing().length < 2) return false;
+  cancelFollow();
   held = id;
   if (cam.position.distanceTo(orbit.target) < 15) shot === 'close' ? wholeStack() : setShot(shot); // you see where it can go
   wakeUp();
@@ -179,6 +195,9 @@ export function stackMove(dt) {
   if (moving) {
     setSettle(2);
     wakeUp(3);
+  } else if (stackWait) {
+    stackWait = false;
+    releaseFollow('stack');
   }
   return moving;
 }

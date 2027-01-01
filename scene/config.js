@@ -53,6 +53,16 @@ export const SHOTS = {
   normal: {name: 'Normal', from: [-0.2, 0.27, 1]},
   wide: {name: 'Wide', view: [27, 19, 3.4, 1.15, 42], from: [-0.2, 0.27, 1]}
 };
+/* Camera steering (Part A) and action following (Part B) timings and limits */
+export const CAM = {
+  settle: 0.085, // seconds: ~95% settled in 0.25 s at any frame rate
+  edge: 0.06, // outer 6% left/right edge zone turns slowly until the orbit limit
+  edgeSpeed: 0.35, // rad/s while resting at an edge
+  closeHalf: (12 * Math.PI) / 180, // ±12° in Close-up so small print stays readable
+  goMs: 700, // glide to the action
+  holdMs: 500, // wait after movement ends
+  backMs: 900 // glide back to the user's saved view
+};
 
 /* Room for a CD at place `to`: its row moves up towards the nearest gap; in a full row it changes places with the CD that stands there */
 export const rowOf = i => (i < 24 ? (i / 12) | 0 : 2 + (((i - 24) / 15) | 0));

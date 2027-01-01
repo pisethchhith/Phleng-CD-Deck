@@ -108,6 +108,7 @@ export function putDeck(id, isIn) {
   const {power} = byId(id);
   if (power && !other) fx[power] = isIn; // put back, it is switched on
   settle();
+  deck.followStack(S.near > 0 || !!lifted);
   const {title, name} = byId(id);
   announce(
     !isIn ? `${title} removed from your stack` : other ? `${name} is in, ${byId(other).name} is out` : `${title} added to your stack`
@@ -128,6 +129,7 @@ function moveDeck(id, by) {
   const before = stack.join();
   [stack[i], stack[to]] = [stack[to], stack[i]];
   settle();
+  deck.followStack(S.near > 0 || !!lifted || !!deck.looking());
   moved(id, before);
 }
 /* By hand: a machine is dragged up or down by its front */
@@ -277,6 +279,7 @@ export function closeLook() {
   deck.look(null);
   $('app').classList.remove('looking');
   $('look').hidden = true;
+  deck.reanchor();
   sound('seat');
 }
 function tell(id) {

@@ -3,7 +3,21 @@ import {buildVintage} from './vintage.js';
 import * as THREE from 'three';
 import {sa} from './analyzer.js';
 import {disp} from './processor.js';
-import {aim, closeBy, glide, level, setGlide, setMap, setShot, size, toggleLook} from './camera.js';
+import {
+  aim,
+  cancelFollow,
+  closeBy,
+  glide,
+  level,
+  reanchor,
+  setGlide,
+  setMap,
+  setShot,
+  size,
+  steerMove,
+  steerStop,
+  tickFollow
+} from './camera.js';
 import {backM, frontM, inlayM, insideM, labelM, plainM, spineM} from './case.js';
 import {setPlayer, vfd} from './cd-player.js';
 import {BOX, CELL, F, ROOMS, W} from './config.js';
@@ -25,7 +39,7 @@ import {sky} from './sky.js';
 import {cones} from './speakers.js';
 import {ease, hand, hover, S, setCarried} from './state.js';
 import {inspect, look, lookAt, looking, portrait} from './inspect.js';
-import {grab, letGo, MACHINES, nextDeck, stackUp, wholeStack} from './stack.js';
+import {endPlayer, followPlayer, followStack, grab, letGo, MACHINES, nextDeck, stackUp, wholeStack} from './stack.js';
 import {rack, setSlots, slotPos, slots} from './storage-box.js';
 import {tex} from './textures.js';
 import {
@@ -35,6 +49,7 @@ import {
   high,
   key,
   lampL,
+  on,
   orbit,
   ready,
   renderer,
@@ -52,6 +67,7 @@ import {
 } from './view.js';
 
 /* Drawing only when something changes: `awake` counts the frames still to draw after the last movement */
+Object.assign(on, {steer: steerMove, steerStop, cancelFollow, reanchor});
 renderer.shadowMap.autoUpdate = false;
 orbit.addEventListener('change', () => wakeUp(4));
 for (const t of ['pointerdown', 'pointermove', 'wheel']) dom.addEventListener(t, () => wakeUp());
@@ -99,25 +115,7 @@ function stateChanged() {
     cz = S.near ? cam.position.z : 0,
     ha = S.grip ? hand.at : null,
     hid = hover?.id ?? null;
-  const vals = [
-    S.side,
-    S.tray,
-    S.lid,
-    S.flip,
-    S.fly,
-    S.pull,
-    S.out,
-    S.slot,
-    S.eq,
-    S.blank,
-    S.power,
-    S.near,
-    cx,
-    cy,
-    cz,
-    S.grip,
-    ha
-  ];
+  const vals = [S.side, S.tray, S.lid, S.flip, S.fly, S.pull, S.out, S.slot, S.eq, S.blank, S.power, S.near, cx, cy, cz, S.grip, ha];
   if (prevScalars.length !== vals.length) diff = true;
   else
     for (let i = 0; i < vals.length; i++)
@@ -270,7 +268,11 @@ export const deck = {
     setTimeout(startMirror, 300); // the first picture goes ahead
   },
   closeBy,
-  toggleLook,
+  followPlayer,
+  endPlayer,
+  followStack,
+  cancelFollow,
+  reanchor,
   stats: () => ({
     calls: renderer.info.render.calls,
     tris: renderer.info.render.triangles,
@@ -280,12 +282,18 @@ export const deck = {
   }),
   render(changed) {
     if (!ready || document.hidden) return;
+    const nowMs = performance.now();
+    let glideDone = false;
     if (glide) {
-      const k = Math.min(1, (performance.now() - glide.at) / glide.ms);
+      const k = Math.min(1, (nowMs - glide.at) / glide.ms);
       aim(ease(k));
-      if (k === 1) setGlide(null);
+      if (k === 1) {
+        setGlide(null);
+        glideDone = true;
+      }
       wakeUp(4);
     }
+    tickFollow(nowMs, glideDone);
     indoors();
     level();
     orbit.update();

@@ -59,7 +59,7 @@ const STEPS = [
     },
     {
       h: 'Look around the room',
-      t: 'Drag an empty part of the room to the side.',
+      t: () => (FINGER ? 'Drag an empty part of the room to the side.' : 'Move the mouse over the empty room, or drag it to the side.'),
       begin: () => {
         tour.from = deck.angle();
       },
