@@ -83,7 +83,7 @@ export function aim(k) {
   orbit.maxAzimuthAngle = Math.min(0.92, Math.max(0.12, l - half));
   size.right = -Math.max(0.12, right - half); // to the left the camera itself goes right; a wide window sees more at once, so it turns less
   // Keep zoom far enough out that the whole rack (or focused panel) always fits cleanly
-  const stackMin = place ? presetDist : (SHOTS.close.view[1] / 2 / Math.tan((cam.fov * Math.PI) / 360)) * 1.15;
+  const stackMin = place ? presetDist * 0.85 : (SHOTS.close.view[1] / 2 / Math.tan((cam.fov * Math.PI) / 360)) * 1.15;
   orbit.minDistance = k < 1 ? 0 : Math.max(presetDist * 0.55, stackMin);
   orbit.maxDistance = k < 1 ? Infinity : presetDist * away;
 }
