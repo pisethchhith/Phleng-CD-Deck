@@ -530,6 +530,14 @@ button.main:hover {
     max-width: 80%;
   }
 }
+#takeout {
+  margin-bottom: 8px;
+}
+#takeout[hidden],
+.looking #takeout,
+.holding #takeout {
+  display: none;
+}
 #say {
   margin: 0 0 8px;
   font: 17px/1.4 var(--vfd);

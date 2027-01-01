@@ -99,16 +99,21 @@ function moved(id, before) {
 }
 export function putDeck(id, isIn) {
   if (byId(id).kind === 'play' && S.tray > 0.01) return say('Close the tray first, then change the player');
-  const other = twin(id);
+  const other = twin(id),
+    fromFocus = !isIn && focused === id;
   closeLook(); // so that you see it leave or arrive
   if (!isIn) stack = stack.filter(x => x !== id);
   else if (other)
     stack = stack.map(x => (x === other ? id : x)); // the same place
-  else stack = [...stack, id];
+  else {
+    const p = stack.findIndex(x => byId(x).kind === 'play');
+    stack = p < 0 ? [...stack, id] : [...stack.slice(0, p), id, ...stack.slice(p)]; // keep the CD player on top by default
+  }
   const {power} = byId(id);
   if (power && !other) fx[power] = isIn; // put back, it is switched on
   settle();
-  deck.followStack(S.near > 0 || !!lifted);
+  if (fromFocus) deck.restoreFocus();
+  else if (isIn) deck.followStack(S.near > 0 || !!lifted); // Take out keeps the user's current camera position
   const {title, name} = byId(id);
   announce(
     !isIn ? `${title} removed from your stack` : other ? `${name} is in, ${byId(other).name} is out` : `${title} added to your stack`
@@ -119,6 +124,7 @@ function settle() {
   reflect();
   sound('touch');
   draw();
+  if (focused) showTakeOut(focused);
   if (deck.looking()) tell(deck.looking());
 }
 /* One place up or down */
@@ -150,6 +156,16 @@ on.placed = () => {
   draw();
   moved(lifted, before);
 };
+
+let focused = '';
+const showTakeOut = id => {
+  focused = id && inStack(id) && byId(id)?.power ? id : '';
+  const b = $('takeout');
+  b.hidden = !focused;
+  if (focused) b.title = b.ariaLabel = `Take ${byId(focused).name} out of your stack`;
+};
+on.focus = showTakeOut;
+$('takeout').onclick = () => focused && putDeck(focused, false);
 
 /* Every machine comes in black and in silver, each by itself or the whole stack at once */
 const finish = store.get('finish', {}),

@@ -2,7 +2,7 @@
 import './motion.js';
 import * as THREE from 'three';
 import {Q} from './analyzer.js';
-import {cancelFollow, followView, glide, releaseFollow, setShot, shot} from './camera.js';
+import {cancelFollow, focusShot, followView, glide, releaseFollow, setShot, shot} from './camera.js';
 import {AM} from './amplifier-58.js';
 import {C} from './cd-player.js';
 import {D} from './cd-player-939.js';
@@ -26,9 +26,34 @@ export const MACHINES = Object.fromEntries(
 for (const id in MACHINES) MACHINES[id].u.userData.deck = id;
 let line = Object.keys(MACHINES); // all of them from below, in the order you gave them; one that is out keeps its neighbour
 const GAP = 0.15, // the height of the feet
-  AWAY = 13, // how far towards you a machine is carried
-  CLEAR = 3.6; // and how far it must be out before the others can drop behind it
+  AWAY = 4.6, // how far towards you a machine slides out while fading away
+  CLEAR = 2.8, // and how far it must be out before the others drop behind it
+  SWAP_S = 0.65; // seconds to fade a deck in or out
 const carried = m => ease(m.go) * AWAY;
+/* Clone materials only while a deck fades so shared materials (brass feet, wood sides) never fade on other decks */
+function fadeUnit(m, alpha) {
+  if (alpha >= 0.999) {
+    if (!m.fades) return;
+    for (const {o, orig, mat} of m.fades) {
+      o.material = orig;
+      mat.dispose();
+    }
+    m.fades = null;
+    return;
+  }
+  if (!m.fades) {
+    m.fades = [];
+    m.u.traverse(o => {
+      if (!o.isMesh || !o.material || Array.isArray(o.material)) return;
+      const orig = o.material,
+        mat = orig.clone();
+      mat.transparent = true;
+      m.fades.push({o, orig, mat, base: orig.opacity ?? 1});
+      o.material = mat;
+    });
+  }
+  for (const f of m.fades) f.mat.opacity = f.base * alpha;
+}
 let pulled = null;
 /* The machine you look at is out of the stack for the others; `null` when it wants to go back */
 export function pull(id) {
@@ -71,7 +96,7 @@ export function stackUp(list, now) {
   if (view[1] !== high) {
     view[1] = high;
     view[2] = high / 2 - 1.7;
-    if (shot === 'close') wholeStack(now);
+    if (shot === 'close' && now) wholeStack(now); // keep the user's current scrolled/dragged camera position on take out
   }
   setStill('');
   wakeUp();
@@ -86,8 +111,9 @@ export function nextDeck(n) {
   if (shot !== 'close') return;
   if (at && !glide) at = l.slice(1).reduce((a, b) => (Math.abs(middle(b) - orbit.target.y) < Math.abs(middle(a) - orbit.target.y) ? b : a)); // you may have slid to another one
   at = l[Math.min(l.length - 1, Math.max(0, l.indexOf(at) + n))];
-  setShot('close', false, at && [6, MACHINES[at].h + 1.5, middle(at), 2.4, 25, 0]);
+  at ? focusShot([6, MACHINES[at].h + 1.5, middle(at), 2.4, 25, 0]) : setShot('close', false);
   on.deck?.(at, at === l.at(-1));
+  on.focus?.(at);
 }
 export function wholeStack(now) {
   at = '';
@@ -151,7 +177,7 @@ export function stackMove(dt) {
     const goal = m.u.userData.home,
       to = +!m.inn;
     if (m.go !== to) {
-      m.go = Math.min(1, Math.max(0, m.go + (to ? dt : -dt) / 0.9));
+      m.go = Math.min(1, Math.max(0, m.go + (to ? dt : -dt) / SWAP_S));
       moving = true;
     }
     if (id === held || m.fwd) {
@@ -188,9 +214,12 @@ export function stackMove(dt) {
       moving = true;
     }
     m.u.userData.y = m.y;
-    const e = carried(m) / AWAY;
-    m.u.position.set(0, m.y - 26 * Math.max(0, e - 0.42) ** 2, e * AWAY + ease(m.fwd) * HELD); // forward first, and then down out of the picture
+    const e = ease(m.go),
+      z = m.inn ? e * 3.2 : e * AWAY,
+      yOff = m.inn ? 0.35 * e : -0.65 * e * e;
+    m.u.position.set(0, m.y + yOff, z + ease(m.fwd) * HELD); // slide out and fade away, or glide cleanly in and fade up
     m.u.visible = m.go < 1;
+    fadeUnit(m, m.go > 0 && m.go < 1 ? 1 - e : 1);
   }
   if (moving) {
     setSettle(2);

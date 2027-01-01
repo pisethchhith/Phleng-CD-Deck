@@ -44,6 +44,7 @@ export function size() {
 export let shot = 'normal',
   glide = null;
 let place = null, // a nearer place than the preset's, in front of one deck
+  beforeFocus = null, // the camera pose saved before zooming into a deck
   full = 1; // how far away the preset stands
 /* Part B state: null when idle, or {kind, saved, phase: 'go'|'hold'|'back', released, ref} */
 export let follow = null;
@@ -90,7 +91,9 @@ export function aim(k) {
 export function setShot(id, now, at = null, internal = false) {
   if (!internal) {
     follow = null;
+    beforeFocus = null;
     reanchor();
+    on.focus?.('');
   }
   shot = id in SHOTS ? id : 'normal';
   place = at;
@@ -197,8 +200,21 @@ export function cancelFollow() {
   glide = null;
   reanchor();
 }
-function glideBack() {
-  const s = follow.saved;
+export function focusShot(view) {
+  const saved = beforeFocus || savePose();
+  setShot('close', false, view);
+  beforeFocus = saved;
+}
+export function restoreFocus() {
+  if (!beforeFocus) return false;
+  const s = beforeFocus;
+  beforeFocus = null;
+  follow = null;
+  glideTo(s);
+  on.focus?.('');
+  return true;
+}
+function glideTo(s) {
   glide = {
     dir: cam.position.clone().sub(orbit.target).normalize(),
     at: performance.now(),
@@ -212,6 +228,9 @@ function glideBack() {
   shot = s.shot;
   place = s.place;
   wakeUp(60);
+}
+function glideBack() {
+  glideTo(follow.saved);
 }
 orbit.addEventListener('start', cancelFollow);
 /* WASD camera panning when zoomed in close */

@@ -3,7 +3,21 @@ import {buildVintage} from './vintage.js';
 import * as THREE from 'three';
 import {sa} from './analyzer.js';
 import {disp} from './processor.js';
-import {aim, cancelFollow, closeBy, glide, level, reanchor, setGlide, setMap, setShot, size, tickFollow} from './camera.js';
+import {
+  aim,
+  cancelFollow,
+  closeBy,
+  focusShot,
+  glide,
+  level,
+  reanchor,
+  restoreFocus,
+  setGlide,
+  setMap,
+  setShot,
+  size,
+  tickFollow
+} from './camera.js';
 import {backM, frontM, inlayM, insideM, labelM, plainM, spineM} from './case.js';
 import {setPlayer, vfd} from './cd-player.js';
 import {BOX, CELL, F, ROOMS, W} from './config.js';
@@ -258,7 +272,11 @@ export const deck = {
     const m = MACHINES[id];
     return !!m?.inn && Math.abs(orbit.target.y - (m.u.userData.home + m.h / 2)) < 0.8 && cam.position.distanceTo(orbit.target) < 12;
   },
-  focusDeck: id => setShot('close', false, deckView(id)),
+  focusDeck: id => {
+    focusShot(deckView(id));
+    on.focus?.(id);
+  },
+  restoreFocus,
   isCellFocused: c => {
     const [, , y, , , x] = cellView(c);
     return Math.abs(orbit.target.x - x) < 0.8 && Math.abs(orbit.target.y - y) < 0.8 && cam.position.distanceTo(orbit.target) < 10;
