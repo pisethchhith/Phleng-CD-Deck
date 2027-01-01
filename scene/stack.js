@@ -101,9 +101,9 @@ const front = new THREE.Plane(new THREE.Vector3(0, 0, -1), F + HELD),
   hit = new THREE.Vector3();
 /* Part B helpers: frame whichever CD player stands in the stack, or the whole stack during deck changes */
 let stackWait = false;
+export const deckView = id => [6.2, MACHINES[id].h + 2.0, middle(id), 2.4, 25, 0];
 export function playerView() {
-  const id = MACHINES.cd2.inn ? 'cd2' : 'cd';
-  return [6.2, MACHINES[id].h + 2.0, middle(id), 2.4, 25, 0];
+  return deckView(MACHINES.cd2.inn ? 'cd2' : 'cd');
 }
 export const followPlayer = blocked => {
   if (!blocked && !held) followView('player', playerView());

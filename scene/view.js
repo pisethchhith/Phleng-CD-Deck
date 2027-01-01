@@ -39,7 +39,8 @@ Object.assign(orbit, {
   minPolarAngle: 1.2,
   maxPolarAngle: 1.5,
   rotateSpeed: 0.95,
-  dampingFactor: 0.12
+  dampingFactor: 0.12,
+  mouseButtons: {LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE}
 });
 orbit.target.set(0.98, 2.02, 0.1);
 /* What the shiny things of the hi-fi see of the room in front of them, where you are: a window with its cross, a lamp and the ceiling. Made once, so it costs nothing afterwards */

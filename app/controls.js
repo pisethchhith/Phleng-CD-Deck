@@ -87,9 +87,22 @@ export async function act(a) {
     $('wallpic').dataset.i = a.slice(6);
     return $('wallpic').click();
   }
-  if (a.startsWith('look:')) return openLook(a.slice(5));
-  if (a === 'slot:blank') return takeBlank();
-  if (a.startsWith('slot:')) return choose(discs.find(d => d.id === a.slice(5)));
+  if (a.startsWith('cell:')) {
+    const c = +a.slice(5);
+    return deck.isCellFocused(c) ? deck.setShot('normal') : deck.focusCell(c);
+  }
+  if (a.startsWith('look:')) {
+    const id = a.slice(5);
+    return deck.isFocused(id) ? deck.wholeStack() : deck.focusDeck(id);
+  }
+  if (a === 'slot:blank') {
+    if (deck.inCellFocus()) deck.setShot('normal');
+    return takeBlank();
+  }
+  if (a.startsWith('slot:')) {
+    if (deck.inCellFocus()) deck.setShot('normal');
+    return choose(discs.find(d => d.id === a.slice(5)));
+  }
   if (a === 'look') return st.loc === 'none' ? say('Pull a CD from the box first') : S.near ? run(setDown, true) : handle(true);
   if ((a === 'case' || a === 'lid') && S.near)
     return run(() => {
@@ -160,7 +173,12 @@ export async function act(a) {
     p = s?.pos();
   switch (a) {
     case 'disc':
-      if (st.view) return say('Another CD is playing. Press Play this instead to change them', 5000);
+      if (st.view) {
+        const d = st.view,
+          i = Math.max(0, st.vi);
+        if (d.kind === 'yt') liveSound(d.yt);
+        return choose(d, true).then(ok => ok && playTrack(i));
+      }
       if (st.loc === 'case')
         return run(async () => {
           await toTray();

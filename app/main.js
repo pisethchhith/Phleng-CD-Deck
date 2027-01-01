@@ -8,7 +8,7 @@ import {act} from './controls.js';
 import {cells, drawSpec, drawVfd, meter, motion, N2, TICK} from './displays.js';
 import {closeLook, inStack, takePictures} from './gallery.js';
 import {$, calm, mmss, store, wait} from './helpers.js';
-import {db, discs, FATHER, pendingSaves, save, setDiscs} from './library.js';
+import {db, discs, pendingSaves, save, setDiscs} from './library.js';
 import {press} from './machine-sounds.js';
 import {inOrder} from './order.js';
 import {drawProcessor, drawRings, processorKey, rings} from './processor-display.js';
@@ -36,6 +36,7 @@ addEventListener('keydown', e => {
   )
     return;
   if (deck.looking()) return e.key === 'Escape' ? closeLook() : undefined; // the keys belong to what you look at
+  if (e.key === 'Escape' && !S.near && deck.exitFocus()) return e.preventDefault();
   if (deck.closeBy() && /^[wasd]$/i.test(e.key)) return; // WASD pans the zoomed-in camera (handled in scene/camera.js)
   if (S.near && /^(Escape|Enter|r)$|^Arrow|^[+=-]$/i.test(e.key) && !(e.key === 'Enter' && /^(BUTTON|A)$/.test(e.target.tagName))) {
     e.preventDefault();
@@ -277,7 +278,6 @@ addEventListener('beforeunload', e => {
       }
     store.set('moved', true);
   }
-  if (!store.get('nofather', false) && !discs.some(d => d.id === FATHER.id)) discs.unshift(FATHER);
   setDiscs(inOrder(discs, store.get('order', [])));
   await Promise.race([fonts, wait(2500)]);
   deck.paint();
@@ -300,7 +300,8 @@ const shownYet = new Promise(r => {
 shownYet
   .then(() => yt.boot())
   .then(ok => {
-    if (ok) yt.cue(st.disc?.yt || discs.find(d => d.yt)?.yt || FATHER.yt);
+    const firstYt = st.disc?.yt || discs.find(d => d.yt)?.yt;
+    if (ok && firstYt) yt.cue(firstYt);
     panel();
   })
   .catch(() => {}); // the player is made ready ahead of the first CD

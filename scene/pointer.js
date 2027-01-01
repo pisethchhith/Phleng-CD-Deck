@@ -3,7 +3,6 @@ import './merge.js';
 import * as THREE from 'three';
 import {closeBy, nearer, slide} from './camera.js';
 import {move, turn, zoom} from './hand.js';
-import {F, W} from './config.js';
 import {hits} from './materials.js';
 import {guest, setBefore, shelve} from './motion.js';
 import {carried, hand, hover, reach, S, setCarried, setHover} from './state.js';
@@ -95,9 +94,7 @@ dom.addEventListener(
   },
   {capture: true, passive: false}
 );
-dom.addEventListener('contextmenu', e => {
-  if (S.near || closeBy() || down) e.preventDefault(); // the right button moves the picture
-});
+dom.addEventListener('contextmenu', e => e.preventDefault()); // right-click drags the camera
 dom.addEventListener(
   'dblclick',
   e => {
@@ -110,7 +107,6 @@ dom.addEventListener(
 dom.addEventListener(
   'pointerdown',
   e => {
-    on.steerStop?.();
     touching.set(e.pointerId, e);
     if (touching.size > 1) {
       drop();
@@ -121,8 +117,10 @@ dom.addEventListener(
     }
     if (e.button === 2) {
       on.cancelFollow?.();
-      down = {moved: 0, right: true, x: e.clientX, y: e.clientY};
-      dom.setPointerCapture(e.pointerId);
+      if (closeBy() && e.shiftKey) {
+        down = {moved: 0, right: true, x: e.clientX, y: e.clientY};
+        dom.setPointerCapture(e.pointerId);
+      } else dom.style.cursor = 'grabbing'; // right-drag orbits via OrbitControls
       return;
     }
     const o = pick(e);
@@ -160,22 +158,6 @@ dom.addEventListener(
   true
 );
 /* The machine under the pointer, if it is touched where it can be held: its front, a display, its sides or its top, but not a key or a knob */
-const _stackBox = new THREE.Box3(),
-  _min = new THREE.Vector3(),
-  _max = new THREE.Vector3();
-const overStack = () => {
-  let lo = Infinity,
-    hi = -Infinity;
-  for (const m of Object.values(MACHINES)) {
-    if (!m.inn) continue;
-    lo = Math.min(lo, m.y);
-    hi = Math.max(hi, m.y + m.h);
-  }
-  if (hi < lo) return false;
-  // single box test replaces recursive raycast over every screw and button on every mouse move
-  _stackBox.set(_min.set(-W / 2 - 0.1, lo, -F - 0.1), _max.set(W / 2 + 0.1, hi + 0.1, F + 0.1));
-  return ray.ray.intersectsBox(_stackBox);
-};
 const deckAt = o => {
   if (o && !o.userData.screen && !/^look:/.test(o.userData.act)) return null;
   o ||= ray.intersectObjects(
@@ -261,7 +243,6 @@ dom.addEventListener('pointermove', e => {
   }
   const o = pick(e),
     was = hover;
-  if (e.pointerType === 'mouse') on.steer?.((P.x + 1) * 0.5, (1 - P.y) * 0.5, e.target !== dom || !!e.buttons || !!o || overStack());
   setHover(o && slots.includes(o) ? o : null);
   if (hover && hover !== was) on.touch();
   dom.style.cursor = o
@@ -278,13 +259,12 @@ dom.addEventListener('pointermove', e => {
 dom.addEventListener('pointerleave', () => {
   if (!down) picked = null;
   setHover(null);
-  on.steerStop?.();
   on.tip('');
 });
 const up = e => {
   touching.delete(e.pointerId);
   if (down?.two && touching.size) return; // the other finger is still there
-  if (!down) return;
+  if (!down) return void (dom.style.cursor = 'grab');
   if (down.hold === 'deck') return (drop(), void (dom.style.cursor = 'grab'));
   const d = down;
   down = null;

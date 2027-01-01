@@ -315,7 +315,7 @@ function tell(id) {
           node('div', {id: 'parts', className: 'row'}, ...m.parts.map(p => button(p[1], () => showPart(p, true))))
         ]
       : []),
-    node('h3', {textContent: 'Good to know'}),
+    node('h3', {textContent: 'Fun Fact'}),
     ...para([m.know]),
     ...(dressed.includes(id) ? [node('h3', {textContent: 'Finish'}), node('div', {className: 'row'}, ...finishKeys([id]))] : []),
     node(

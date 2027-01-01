@@ -60,14 +60,15 @@ export const spot = d => placed.get(d.id) ?? deck.capacity - 1,
   rank = p => (p + 120) % 144; // the cabinet fills first, then the box on top
 
 export function settleIn() {
+  const saved = Object.fromEntries(Object.entries(store.get(SHELF, {})).filter(([, p]) => p >= 24));
   placed = settle(
     discs.map(d => d.id),
-    store.get(SHELF, {}),
+    saved,
     deck.capacity,
     24
   );
   const used = new Set(placed.values());
-  blankAt = [...Array(deck.capacity).keys()].find(i => !used.has(i));
+  blankAt = [...Array(deck.capacity - 24).keys()].map(i => i + 24).find(i => !used.has(i)) ?? deck.capacity - 1;
   store.set(SHELF, Object.fromEntries(placed));
 }
 export function arrange(p) {

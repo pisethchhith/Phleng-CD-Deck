@@ -1189,14 +1189,26 @@ aside section .row,
   font: 600 17px var(--label);
   color: var(--mid);
 }
-#jump {
+#paneltop {
   position: sticky;
   top: 0;
-  z-index: 2;
+  z-index: 3;
   margin: -16px -20px 12px;
-  padding: 8px 20px;
-  background: var(--face);
+  background: repeating-linear-gradient(0deg, #ffffff05 0 1px, #0000 1px 3px), var(--face);
   border-bottom: 1px solid #000;
+  box-shadow: 0 6px 14px #0008;
+}
+#brand {
+  padding: 10px 20px 2px;
+  font: 400 15px/1 Michroma, 'Arial Black', sans-serif;
+  letter-spacing: 0.14em;
+  color: var(--ink);
+}
+#brand span {
+  color: var(--gold);
+}
+#jump {
+  padding: 6px 20px 8px;
 }
 #jump button {
   flex: 1 0 auto;

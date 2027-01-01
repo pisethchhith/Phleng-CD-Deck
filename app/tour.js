@@ -4,7 +4,7 @@ import {deck} from '../scene/index.js';
 import {amp} from './amplifier.js';
 import {$, clamp, node, store} from './helpers.js';
 import {openAdd} from './insert.js';
-import {discs, FATHER} from './library.js';
+import {discs} from './library.js';
 import {open} from './panel.js';
 import {sound} from './machine-sounds.js';
 import {roomId, seeAllDecks, shotId, useShot} from './room.js';
@@ -15,27 +15,63 @@ import {FINGER, say, st} from './state.js';
 /* ---------- the welcome and the tour ---------- */
 /* Every step waits until you have really done it, in the room itself. Doing something further on skips what it makes needless */
 export const tour = {i: -1, from: 0, pulled: 0, next: 0, did: false},
-  slotName = () => 'slot:' + (discs.find(d => d.id === FATHER.id) || discs[0])?.id;
+  slotName = () => (discs[0] ? 'slot:' + discs[0].id : null);
 const STEPS = [
-    {h: 'Take out a CD', t: 'Click the CD with the ring around it.', at: slotName, ok: () => S.out && st.disc && !st.busy},
-    {h: 'Pick it up', t: 'Click the case to hold it in your hands.', at: () => 'case', ok: () => S.near > 0.9},
     {
-      h: 'Turn it around',
+      h: 'Meet your hi-fi',
+      t: 'Your CD player, sound decks (equalizer, analyzer, processor, reverb), and loudspeakers stand right here. Let’s add a CD and play it.',
+      btn: ['Next', () => tourTo(1)],
+      ok: () => false
+    },
+    {
+      h: 'Add your CD',
+      t: 'Click the blank CD with the ring, or press Insert a CD to add your audio files, a folder, or a YouTube album.',
+      at: () => 'slot:blank',
+      btn: ['Insert a CD', () => openAdd()],
+      ok: () => tour.did && !$('dlg').open && !st.busy
+    },
+    {
+      h: 'Open the CD tray',
+      t: 'Press the eject/tray button on the CD player to slide the tray out.',
+      at: () => 'open',
+      ok: () => S.tray > 0.9
+    },
+    {
+      h: 'Pick your album',
+      t: 'Click your CD in the box (with the ring around it) to pull it out.',
+      at: slotName,
+      skip: () => !discs.length,
+      ok: () => S.out && st.disc && !st.busy
+    },
+    {
+      h: 'Inspect front & back',
       t: () =>
         FINGER
-          ? 'Drag across the case to see the back. Pinch to look closer.'
-          : 'Drag across the case to see the back. Scroll to look closer.',
-      need: () => S.near,
-      ok: () => tour.pulled > 160
+          ? 'Tap the case to hold it, then drag to see the front and back cover. Pinch to zoom.'
+          : 'Click the case to hold it, then drag to see the front and back cover. Scroll to zoom.',
+      at: () => (S.near > 0.5 ? null : 'case'),
+      skip: () => !discs.length,
+      ok: () => S.near > 0.9 && tour.pulled > 120
     },
-    {h: 'Open the case', t: 'Click the case, or press Open the case.', css: 'lid', ok: () => S.lid > 0.9},
     {
-      h: 'Play it',
-      t: () =>
-        live.can
-          ? 'Press Play this CD. If your browser asks, press Share: then the lights and speakers move with the music.'
-          : 'Press Play this CD, and watch the disc go in.',
-      css: 'play1',
+      h: 'Open the case',
+      t: 'Click the case, or press Open the case, to see the disc inside.',
+      css: 'lid',
+      skip: () => !discs.length,
+      ok: () => S.lid > 0.9
+    },
+    {
+      h: 'Put the disc in the tray',
+      t: 'Click or drag the disc onto the open CD tray.',
+      at: () => (S.near > 0.5 ? 'disc' : null),
+      skip: () => !discs.length,
+      ok: () => st.loc === 'tray' || st.loc === 'in'
+    },
+    {
+      h: 'Close tray & play',
+      t: 'Press the tray button to close it. Music starts automatically!',
+      at: () => 'open',
+      skip: () => !discs.length,
       ok: () => st.loc === 'in' && st.mode === 'play' && !st.busy
     },
     {
@@ -59,7 +95,10 @@ const STEPS = [
     },
     {
       h: 'Look around the room',
-      t: () => (FINGER ? 'Drag an empty part of the room to the side.' : 'Move the mouse over the empty room, or drag it to the side.'),
+      t: () =>
+        FINGER
+          ? 'Drag to turn left or right. When close, drag with two fingers to slide up, down, left, or right. Pinch to zoom.'
+          : 'Hold left- or right-drag to turn around. When close, Shift + right-drag (or W A S D) slides up, down, left, or right. Scroll to zoom.',
       begin: () => {
         tour.from = deck.angle();
       },
@@ -124,13 +163,6 @@ const STEPS = [
       ok: () => roomId !== tour.from
     },
     {
-      h: 'Add your own CD',
-      t: 'Two ways: click the blank CD with the ring, or press Insert a CD.',
-      at: () => 'slot:blank',
-      btn: ['Insert a CD', () => openAdd()],
-      ok: () => tour.did && !$('dlg').open && !st.busy
-    },
-    {
       h: 'Hang your own picture',
       t: 'Click a frame on the wall and choose a photo you like. It stays in your browser, so only you see it.',
       at: () => [0, 1, 2, 3].map(i => 'frame:' + i).find(n => deck.where(n)),
@@ -139,7 +171,7 @@ const STEPS = [
       ok: () => tour.did
     }
   ],
-  PLAY = 4;
+  PLAY = 7;
 const decks = () => store.get('stack', []); // your stack from below, as the gallery keeps it
 $('jump').addEventListener('click', e => {
   if (e.target.closest('button') && STEPS[tour.i]?.css === 'panel') tour.did = true;
@@ -165,13 +197,7 @@ function tourTo(i) {
   $('tourskip').textContent = end ? 'Close' : 'Skip the tour';
   $('tourh').textContent = end ? 'Now it’s your deck' : s.h;
   $('tourt').textContent = fingers(end ? `Enjoy your music! ${HELP}` : words(s));
-  const b = end
-    ? [['Done', () => tourTo(-1)]]
-    : s.btn
-      ? [s.btn, ['Not now', () => tourTo(i + 1)]]
-      : s.later
-        ? [['Not now', () => tourTo(i + 1)]]
-        : [];
+  const b = end ? [['Done', () => tourTo(-1)]] : [...(s.btn && s.btn[0] !== 'Next' ? [s.btn] : []), ['Next', () => tourTo(i + 1)]];
   $('tourbtns').replaceChildren(
     ...b.map(([textContent, onclick], k) => node('button', {type: 'button', textContent, onclick, className: k || s?.later ? '' : 'main'}))
   );
@@ -194,8 +220,8 @@ function tourTick() {
     if (now > tour.next) tourTo(tour.i + 1);
     return;
   }
-  if (tour.i < PLAY && STEPS[PLAY].ok()) return tourTo(PLAY + 1);
-  if (tour.i > 0 && tour.i <= PLAY && st.loc === 'none' && !st.busy) return tourTo(0);
+  if (tour.i >= 4 && tour.i < PLAY && STEPS[PLAY].ok()) return tourTo(PLAY + 1);
+  if (discs.length && tour.i >= 4 && tour.i <= PLAY && st.loc === 'none' && !st.busy) return tourTo(3);
   if (s.need && !s.need() && !st.busy) return tourTo(1);
   if (s.ok()) {
     tour.next = now + 900;

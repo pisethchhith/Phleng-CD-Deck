@@ -15,7 +15,7 @@ export const W = 4.3,
   SPECTRUM = [4.4, 0.95],
   CD = [5.5, 1.1];
 export const RX = 3.52,
-  RTOP = 2.98,
+  RTOP = 0, // walnut CD stand rests straight on top of the desk (no glass box)
   PER = 12,
   BOX = PER * 2,
   CELL = 15,
@@ -53,12 +53,8 @@ export const SHOTS = {
   normal: {name: 'Normal', from: [-0.2, 0.27, 1]},
   wide: {name: 'Wide', view: [27, 19, 3.4, 1.15, 42], from: [-0.2, 0.27, 1]}
 };
-/* Camera steering (Part A) and action following (Part B) timings and limits */
+/* Action-following camera timings */
 export const CAM = {
-  settle: 0.085, // seconds: ~95% settled in 0.25 s at any frame rate
-  edge: 0.06, // outer 6% left/right edge zone turns slowly until the orbit limit
-  edgeSpeed: 0.35, // rad/s while resting at an edge
-  closeHalf: (12 * Math.PI) / 180, // ±12° in Close-up so small print stays readable
   goMs: 700, // glide to the action
   holdMs: 500, // wait after movement ends
   backMs: 900 // glide back to the user's saved view

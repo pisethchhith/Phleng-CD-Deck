@@ -86,9 +86,12 @@ export async function addDisc(d) {
     if (!(await choose(d, true))) return;
   }
   if (!ok) say('This CD plays now, but the browser had no room to remember it.', 7000);
-  else readThenPlay(d);
+  else {
+    say('Your CD is ready! Click the case to inspect it, or press Play when you’re ready.', 6000);
+    readDetails(d);
+  }
 }
-async function readThenPlay(d) {
+async function readDetails(d) {
   const me = token;
   if (d.kind === 'yt' && !d.songs)
     songsFor(d)
@@ -108,7 +111,6 @@ async function readThenPlay(d) {
     await live.wait;
     if (me === token) await study();
   }
-  if (me === token && st.disc === d) playTrack(0);
 }
 let taking = false;
 async function addFiles(l, folder = '') {

@@ -45,22 +45,6 @@ export let shot = 'normal',
   glide = null;
 let place = null, // a nearer place than the preset's, in front of one deck
   full = 1; // how far away the preset stands
-/* Part A pure helpers: frame-rate-independent damping (~0.25 s) and anchor-based steering (zero jump, ±12° in Close-up) */
-export const dampK = (dt, tau = CAM.settle) => 1 - Math.exp(-Math.max(0, dt) / tau);
-export function steerTarget(x, lo, hi, anchorX, anchorTheta, isClose) {
-  const min = isClose ? Math.max(lo, anchorTheta - CAM.closeHalf) : lo,
-    max = isClose ? Math.min(hi, anchorTheta + CAM.closeHalf) : hi;
-  if (max <= min) return anchorTheta;
-  const d =
-    x <= anchorX
-      ? ((anchorX - x) / Math.max(0.25, anchorX)) * (max - anchorTheta)
-      : -((x - anchorX) / Math.max(0.25, 1 - anchorX)) * (anchorTheta - min);
-  return Math.min(max, Math.max(min, anchorTheta + d));
-}
-export function steerEdgeDir(x, overInteractive) {
-  if (overInteractive) return 0;
-  return x <= CAM.edge ? 1 : x >= 1 - CAM.edge ? -1 : 0;
-}
 /* Part B state: null when idle, or {kind, saved, phase: 'go'|'hold'|'back', released, ref} */
 export let follow = null;
 export function followStep(f, now, glideDone, holdMs = CAM.holdMs) {
@@ -70,9 +54,7 @@ export function followStep(f, now, glideDone, holdMs = CAM.holdMs) {
   if (f.phase === 'back' && glideDone) return null;
   return f;
 }
-const _v = new THREE.Vector3(),
-  _off = new THREE.Vector3(),
-  _sph = new THREE.Spherical();
+const _v = new THREE.Vector3();
 export function aim(k) {
   // puts the camera where its preset (or saved follow pose) wants it, or k of the way there
   const r = size.room || ROOMS.modern,
@@ -100,7 +82,9 @@ export function aim(k) {
     [l, right] = r.sides;
   orbit.maxAzimuthAngle = Math.min(0.92, Math.max(0.12, l - half));
   size.right = -Math.max(0.12, right - half); // to the left the camera itself goes right; a wide window sees more at once, so it turns less
-  orbit.minDistance = k < 1 ? 0 : presetDist * 0.35;
+  // Keep zoom far enough out that the whole standing rack always fits in view
+  const stackMin = place ? 0 : (SHOTS.close.view[1] / 2 / Math.tan((cam.fov * Math.PI) / 360)) * 1.15;
+  orbit.minDistance = k < 1 ? 0 : Math.max(presetDist * 0.55, stackMin);
   orbit.maxDistance = k < 1 ? Infinity : presetDist * away;
 }
 export function setShot(id, now, at = null, internal = false) {
@@ -161,61 +145,7 @@ export function nearer(k) {
     .add(orbit.target);
   wakeUp();
 }
-/* Part A: empty-room mouse steering (re-anchored after every drag/zoom/shot/follow so it never jumps) */
-const steer = {
-  active: false,
-  nx: 0.5,
-  ny: 0.5,
-  ax: 0.5,
-  ay: 0.5,
-  at: 0,
-  ap: 0,
-  wantT: 0,
-  wantP: 0,
-  edge: 0
-};
-export function reanchor() {
-  steer.active = false;
-  steer.edge = 0;
-}
-export const steerStop = () => {
-  steer.active = false;
-  steer.edge = 0;
-};
-const currentSph = () => {
-  _off.copy(cam.position).sub(orbit.target);
-  return _sph.setFromVector3(_off);
-};
-export function steerMove(nx, ny, overInteractive) {
-  if (calm2 || follow || overInteractive) {
-    steerStop();
-    return;
-  }
-  const sp = currentSph(),
-    lo = size.right ?? -0.92,
-    hi = orbit.maxAzimuthAngle;
-  if (!steer.active) {
-    steer.active = true;
-    steer.ax = nx;
-    steer.ay = ny;
-    steer.at = sp.theta;
-    steer.ap = sp.phi;
-    steer.wantT = sp.theta;
-    steer.wantP = sp.phi;
-  }
-  steer.nx = nx;
-  steer.ny = ny;
-  steer.edge = steerEdgeDir(nx, false);
-  steer.wantT = steerTarget(nx, lo, hi, steer.ax, steer.at, shot === 'close');
-  const pMin = orbit.minPolarAngle,
-    pMax = orbit.maxPolarAngle,
-    dp =
-      ny <= steer.ay
-        ? ((steer.ay - ny) / Math.max(0.25, steer.ay)) * (pMax - steer.ap) * 0.6
-        : -((ny - steer.ay) / Math.max(0.25, 1 - steer.ay)) * (steer.ap - pMin) * 0.6;
-  steer.wantP = Math.min(pMax, Math.max(pMin, steer.ap + dp));
-  wakeUp(20);
-}
+export function reanchor() {}
 /* Part B: follow the action (tray/disc or stack change), wait 0.5 s after it stops, then glide back in 0.9 s */
 const inFrame = view => {
   const [wide, high, lookY, , , cx = 0] = view;
@@ -251,7 +181,6 @@ export function followView(kind, view) {
     follow = null;
   }
   if (inFrame(view)) return;
-  steerStop();
   const saved = savePose();
   follow = {kind, saved, phase: 'go', released: 0, ref: 1};
   setShot('close', false, view, true); // restores saved.shot/saved.place inside glideBack()
@@ -284,11 +213,7 @@ function glideBack() {
   place = s.place;
   wakeUp(60);
 }
-orbit.addEventListener('start', () => {
-  cancelFollow();
-  reanchor();
-});
-orbit.addEventListener('end', reanchor);
+orbit.addEventListener('start', cancelFollow);
 /* WASD camera panning when zoomed in close */
 const moveKeys = new Set();
 const typing = e =>
@@ -318,27 +243,6 @@ export function level() {
     f = 1 - Math.exp(-dt * 14);
   before = at;
   if (glide) return;
-  if (steer.active && !follow && !calm2) {
-    const lo = size.right ?? -0.92,
-      hi = orbit.maxAzimuthAngle,
-      min = shot === 'close' ? Math.max(lo, steer.at - CAM.closeHalf) : lo,
-      max = shot === 'close' ? Math.min(hi, steer.at + CAM.closeHalf) : hi;
-    if (steer.edge) {
-      steer.wantT = Math.min(max, Math.max(min, steer.wantT + steer.edge * CAM.edgeSpeed * dt));
-      wakeUp(4);
-    }
-    const sp = currentSph(),
-      k = dampK(dt),
-      nt = sp.theta + (steer.wantT - sp.theta) * k,
-      np = sp.phi + (steer.wantP - sp.phi) * k;
-    if (Math.abs(nt - sp.theta) > 1e-4 || Math.abs(np - sp.phi) > 1e-4) {
-      sp.theta = nt;
-      sp.phi = np;
-      cam.position.copy(orbit.target).add(_off.setFromSpherical(sp));
-      cam.lookAt(orbit.target);
-      wakeUp(4);
-    }
-  }
   if (moveKeys.size && closeBy()) {
     const step = dt * 520,
       dx = (moveKeys.has('a') ? 1 : 0) - (moveKeys.has('d') ? 1 : 0),

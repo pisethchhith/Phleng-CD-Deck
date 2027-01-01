@@ -3,21 +3,7 @@ import {buildVintage} from './vintage.js';
 import * as THREE from 'three';
 import {sa} from './analyzer.js';
 import {disp} from './processor.js';
-import {
-  aim,
-  cancelFollow,
-  closeBy,
-  glide,
-  level,
-  reanchor,
-  setGlide,
-  setMap,
-  setShot,
-  size,
-  steerMove,
-  steerStop,
-  tickFollow
-} from './camera.js';
+import {aim, cancelFollow, closeBy, glide, level, reanchor, setGlide, setMap, setShot, size, tickFollow} from './camera.js';
 import {backM, frontM, inlayM, insideM, labelM, plainM, spineM} from './case.js';
 import {setPlayer, vfd} from './cd-player.js';
 import {BOX, CELL, F, ROOMS, W} from './config.js';
@@ -39,8 +25,8 @@ import {sky} from './sky.js';
 import {cones} from './speakers.js';
 import {ease, hand, hover, S, setCarried} from './state.js';
 import {inspect, look, lookAt, looking, portrait} from './inspect.js';
-import {endPlayer, followPlayer, followStack, grab, letGo, MACHINES, nextDeck, stackUp, wholeStack} from './stack.js';
-import {rack, setSlots, slotPos, slots} from './storage-box.js';
+import {deckView, endPlayer, followPlayer, followStack, grab, letGo, MACHINES, nextDeck, stackUp, wholeStack} from './stack.js';
+import {cellView, rack, setSlots, slotPos, slots} from './storage-box.js';
 import {tex} from './textures.js';
 import {
   awake,
@@ -67,7 +53,7 @@ import {
 } from './view.js';
 
 /* Drawing only when something changes: `awake` counts the frames still to draw after the last movement */
-Object.assign(on, {steer: steerMove, steerStop, cancelFollow, reanchor});
+Object.assign(on, {cancelFollow, reanchor});
 renderer.shadowMap.autoUpdate = false;
 orbit.addEventListener('change', () => wakeUp(4));
 for (const t of ['pointerdown', 'pointermove', 'wheel']) dom.addEventListener(t, () => wakeUp());
@@ -268,6 +254,28 @@ export const deck = {
     setTimeout(startMirror, 300); // the first picture goes ahead
   },
   closeBy,
+  isFocused: id => {
+    const m = MACHINES[id];
+    return !!m?.inn && Math.abs(orbit.target.y - (m.u.userData.home + m.h / 2)) < 0.8 && cam.position.distanceTo(orbit.target) < 12;
+  },
+  focusDeck: id => setShot('close', false, deckView(id)),
+  isCellFocused: c => {
+    const [, , y, , , x] = cellView(c);
+    return Math.abs(orbit.target.x - x) < 0.8 && Math.abs(orbit.target.y - y) < 0.8 && cam.position.distanceTo(orbit.target) < 10;
+  },
+  focusCell: c => setShot('close', false, cellView(c)),
+  inCellFocus: () => [0, 1, 2, 3, 4, 5, 6, 7].some(c => deck.isCellFocused(c)),
+  exitFocus() {
+    if (Object.keys(MACHINES).some(id => deck.isFocused(id))) {
+      wholeStack();
+      return true;
+    }
+    if (deck.inCellFocus()) {
+      setShot('normal');
+      return true;
+    }
+    return false;
+  },
   followPlayer,
   endPlayer,
   followStack,
